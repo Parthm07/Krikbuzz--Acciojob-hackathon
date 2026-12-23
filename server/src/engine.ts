@@ -1,7 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
-import { ballsOfRun, loadMatch, saveBall, type SavedBall } from './balls.ts';
+import { describe } from './ai/commentary.ts';
+import { loadMatch, saveBall, type SavedBall } from './balls.ts';
 import { pool } from './db.ts';
+import { savedLibrary, type Library } from './library.ts';
 import { matchOver, newMatch, play } from './scorer.ts';
 import { randomOutcome } from './simulator.ts';
 
@@ -10,7 +13,8 @@ interface Options {
   onBall: (ball: SavedBall) => void;      // called only after the ball is saved
   onError: (err: unknown) => void;
   ballMs?: number;        // the brief asks for at least one ball every 3 seconds
-  repeatAfter?: number;   // matches to play before repeating them. Must be even, so the same team bats first in the repeat
+  library?: Library;      // where to get matches written in advance
+  keepRuns?: number;      // older matches to keep. 74 is about 12 hours
 }
 
 const LOCK = 727002;
@@ -20,28 +24,31 @@ const RETRY_MS = 250;   // a standby server must take over inside the 3 second l
  * Keeps one match going forever. Run it on every server: a database lock lets only one of them bowl,
  * and another takes over when that one stops.
  *
- * After 74 matches (about 12 hours) it plays the same deliveries again as new matches, with new seq and run numbers.
+ * Matches come from the library, where AI has already written the commentary, so commentary can never delay a ball.
+ * After the last one it starts again from the first, as new matches with new seq and run numbers.
  */
-export function startEngine({ matchId, onBall, onError, ballMs = 2500, repeatAfter = 74 }: Options) {
+export function startEngine({ matchId, onBall, onError, ballMs = 2500, library = savedLibrary, keepRuns = 74 }: Options) {
   const stop = new AbortController();
   const wait = (ms: number) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {});
 
   async function bowl(client: PoolClient) {
     // Pick up where the saved balls end.
-    let { match, seq, played } = await loadMatch(client, matchId);
-    const repeatOf = (run: number) => ballsOfRun(client, matchId, run - repeatAfter);
-    let script = (await repeatOf(match.run)).slice(played);
+    let { match, seq, balls: saved } = await loadMatch(client, matchId);
+    let script = await library(client, match.run);
+    // Finish the match we were in, unless the library has changed since it started.
+    const same = saved.every((ball, i) => isDeepStrictEqual(script[i]?.detail, ball.detail));
+    script = same ? script.slice(saved.length) : [];
 
     while (!stop.signal.aborted) {
       const started = Date.now();
       if (matchOver(match)) {
         match = newMatch(match.run + 1);
-        script = await repeatOf(match.run);
-        // This match's original is still needed. Anything older is not.
-        await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, match.run - repeatAfter]);
+        script = await library(client, match.run);
+        await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, match.run - keepRuns]);
       }
-      const next = play(match, script.shift() ?? randomOutcome());
-      const ball: SavedBall = { type: 'ball', seq: seq + 1, at: new Date().toISOString(), ...next.ball };
+      const scripted = script.shift();
+      const next = play(match, scripted ?? randomOutcome(match));
+      const ball: SavedBall = { type: 'ball', seq: seq + 1, at: new Date().toISOString(), commentary: scripted?.commentary ?? describe(next.ball, next.match), ...next.ball };
       await saveBall(client, matchId, ball);
       match = next.match;
       seq = ball.seq;

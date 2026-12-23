@@ -4,7 +4,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { type SavedBall } from '../src/balls.ts';
 import { pool } from '../src/db.ts';
 import { startEngine } from '../src/engine.ts';
+import { savedLibrary, type Library, type LibraryBall } from '../src/library.ts';
 import { migrate } from '../src/migrate.ts';
+import { matchOver, newMatch, play } from '../src/scorer.ts';
+import { randomOutcome } from '../src/simulator.ts';
 
 const ID = 'engine-test';
 const clear = () => pool.query('DELETE FROM balls WHERE match_id = $1', [ID]);
@@ -19,9 +22,22 @@ after(async () => {
   await pool.end();
 });
 
-const run = (ballMs: number, repeatAfter?: number) => {
+/** Two made-up matches. */
+const matches = [1, 2].map((id) => {
+  const balls: LibraryBall[] = [];
+  for (let match = newMatch(id); !matchOver(match);) {
+    const outcome = randomOutcome(match);
+    match = play(match, outcome).match;
+    balls.push({ ...outcome, commentary: `Line ${id}-${balls.length}` });
+  }
+  return balls;
+});
+const inTurn = (list: LibraryBall[][]): Library => async (_, run) => [...list[(run - 1) % 2]!];
+const library = inTurn(matches);
+const none: Library = async () => [];
+const run = (ballMs: number, options: { library?: Library; keepRuns?: number } = { library: none }) => {
   const balls: SavedBall[] = [], errors: unknown[] = [];
-  const engine = startEngine({ matchId: ID, ballMs, repeatAfter, onBall: (b) => balls.push(b), onError: (e) => errors.push(e) });
+  const engine = startEngine({ matchId: ID, ballMs, ...options, onBall: (b) => balls.push(b), onError: (e) => errors.push(e) });
   return { balls, errors, stop: engine.stop };
 };
 async function until(done: () => boolean | Promise<boolean>, ms = 20_000) {
@@ -87,15 +103,48 @@ test('it recovers when the database drops the connection', async () => {
   checkSequence(await saved());
 });
 
-test('after enough matches it repeats them as new matches and drops older balls', async () => {
-  const a = run(0, 2);
-  await until(() => (a.balls.at(-1)?.run ?? 0) >= 2);
-  const first = await saved().then((rows) => rows.filter((r) => r.run === 1).map((r) => r.line));   // kept until match 4 starts
+test('it plays the library in turn, as new matches, and drops older balls', async () => {
+  const a = run(0, { library, keepRuns: 2 });
   await until(() => (a.balls.at(-1)?.run ?? 0) >= 4);
   await a.stop();
+  const lines = (n: number) => a.balls.filter((b) => b.run === n).map((b) => b.commentary);
+  assert.deepEqual(lines(1), matches[0]!.map((b) => b.commentary));
+  assert.deepEqual(lines(2), matches[1]!.map((b) => b.commentary));
+  assert.deepEqual(lines(3), lines(1));
   const rows = await saved();
-  assert.deepEqual(rows.filter((r) => r.run === 3).map((r) => r.line), first);
   assert.equal(rows[0]!.run, 2);
   assert.ok(rows[0]!.seq > 1);
   checkSequence(rows);
+});
+
+test('a restart finishes the same library match, unless the library has changed', async () => {
+  const a = run(1, { library });
+  await until(() => a.balls.length >= 40);
+  await a.stop();
+  const b = run(1, { library });
+  await until(() => b.balls.length >= 10);
+  await b.stop();
+  const all = [...a.balls, ...b.balls];
+  assert.deepEqual(all.map((x) => x.commentary), matches[0]!.slice(0, all.length).map((x) => x.commentary));
+  const c = run(1, { library: inTurn([matches[1]!, matches[0]!]) });
+  await until(() => c.balls.length >= 10);
+  await c.stop();
+  assert.ok(c.balls.every((x) => !x.commentary.startsWith('Line ')));   // described from its own data instead
+  checkSequence(await saved());
+});
+
+test('library matches come from the database in turn, and an odd one out is not used', async () => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');   // undone below, so a real library is never touched
+    await client.query('DELETE FROM library');
+    assert.deepEqual(await savedLibrary(client, 1), []);
+    for (const id of [1, 2, 3]) await client.query('INSERT INTO library VALUES ($1, $2)', [id, JSON.stringify([{ commentary: `m${id}` }])]);
+    const got = [];
+    for (const n of [1, 2, 3, 4, 5]) got.push((await savedLibrary(client, n))[0]!.commentary);
+    assert.deepEqual(got, ['m1', 'm2', 'm1', 'm2', 'm1']);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
 });

@@ -1,4 +1,5 @@
-import { TEAMS } from './teams.ts';
+import type { Detail } from './simulator.ts';
+import { STYLES, TEAMS } from './teams.ts';
 
 /** What happened on one delivery. Everything else about a ball is worked out from this and the score so far. */
 export interface Outcome {
@@ -6,6 +7,7 @@ export interface Outcome {
   extra: 'wide' | 'no_ball' | null;
   wicket: string | null;              // how the batter got out
   review: 'out' | 'not_out' | null;   // the final DRS decision, if there was a review
+  detail: Detail;                     // for commentary only. It never affects the score
 }
 export interface Ball extends Outcome {
   run: number;       // which match this is, counting from 1
@@ -61,20 +63,32 @@ export function inningsOver(match: Match): boolean {
 }
 export const matchOver = (match: Match): boolean => match.innings.length === 2 && inningsOver(match);
 
+/** Five bowlers take turns, so each bowls four overs and never two in a row. */
+const bowlerIndex = (i: Innings) => Math.floor(i.legalBalls / 6) % i.bowlers.length;
+/** The innings the next ball belongs to, safe to change. */
+const current = (match: Match, done: boolean) => (done ? newInnings(match.run % 2) : copy(match.innings.at(-1)!));
+
+/** Who bowls the next ball, and who is in the field. */
+export function nextBowler(match: Match) {
+  const now = current(match, inningsOver(match)), i = bowlerIndex(now);
+  const team = TEAMS.find((t) => t.name === now.bowlingTeam)!, bowler = now.bowlers[i]!.name;
+  return { bowler, style: STYLES[i]!, keeper: team.keeper, fielders: team.players.filter((p) => p !== bowler) };
+}
+
 const copy = (i: Innings): Innings => ({ ...i, batters: i.batters.map((b) => ({ ...b })), bowlers: i.bowlers.map((b) => ({ ...b })) });
 
 /** Applies one delivery. Returns a new match and leaves the old one alone, so a ball that fails to save changes nothing. */
-export function play(before: Match, { runsBat, extra, wicket, review }: Outcome): { match: Match; ball: Ball } {
+export function play(before: Match, { runsBat, extra, wicket, review, detail }: Outcome): { match: Match; ball: Ball } {
   if (matchOver(before)) throw new Error('The match is over');
   const done = inningsOver(before);
-  const now = done ? newInnings(before.run % 2) : copy(before.innings.at(-1)!);
+  const now = current(before, done);
   const match = { run: before.run, innings: [...(done ? before.innings : before.innings.slice(0, -1)), now] };
 
   const over = Math.floor(now.legalBalls / 6) + 1;
   const ballNumber = (now.legalBalls % 6) + 1;
   const striker = now.batters[now.striker]!;
   const nonStriker = now.batters[now.nonStriker]!;
-  const bowler = now.bowlers[(over - 1) % now.bowlers.length]!;   // five bowlers in turn: four overs each, never two in a row
+  const bowler = now.bowlers[bowlerIndex(now)]!;
   const extras = extra ? 1 : 0;
 
   striker.runs += runsBat;
@@ -101,7 +115,7 @@ export function play(before: Match, { runsBat, extra, wicket, review }: Outcome)
       run: match.run, innings: match.innings.length as 1 | 2, over, ball: ballNumber,
       battingTeam: now.battingTeam, bowlingTeam: now.bowlingTeam,
       striker: striker.name, nonStriker: nonStriker.name, bowler: bowler.name,
-      runsBat, extras, extra, wicket, playerOut: wicket ? striker.name : null, review,
+      runsBat, extras, extra, wicket, playerOut: wicket ? striker.name : null, review, detail,
       totalRuns: now.runs, totalWickets: now.wickets,
     },
   };

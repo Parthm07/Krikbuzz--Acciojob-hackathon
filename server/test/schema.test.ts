@@ -25,8 +25,8 @@ const addUser = async (c: PoolClient, email: string) =>
   (await c.query<{ id: string }>("INSERT INTO users (email, name, password_hash) VALUES ($1, 'n', 'h') RETURNING id", [email])).rows[0]!.id;
 const addBall = (c: PoolClient, seq: number, extra: string | null = null) =>
   c.query<{ is_legal: boolean }>(
-    `INSERT INTO balls (match_id, seq, run, innings, over, ball, batting_team, bowling_team, striker, non_striker, bowler, runs_bat, extras, extra_type, total_runs, total_wickets)
-     VALUES ('t', $1, 1, 1, 1, 1, 'A', 'B', 's', 'n', 'b', 0, $2, $3, 0, 0) RETURNING is_legal`, [seq, extra ? 1 : 0, extra]);
+    `INSERT INTO balls (match_id, seq, run, innings, over, ball, batting_team, bowling_team, striker, non_striker, bowler, runs_bat, extras, extra_type, total_runs, total_wickets, detail, commentary)
+     VALUES ('t', $1, 1, 1, 1, 1, 'A', 'B', 's', 'n', 'b', 0, $2, $3, 0, 0, '{}', '') RETURNING is_legal`, [seq, extra ? 1 : 0, extra]);
 
 test('migrating twice changes nothing', async () => assert.deepEqual(await migrate(), []));
 

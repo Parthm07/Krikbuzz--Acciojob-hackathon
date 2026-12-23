@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { inningsOver, matchOver, newMatch, play, type Ball, type Match, type Outcome } from '../src/scorer.ts';
 import { randomOutcome } from '../src/simulator.ts';
 
-const hit = (runsBat: number): Outcome => ({ runsBat, extra: null, wicket: null, review: null });
+const detail = randomOutcome(newMatch(1)).detail;   // does not affect the score
+const hit = (runsBat: number): Outcome => ({ runsBat, extra: null, wicket: null, review: null, detail });
 const wide: Outcome = { ...hit(0), extra: 'wide' };
 const noBall = (runsBat = 0): Outcome => ({ ...hit(runsBat), extra: 'no_ball' });
 const out = (wicket = 'bowled'): Outcome => ({ ...hit(0), wicket });
@@ -89,8 +90,9 @@ test('1,000 simulated matches always add up', () => {
   for (let run = 1; run <= 1000; run++) {
     let match = newMatch(run), last: Ball | undefined;
     while (!matchOver(match)) {
-      const next = play(match, randomOutcome());
+      const next = play(match, randomOutcome(match));
       if (last && last.over !== next.ball.over && last.innings === next.ball.innings) assert.notEqual(last.bowler, next.ball.bowler);
+      assert.ok(next.ball.detail.fielder !== next.ball.bowler || next.ball.detail.position === 'bowler');
       if (next.ball.review) assert.equal(next.ball.review === 'out', next.ball.wicket !== null);
       match = next.match;
       last = next.ball;
