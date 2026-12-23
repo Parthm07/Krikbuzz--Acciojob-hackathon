@@ -3,691 +3,498 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0f1e">
+<meta name="theme-color" content="#ffffff">
 <title>Krikbuzz Live — mobile UI mockup</title>
 <style>
-:root{--bg:#0a0f1e;--card:#121a30;--card2:#19223f;--line:#243056;--text:#eef2ff;--muted:#8b97b8;--accent:#ff7a1a;--accent2:#ffb020;--four:#3b82f6;--six:#a855f7;--wk:#ef4444;--ok:#22c55e;--r:16px}
+:root{color-scheme:light;--bg:#fff;--soft:#f5f6f8;--line:#e8eaee;--text:#14181f;--muted:#646c79;--accent:#2350d9;--tint:#eaf0ff;--red:#c9252d;--redtint:#fdeeee;--amber:#8a5a00;--ambertint:#fff6df;--green:#17714a;--greentint:#e9f7ef}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#04060d;color:var(--text);display:flex;justify-content:center;align-items:center;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;color:var(--text);background:#e9ebef;min-height:100dvh;display:flex;justify-content:center;align-items:center;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
-:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;border-radius:8px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ul,ol{list-style:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
 .phone{width:100%;max-width:400px;height:100dvh;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
-@media(min-width:500px){.phone{height:min(840px,calc(100dvh - 24px));border-radius:40px;border:10px solid #1b2136;box-shadow:0 30px 90px rgba(0,0,0,.7)}}
+@media(min-width:500px){.phone{height:min(840px,calc(100dvh - 24px));border-radius:32px;box-shadow:0 0 0 1px #d5d8de,0 20px 50px #1b24381f}}
 
-/* header */
-header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1630,var(--bg))}
-.logo{font-weight:800;letter-spacing:-.3px;font-size:18px}
-.logo span{color:var(--accent)}
-.mini{font-size:12px;color:var(--muted);margin-left:auto;text-align:right;line-height:1.3}
-.mini b{color:var(--text);font-size:13px}
-.conn{height:32px;padding:0 10px;border-radius:99px;display:flex;align-items:center;gap:5px;background:#0f2e1d;color:#4ade80;font-size:11.5px;font-weight:700;flex:none}
-.conn svg{width:16px;height:16px}
-.conn .slash{display:none}
-.offline .conn{background:var(--wk);color:#fff}
-.offline .conn .slash{display:block}
-.syncing .conn{background:#3b2f12;color:var(--accent2)}
-.avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#e0457b);display:grid;place-items:center;font-weight:700;font-size:13px}
+header{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px}
+.logo{font-weight:800;font-size:19px;letter-spacing:-.4px}
+.mini{margin-left:auto;font-size:13px;font-weight:600}
+.signin{margin-left:auto;font-size:14px;font-weight:600;color:var(--accent);padding:10px 0;min-height:44px}
+.mini:not([hidden])+.signin,.mini:not([hidden])~.avatar{margin-left:0}
+.avatar{margin-left:auto;width:36px;height:36px;border-radius:50%;background:var(--tint);color:var(--accent);font-weight:700;font-size:13px}
 
-.banner{display:none;align-items:center;gap:12px;padding:12px 16px;font-size:12.5px;line-height:1.4}
-.banner.show{display:flex;animation:drop .3s}
-@keyframes drop{from{opacity:0;transform:translateY(-10px)}to{opacity:1}}
-.banner .tx{flex:1;min-width:0}
+.banner{flex:none;padding:12px 20px;font-size:13.5px;display:flex;align-items:center;gap:12px}
 .banner b{display:block;font-size:14.5px}
-.banner.off{background:#7f1d1d;color:#fee2e2}
-.banner.sync{background:#4a3408;color:#fde68a}
-.banner.ok{background:#14532d;color:#dcfce7}
-.behind{flex:none;text-align:center;font-size:10.5px;line-height:1.2}
-.behind strong{display:block;font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
-.banner button{flex:none;background:#fff;color:#7f1d1d;font-weight:700;border-radius:99px;padding:8px 13px}
-.track{height:5px;border-radius:9px;background:#0005;margin-top:7px;overflow:hidden}
-.track i{display:block;height:100%;width:0;background:var(--accent2);transition:width .3s}
-.offline .hero,.offline .feed .ball,.offline #tab-predict,.offline #tab-board{filter:grayscale(1);opacity:.5;transition:.3s}
-.offline .live,.syncing .live{background:#475569}
-.offline .live:before,.syncing .live:before{animation:none}
-.syncing .live{background:#a16207}
-.gap{text-align:center;font-size:11.5px;font-weight:700;padding:9px;margin:4px 0;border-radius:10px;border:1px dashed}
-.gap.lost{color:#fca5a5;background:#ef444418}
-.gap.back{color:#86efac;background:#22c55e18}
-.ball.missed{background:#ffb02014;box-shadow:inset 3px 0 var(--accent2);padding-left:10px}
-.tag{font-size:9.5px;font-weight:800;color:#1c1300;background:var(--accent2);border-radius:5px;padding:1px 5px;margin-left:4px}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.banner div{flex:1}
+.banner.off{background:var(--redtint);color:var(--red)}
+.banner.sync{background:var(--ambertint);color:var(--amber)}
+.banner.ok{background:var(--greentint);color:var(--green)}
+.banner button{font-weight:600;font-size:14px;background:var(--red);color:#fff;border-radius:10px;padding:10px 14px}
 
-main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 14px 90px}
-main::-webkit-scrollbar{width:0}
-.tab{display:none}.tab.active{display:block;animation:fade .2s}
-@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 20px 24px;scrollbar-width:none}
+main::-webkit-scrollbar{display:none}
+h1{font-size:22px;letter-spacing:-.4px;line-height:1.25}
+h2{font-size:16px;margin:28px 0 4px}
+.lead{color:var(--muted);margin-top:4px}
 
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
-.h{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px}
-.pill{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0}
-.live{display:inline-flex;align-items:center;gap:6px;color:#fff;background:var(--wk);padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.5px}
-.live:before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;animation:pulse 1.2s infinite}
+/* scoreboard */
+.state{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--red)}
+.state i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.6s infinite}
+.state span{color:var(--muted);font-weight:400}
 @keyframes pulse{50%{opacity:.25}}
-
-/* hero */
-.hero{background:radial-gradient(120% 140% at 100% 0%,#3a1d0d 0%,var(--card) 55%);}
-.hero .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:12px}
-.scoreline{display:flex;align-items:flex-end;gap:12px}
-.badge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13px;background:#1d4ed8}
-.badge.che{background:#ca8a04}
-.big{font-size:38px;font-weight:800;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
-.ov{color:var(--muted);font-size:14px;margin-left:4px;font-weight:500}
-.rr{margin-left:auto;text-align:right;font-size:11px;color:var(--muted)}
-.rr b{display:block;font-size:18px;color:var(--text)}
-.status{font-size:12.5px;color:var(--accent2);margin-top:10px}
-.crease{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;font-variant-numeric:tabular-nums}
-.crease th{font-weight:600;color:var(--muted);font-size:11px;text-align:right;padding:4px 0}
-.crease th:first-child,.crease td:first-child{text-align:left}
-.crease td{text-align:right;padding:5px 0;border-top:1px solid var(--line)}
-.crease .strike:after{content:" *";color:var(--accent)}
-.overrow{display:flex;gap:6px;margin-top:12px;align-items:center;flex-wrap:wrap}
-.overrow small{color:var(--muted);font-size:11px;margin-right:4px}
-
-.chip{min-width:28px;height:28px;padding:0 6px;border-radius:99px;display:inline-grid;place-items:center;font-size:12px;font-weight:700;background:var(--card2);border:1px solid var(--line)}
-.chip.c4{background:var(--four);border-color:var(--four)}
-.chip.c6{background:var(--six);border-color:var(--six)}
-.chip.cW{background:var(--wk);border-color:var(--wk)}
-.chip.cx{background:#3b2f12;border-color:#6b5317;color:var(--accent2)}
+.offline .state,.syncing .state{color:var(--muted)}
+.offline .state i,.syncing .state i{animation:none}
+.team{display:flex;align-items:baseline;justify-content:space-between;margin-top:14px}
+.team.now b{font-size:17px}
+.team .runs{font-size:44px;font-weight:750;letter-spacing:-1.8px;line-height:1.05}
+.team .runs small{font-size:15px;font-weight:400;letter-spacing:0;color:var(--muted);margin-left:8px}
+.team.other{margin-top:6px;color:var(--muted)}
+.status{margin-top:12px;font-size:14px}
+.over{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:16px;min-height:30px}
+.over .muted{font-size:13px;margin-right:4px}
+.chip{min-width:30px;height:30px;padding:0 7px;border-radius:15px;display:inline-grid;place-items:center;font-size:13px;font-weight:650;background:var(--soft)}
+.c4{background:var(--tint);color:var(--accent)}
+.c6{background:var(--accent);color:#fff}
+.cW{background:var(--red);color:#fff}
+.offline .board{opacity:.45}
+.board{transition:opacity .25s}
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:14.5px}
+th{font-size:12.5px;font-weight:500;color:var(--muted);text-align:right;padding:6px 0}
+td{text-align:right;padding:9px 0;border-top:1px solid var(--line);width:13%}
+th:first-child,td:first-child{text-align:left;width:auto}
+tbody+thead th{padding-top:14px}
+.strike{font-weight:650}
+.strike:after{content:" •";color:var(--accent)}
 
 /* feed */
-.feed{list-style:none}
-.ball{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
-.ball:first-child{border-top:0}
-.ball.new{animation:slide .4s}
-@keyframes slide{from{opacity:0;transform:translateX(-8px);background:#ff7a1a22}}
-.ball .meta{width:42px;flex:none;text-align:center}
-.ball .meta .lbl{font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
-.ball .body{flex:1;min-width:0}
-.ball .who{font-size:12.5px;color:var(--muted)}
-.ball .who b{color:var(--text);font-weight:600}
-.ball .com{font-size:14px;margin-top:3px;line-height:1.4}
-.ai{font-size:10px;font-weight:800;color:var(--accent2);border:1px solid #6b5317;border-radius:5px;padding:0 4px;margin-right:6px;vertical-align:1px}
-.seq{font-size:10.5px;color:#56628a;margin-top:3px;font-variant-numeric:tabular-nums}
-.shimmer{height:12px;border-radius:6px;margin-top:7px;width:85%;background:linear-gradient(90deg,var(--card2),#26305a,var(--card2));background-size:200% 100%;animation:sh 1s linear infinite}
-@keyframes sh{to{background-position:-200% 0}}
-.skel{height:64px;border-radius:12px;margin-bottom:10px}
+.ball{display:grid;grid-template-columns:34px 1fr;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+#feed>:first-child{border-top:0}
+.ball .chip{justify-self:center}
+.ball .who{font-size:13px;color:var(--muted)}
+.ball .com{margin-top:1px;min-height:22px}
+.ball.new{animation:in .35s}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.sum{display:flex;justify-content:space-between;background:var(--soft);border-radius:10px;padding:9px 12px;font-size:13.5px;font-weight:600;margin:4px 0}
+.sum+.ball,.gap+.ball{border-top:0}
+.gap{text-align:center;font-size:13px;color:var(--muted);padding:10px 0;border-top:1px solid var(--line)}
+.sk{background:var(--soft);border-radius:8px;animation:pulse2 1.2s infinite}
+@keyframes pulse2{50%{opacity:.5}}
 
 /* predict */
-.bucket-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
-.bucket{padding:16px 6px;border-radius:14px;background:var(--card2);border:2px solid var(--line);text-align:center;transition:.15s}
-.bucket b{display:block;font-size:22px}
-.bucket span{font-size:11px;color:var(--muted)}
-.bucket[aria-pressed=true]{border-color:var(--accent);background:#3a1d0d}
-.bucket:disabled{opacity:.45;cursor:not-allowed}
-.lockbar{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--muted)}
-.dots{display:flex;gap:4px}
-.dots i{width:10px;height:10px;border-radius:50%;background:var(--card2);border:1px solid var(--line)}
-.dots i.on{background:var(--accent);border-color:var(--accent)}
-.rule{font-size:12px;color:var(--muted);line-height:1.5}
-.hist{list-style:none;font-size:13px}
-.hist li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
-.hist li:first-child{border-top:0}
-.pts{font-weight:800}
-.pts.p10{color:var(--ok)}.pts.p3{color:var(--accent2)}.pts.p0{color:var(--muted)}
-.pend{color:var(--muted);font-size:12px}
+.buckets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}
+.bucket{border:1.5px solid var(--line);border-radius:14px;padding:20px 4px;font-size:21px;font-weight:700}
+.bucket small{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}
+.bucket[aria-pressed=true]{border-color:var(--accent);background:var(--tint);color:var(--accent)}
+.bucket:disabled{cursor:default}
+.bucket:disabled[aria-pressed=false]{opacity:.45}
+.note{margin-top:14px;font-size:14px}
+.rows li{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.rows li:first-child{border-top:0}
+.rows .grow{flex:1}
+.rows b{font-variant-numeric:tabular-nums}
+.rows .rank{width:22px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rows .me{background:var(--tint);margin:0 -12px;padding:13px 12px;border-radius:12px;border-top-color:transparent}
+.rows .me+li{border-top-color:transparent}
+.empty{color:var(--muted);padding:14px 0}
 
-/* leaderboard */
-.lb{list-style:none}
-.lb li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
-.lb li:first-child{border-top:0}
-.rank{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--card2)}
-.lb li:nth-child(1) .rank{background:#b8860b}.lb li:nth-child(2) .rank{background:#71717a}.lb li:nth-child(3) .rank{background:#9a3412}
-.lb li.me{background:#3a1d0d55;margin:0 -14px;padding:10px 14px}
-.lb .n{flex:1}
-.lb .p{font-weight:800;font-variant-numeric:tabular-nums}
-.delta{font-size:11px;color:var(--ok);margin-left:6px}
-
-/* chat & ask */
-.chatwrap{display:flex;flex-direction:column;height:100%}
-.msgs{list-style:none;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:85%;font-size:14px;line-height:1.4}
-.msg .nm{font-size:11.5px;color:var(--muted);margin-bottom:2px}
-.msg .bub{background:var(--card);border:1px solid var(--line);padding:8px 12px;border-radius:14px 14px 14px 4px}
+/* chat and ask */
+.msgs{display:flex;flex-direction:column;gap:14px;margin-top:20px}
+.msg{max-width:84%}
+.msg .nm{font-size:12.5px;color:var(--muted);margin-bottom:3px}
+.msg .bub{background:var(--soft);padding:9px 13px;border-radius:14px;overflow-wrap:anywhere}
 .msg.mine{align-self:flex-end}
-.msg.mine .nm{text-align:right}
-.msg.mine .bub{background:#3a1d0d;border-color:#7a3a12;border-radius:14px 14px 4px 14px}
-.msg.blocked .bub{background:#2a1118;border-color:#7f1d1d;color:#fca5a5;text-decoration:line-through}
-.msg .err{font-size:11.5px;color:#fca5a5;margin-top:4px;text-align:right}
-.sysmsg{align-self:center;font-size:11.5px;color:var(--muted);background:var(--card2);padding:4px 10px;border-radius:99px}
-.composer{position:absolute;left:0;right:0;bottom:64px;padding:10px 12px;background:linear-gradient(0deg,var(--bg) 70%,transparent);display:none;gap:8px;align-items:center}
-.composer.show{display:flex}
-.composer input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:11px 16px;outline:none}
-.composer input:focus{border-color:var(--accent)}
-.send{width:42px;height:42px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex:none}
-.send svg{width:18px;height:18px}
-.rate{font-size:11px;color:var(--muted);position:absolute;right:70px;top:-6px}
-.sugg{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
-.sugg button{font-size:12.5px;padding:7px 12px;border-radius:99px;background:var(--card2);border:1px solid var(--line)}
-.grounded{font-size:11px;color:var(--muted);margin-top:5px;display:flex;gap:6px;align-items:center}
-.grounded:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok)}
-.refuse .grounded:before{background:var(--accent2)}
-.empty{text-align:center;padding:30px 20px;color:var(--muted);font-size:13.5px}
-.empty .ic{font-size:30px;margin-bottom:8px}
+.msg.mine .bub{background:var(--accent);color:#fff}
+.msg.blocked .bub{background:var(--redtint);color:var(--red)}
+.msg .src{font-size:12.5px;color:var(--muted);margin-top:4px}
+.msg.blocked .src{color:var(--red)}
+.sys{align-self:center;text-align:center;font-size:13px;color:var(--muted)}
+.sugg{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.sugg button{font-size:14px;padding:9px 13px;border-radius:12px;border:1px solid var(--line)}
+.composer{flex:none;display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.composer input,.field input{width:100%;min-width:0;background:var(--soft);border:1px solid transparent;border-radius:12px;padding:12px 14px;font-size:16px}
+.composer input{flex:1}
+.composer input:focus,.field input:focus{outline:0;border-color:var(--accent);background:#fff}
+.composer button{color:#fff;background:var(--accent);border-radius:12px;padding:0 16px;font-weight:600}
 
-/* nav */
-nav{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;background:#0c1224f2;backdrop-filter:blur(10px);border-top:1px solid var(--line)}
-nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;color:var(--muted);position:relative}
-nav button svg{width:21px;height:21px}
-nav button[aria-selected=true]{color:var(--accent)}
-nav .dot{position:absolute;top:10px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:var(--wk);display:none}
+nav{flex:none;height:62px;display:flex;border-top:1px solid var(--line);background:#fff}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:var(--muted)}
+nav button:focus-visible{outline-offset:-3px}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav [aria-current]{color:var(--accent);font-weight:650}
 
-/* toast */
-.toast{position:absolute;left:12px;right:12px;top:64px;background:#1f0d12;border:1px solid #7f1d1d;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:13px;transform:translateY(-20px);opacity:0;visibility:hidden;transition:.35s;z-index:20;box-shadow:0 10px 30px #000a}
-.toast.show{transform:none;opacity:1;visibility:visible}
-.toast .t{font-weight:800;color:#fca5a5}
+.toast{position:absolute;left:16px;right:16px;top:60px;background:var(--text);color:#fff;border-radius:14px;padding:12px 16px;font-size:14px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:.25s;z-index:5}
+.toast.show{opacity:1;visibility:visible;transform:none}
+.toast b{display:block}
 
-/* auth */
-.auth{position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 0%,#3a1d0d,var(--bg) 60%);z-index:30;display:flex;flex-direction:column;justify-content:center;padding:28px;transition:opacity .3s}
-.auth.hide{opacity:0;pointer-events:none}
-.auth h1{font-size:32px;letter-spacing:-1px}
-.auth h1 span{color:var(--accent)}
-.auth p{color:var(--muted);margin:6px 0 26px;font-size:14px}
-.seg{display:flex;background:var(--card);border-radius:12px;padding:4px;margin-bottom:16px}
-.seg button{flex:1;padding:9px;border-radius:9px;font-size:13.5px;color:var(--muted)}
-.seg button[aria-selected=true]{background:var(--card2);color:var(--text)}
+/* sign in */
+dialog{border:0;background:#fff;color:inherit;width:100%;max-width:400px;padding:24px 24px 28px;margin:auto auto 0;border-radius:22px 22px 0 0;max-height:94dvh;overflow:auto}
+dialog::backdrop{background:#14181f59}
+dialog[open]{animation:up .22s}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+@media(min-width:500px){dialog{margin:auto;border-radius:22px;max-width:368px}}
+.dtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.x{width:44px;height:44px;margin:-10px -12px 0 0;font-size:24px;line-height:1;color:var(--muted);flex:none}
+.btn{width:100%;min-height:48px;border-radius:12px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn.main{background:var(--accent);color:#fff}
+.btn.line{border:1px solid #cfd3da}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:18px 0}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 .field{margin-bottom:12px}
-.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
-.field input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;outline:none}
-.field input:focus{border-color:var(--accent)}
-.cta{width:100%;padding:14px;border-radius:12px;background:var(--accent);font-weight:700;margin-top:6px}
-.fine{font-size:11.5px;color:var(--muted);text-align:center;margin-top:14px}
-.formerr{font-size:12.5px;color:#fca5a5;min-height:18px;margin-bottom:6px}
+.field label{display:block;font-size:13.5px;font-weight:550;margin-bottom:5px}
+.err{color:var(--red);font-size:13.5px;margin-bottom:10px}
+.swap{text-align:center;font-size:14px;margin-top:16px;color:var(--muted)}
+.swap button{color:var(--accent);font-weight:600;padding:6px}
+
+.demo{font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:12px 0}
+.demo.side{display:none}
+@media(min-width:720px){.demo.side{display:block;position:fixed;left:calc(50% + 220px);top:28px;max-width:130px;text-align:left}.demo.in{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="phone" id="app">
-
-  <!-- Auth (M1) -->
-  <section class="auth" id="auth" aria-label="Sign in">
-    <h1>Krik<span>buzz</span> Live</h1>
-    <p>Every ball, live. Predict overs, chat with fans, ask the match anything.</p>
-    <div class="seg" role="tablist" aria-label="Auth mode">
-      <button role="tab" aria-selected="true" id="segLogin">Log in</button>
-      <button role="tab" aria-selected="false" id="segSignup">Sign up</button>
-    </div>
-    <form id="authForm" novalidate>
-      <div class="field" id="nameField" hidden><label for="fName">Name</label><input id="fName" autocomplete="name" placeholder="Your display name"></div>
-      <div class="field"><label for="fEmail">Email</label><input id="fEmail" type="email" autocomplete="email" placeholder="fan@example.com"></div>
-      <div class="field"><label for="fPass">Password</label><input id="fPass" type="password" autocomplete="current-password" placeholder="••••••••"></div>
-      <div class="formerr" id="formErr" role="alert"></div>
-      <button class="cta" type="submit" id="authBtn">Log in</button>
-    </form>
-    <div class="fine">Mockup — any email and a 6+ char password works. Role: <b>fan</b></div>
-  </section>
-
   <header>
-    <div class="logo">Krik<span>buzz</span></div>
-    <div class="mini" id="mini" aria-hidden="true"></div>
-    <button class="conn" id="conn" aria-label="Connected. Tap to simulate losing network" title="Simulate network drop">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/><path class="slash" d="M3 3l18 18"/></svg>
-      <span id="connTxt">Online</span>
-    </button>
-    <div class="avatar" id="avatar" aria-label="Your profile">YOU</div>
+    <div class="logo">Krikbuzz</div>
+    <div class="mini num" id="mini" hidden></div>
+    <button class="signin" id="signinBtn">Sign in</button>
+    <button class="avatar" id="avatar" hidden></button>
   </header>
-  <div class="banner" id="banner" role="status"></div>
-
-  <div class="toast" id="toast" role="alert"><div style="font-size:22px">🔔</div><div><div class="t" id="toastT"></div><div id="toastB"></div></div></div>
+  <div class="banner" id="banner" role="status" hidden></div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="sr" id="announce" aria-live="polite"></div>
 
   <main id="main">
-    <!-- LIVE -->
-    <section class="tab active" id="tab-live" role="tabpanel" aria-label="Live">
-      <div id="liveLoading">
-        <div class="card skel shimmer" style="height:210px;margin-top:0;width:100%"></div>
-        <div class="card skel shimmer" style="width:100%"></div><div class="card skel shimmer" style="width:100%"></div>
+    <section id="tab-live" aria-label="Live score">
+      <div id="loading" aria-label="Loading score">
+        <div class="sk" style="height:20px;width:45%"></div><div class="sk" style="height:52px;margin-top:16px"></div>
+        <div class="sk" style="height:150px;margin-top:20px"></div><div class="sk" style="height:220px;margin-top:20px"></div>
       </div>
-      <div id="liveReady" hidden>
-        <div class="card hero" aria-live="polite" aria-atomic="true">
-          <div class="top"><span class="live" id="livePill">LIVE</span><span id="matchMeta">T20 · match: demo</span></div>
-          <div class="scoreline">
-            <div class="badge" id="batBadge">MUM</div>
-            <div><div class="big" id="score">0/0</div></div>
-            <div class="ov" id="overs">(0.0)</div>
-            <div class="rr">CRR<b id="crr">0.00</b></div>
-          </div>
-          <div class="status" id="status"></div>
-          <table class="crease">
-            <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
-            <tbody id="batters"></tbody>
-            <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th></th><th>Econ</th></tr></thead>
-            <tbody id="bowler"></tbody>
+      <div id="ready" hidden>
+        <div class="board">
+          <div class="state"><i></i><b id="stateTxt">Live</b><span id="meta"></span></div>
+          <h1 class="sr" id="title"></h1>
+          <div class="team now"><b id="batTeam"></b><div class="runs num"><span id="score"></span><small id="overs"></small></div></div>
+          <div class="team other num"><span id="bowlTeam"></span><span id="otherScore"></span></div>
+          <p class="status num" id="status"></p>
+          <div class="over" id="thisOver"></div>
+          <table class="num">
+            <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody id="batters"></tbody>
+            <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr></thead><tbody id="bowler"></tbody>
           </table>
-          <div class="overrow" id="thisOver" aria-label="This over"></div>
         </div>
-        <div class="card">
-          <div class="h">Ball by ball <span class="pill">AI commentary</span></div>
-          <ul class="feed" id="feed" aria-live="polite"></ul>
-        </div>
+        <h2>Ball by ball</h2>
+        <ul id="feed"></ul>
+        <button class="demo in" data-net>Demo: turn network off</button>
       </div>
     </section>
 
-    <!-- PREDICT -->
-    <section class="tab" id="tab-predict" role="tabpanel" aria-label="Predictions">
-      <div class="card">
-        <div class="h">Predict the next over <span class="pill" id="predOverPill"></span></div>
-        <p class="rule">How many runs will <b id="predOverLbl"></b> go for? Locks the moment that over starts.</p>
-        <div class="bucket-grid" role="group" aria-label="Runs bucket">
-          <button class="bucket" data-b="0" aria-pressed="false"><b>0–5</b><span>tight over</span></button>
-          <button class="bucket" data-b="1" aria-pressed="false"><b>6–10</b><span>par</span></button>
-          <button class="bucket" data-b="2" aria-pressed="false"><b>11+</b><span>big over</span></button>
-        </div>
-        <div class="lockbar"><div class="dots" id="lockDots"></div><span id="lockTxt"></span></div>
+    <section id="tab-predict" aria-label="Predict" hidden>
+      <h1 id="predTitle"></h1>
+      <p class="lead">Pick one. You can't change it later.</p>
+      <div class="buckets" role="group" aria-label="Runs in the over">
+        <button class="bucket" data-b="0" aria-pressed="false">0–5<small>runs</small></button>
+        <button class="bucket" data-b="1" aria-pressed="false">6–10<small>runs</small></button>
+        <button class="bucket" data-b="2" aria-pressed="false">11+<small>runs</small></button>
       </div>
-      <div class="card">
-        <div class="h">How scoring works</div>
-        <p class="rule">🎯 Right bucket <b style="color:var(--ok)">+10</b> · One bucket off <b style="color:var(--accent2)">+3</b> · One prediction per over, no edits after lock.</p>
-      </div>
-      <div class="card">
-        <div class="h">Your predictions <span class="pill" id="myPts">0 pts</span></div>
-        <ul class="hist" id="hist"></ul>
-      </div>
+      <p class="note" id="predNote" role="status"></p>
+      <h2>Your predictions</h2>
+      <ul class="rows" id="hist"></ul>
+      <p class="muted note">10 points for the right pick, 3 for the one next to it.</p>
     </section>
 
-    <!-- LEADERBOARD -->
-    <section class="tab" id="tab-board" role="tabpanel" aria-label="Leaderboard">
-      <div class="card">
-        <div class="h">Leaderboard <span class="pill">live · updates after every over</span></div>
-        <ol class="lb" id="lb"></ol>
-      </div>
+    <section id="tab-ranks" aria-label="Ranks" hidden>
+      <h1>Leaderboard</h1><p class="lead">Updates after every over.</p>
+      <ol class="rows" id="lb" style="margin-top:14px"></ol>
     </section>
 
-    <!-- CHAT -->
-    <section class="tab" id="tab-chat" role="tabpanel" aria-label="Fan chat">
-      <div class="card" style="padding:10px 14px"><p class="rule">🛡️ AI-moderated · 5 messages / 10 s · be nice</p></div>
+    <section id="tab-chat" aria-label="Chat" hidden>
+      <h1>Fan chat</h1><p class="lead">Keep it friendly. Abuse is blocked.</p>
       <ul class="msgs" id="msgs" aria-live="polite"></ul>
     </section>
 
-    <!-- ASK -->
-    <section class="tab" id="tab-ask" role="tabpanel" aria-label="Ask the match">
-      <div class="card">
-        <div class="h">Ask the match <span class="pill">answers only from stored balls</span></div>
-        <div class="sugg" id="sugg">
-          <button>Who is the top scorer?</button><button>What's the run rate?</button><button>How many sixes?</button><button>Best bowler so far?</button><button>Who will win?</button>
-        </div>
-      </div>
+    <section id="tab-ask" aria-label="Ask" hidden>
+      <h1>Ask the match</h1><p class="lead">Answers come only from this match's data.</p>
+      <div class="sugg" id="sugg"><button>Who is the top scorer?</button><button>What's the run rate?</button><button>How many sixes?</button><button>Who will win?</button></div>
       <ul class="msgs" id="askMsgs" aria-live="polite"></ul>
-      <div class="empty" id="askEmpty"><div class="ic">🏏</div>Ask about scores, players or overs. If the data can't answer it, I'll say so instead of guessing.</div>
     </section>
   </main>
 
-  <form class="composer" id="composer" autocomplete="off">
-    <span class="rate" id="rate"></span>
+  <form class="composer" id="composer" autocomplete="off" hidden>
     <label class="sr" for="cin" id="cinLbl">Message</label>
-    <input id="cin" placeholder="Say something…" maxlength="200">
-    <button class="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 20.5 21 12 3 3.5l2.5 8.5L3 20.5Zm2.5-8.5H13"/></svg></button>
+    <input id="cin" maxlength="200"><button>Send</button>
   </form>
 
-  <nav role="tablist" aria-label="Sections">
-    <button role="tab" aria-selected="true" data-tab="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3c3 3 3 15 0 18M3.5 9h17M3.5 15h17"/></svg>Live</button>
-    <button role="tab" aria-selected="false" data-tab="predict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Predict<span class="dot" id="predDot"></span></button>
-    <button role="tab" aria-selected="false" data-tab="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>Ranks</button>
-    <button role="tab" aria-selected="false" data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20.5l1.3-4.6A8 8 0 1 1 21 12Z"/></svg>Chat<span class="dot" id="chatDot"></span></button>
-    <button role="tab" aria-selected="false" data-tab="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>Ask</button>
+  <nav aria-label="Main">
+    <button data-tab="live" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 5v14M6.5 12h2M15.500 12h2"/></svg>Live</button>
+    <button data-tab="predict"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Predict</button>
+    <button data-tab="ranks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Ranks</button>
+    <button data-tab="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.600 7.100L4 20l1-4.200A8 8 0 1 1 20 12Z"/></svg>Chat</button>
+    <button data-tab="ask"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.4-1.100.9-1.100 1.800M12 16.800v.1"/></svg>Ask</button>
   </nav>
 </div>
+<button class="demo side" data-net>Demo: turn network off</button>
+
+<dialog id="signin" aria-labelledby="siTitle">
+  <div class="dtop"><div><h1 id="siTitle">Sign in</h1><p class="lead" id="siWhy"></p></div><button class="x" data-close aria-label="Close">×</button></div>
+  <button class="btn line" id="google" style="margin-top:20px"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>Continue with Google</button>
+  <div class="or">or</div>
+  <form id="authForm" novalidate>
+    <div class="field" id="nameField" hidden><label for="fName">Name</label><input id="fName" autocomplete="name"></div>
+    <div class="field"><label for="fEmail">Email</label><input id="fEmail" type="email" autocomplete="email"></div>
+    <div class="field"><label for="fPass">Password</label><input id="fPass" type="password" autocomplete="current-password"></div>
+    <p class="err" id="formErr" role="alert" hidden></p>
+    <button class="btn main" id="authBtn">Sign in</button>
+  </form>
+  <p class="swap"><span id="swapTxt">New here?</span> <button id="swap" type="button">Create account</button></p>
+</dialog>
+<dialog id="account" aria-labelledby="acName">
+  <div class="dtop"><div><h1 id="acName"></h1><p class="lead" id="acMail"></p></div><button class="x" data-close aria-label="Close">×</button></div>
+  <button class="btn line" id="signout" style="margin-top:20px">Sign out</button>
+</dialog>
 
 <script>
-/* ===== Mock data + simulator (stands in for the API / WebSocket hub) ===== */
-const $ = s => document.querySelector(s);
+/* Mock data and simulator: stands in for the API and WebSocket server. */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const TEAMS = {
   MUM: {name:'Mumbai Monsoons', players:['A. Mehra','K. Rao','V. Desai','S. Kulkarni','R. Shetty','N. Patil','D. Joshi','P. Naik','H. Pawar','M. Sawant','T. Gokhale']},
-  CHE: {name:'Chennai Comets',  players:['R. Iyer','S. Natarajan','B. Krishnan','G. Raman','L. Subbu','V. Murali','K. Bala','A. Pillai','J. Siva','M. Venkat','P. Ganesh']}
+  CHE: {name:'Chennai Comets', players:['R. Iyer','S. Natarajan','B. Krishnan','G. Raman','L. Subbu','V. Murali','K. Bala','A. Pillai','J. Siva','M. Venkat','P. Ganesh']}
 };
-const BALL_MS = 3000;
-let M, seq = 0;
-const balls = [];
-
+let M, seq = 0;                     // seq stays internal, never shown to fans
+const balls = [], preds = {};
+let myPts = 0;
+const bots = ['ChaiAndCricket','YorkerQueen','CoverDrive99','SilentSpinner','DeepMidwicket','GooglyGuru','TeaBreakTalks'].map(name => ({name, pts:Math.floor(Math.random()*60)}));
+const inn = () => M.inns[M.cur];
+const ov = l => `${Math.floor(l/6)}.${l%6}`;
 function newMatch(){ M = {inns:[], cur:0}; startInnings('MUM','CHE'); }
 function startInnings(bat, bowl){
-  const inn = {bat, bowl, runs:0, wkts:0, legal:0, fours:0, sixes:0, extras:0,
-    batters: TEAMS[bat].players.map(n => ({name:n,r:0,b:0,f:0,s:0,out:false,in:false})),
-    bowlers: TEAMS[bowl].players.slice(6).map(n => ({name:n,legal:0,r:0,w:0})),
-    on:0, off:1, next:2, bw:0, overRuns:{}, curOver:[], overDone:false};
-  inn.batters[0].in = inn.batters[1].in = true;
-  M.inns.push(inn); M.cur = M.inns.length - 1;
+  M.inns.push({bat, bowl, runs:0, wkts:0, legal:0, sixes:0,
+    batters:TEAMS[bat].players.map(name => ({name,r:0,b:0,f:0,s:0})),
+    bowlers:TEAMS[bowl].players.slice(6).map(name => ({name,legal:0,r:0,w:0})),
+    on:0, off:1, next:2, bw:0, cur:[], done:false});
+  M.cur = M.inns.length - 1;
 }
-const inn = () => M.inns[M.cur];
-const oversStr = l => `${Math.floor(l/6)}.${l%6}`;
-
 function bowlBall(){
   const I = inn();
-  if (I.overDone){ I.curOver = []; I.overDone = false; }
-  const overNo = Math.floor(I.legal/6) + 1;
-  const label = `${overNo-1}.${(I.legal%6)+1}`;
-  const r = Math.random()*100;
-  const kind = r<31?0 : r<60?1 : r<69?2 : r<71?3 : r<83?4 : r<89?6 : r<94?'W' : r<97?'wd':'nb';
-  const st = I.batters[I.on], bw = I.bowlers[I.bw];
-  let runs = 0, bat = 0, legal = true, wicket = false, how = '';
-  if (kind === 'wd'){ runs = 1; legal = false; I.extras++; }
-  else if (kind === 'nb'){ bat = pick([0,0,1,4,6]); runs = 1 + bat; legal = false; I.extras++; st.b++; }
-  else if (kind === 'W'){ wicket = true; st.b++; how = pick(['bowled','caught at long-on','lbw','caught behind','run out','caught at cover']); }
-  else { bat = runs = kind; st.b++; }
-  st.r += bat;
-  if (bat === 4){ st.f++; I.fours++; }
-  if (bat === 6){ st.s++; I.sixes++; }
+  if (I.done){ I.cur = []; I.done = false; I.bw = (I.bw+1) % I.bowlers.length; }
+  const over = Math.floor(I.legal/6)+1, st = I.batters[I.on], bw = I.bowlers[I.bw], r = Math.random()*100;
+  const kind = r<31?0:r<60?1:r<69?2:r<71?3:r<83?4:r<89?6:r<94?'W':r<97?'wd':'nb';
+  const legal = kind!=='wd' && kind!=='nb', wicket = kind==='W';
+  const bat = kind==='nb' ? pick([0,0,1,4,6]) : typeof kind==='number' ? kind : 0, runs = bat + (legal?0:1);
+  const how = wicket ? pick(['bowled','caught at long-on','lbw','caught behind','run out']) : '';
+  if (kind!=='wd') st.b++;
+  st.r += bat; if (bat===4) st.f++; if (bat===6){ st.s++; I.sixes++; }
   I.runs += runs; bw.r += runs;
-  I.overRuns[overNo] = (I.overRuns[overNo] || 0) + runs;
   if (legal){ I.legal++; bw.legal++; }
-  const ball = {type:'ball', seq:++seq, matchId:'demo', innings:M.cur+1, over:overNo, label, kind, runs, bat,
-                batter:st.name, bowler:bw.name, wicket, how, legal, commentary:null};
-  if (wicket){
-    I.wkts++; st.out = true; if (how !== 'run out') bw.w++;
-    if (I.next < 11){ I.batters[I.next].in = true; I.on = I.next++; }
+  if (wicket){ I.wkts++; if (how!=='run out') bw.w++; if (I.next<11) I.on = I.next++; }
+  if (bat%2) [I.on,I.off] = [I.off,I.on];
+  const b = {seq:++seq, kind, runs, bat, legal, wicket, how, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
+             label:`${over-1}.${legal ? (I.legal-1)%6+1 : I.legal%6+1}`, commentary:null};
+  I.cur.push(b); balls.push(b);
+  if (legal && I.legal%6===0){
+    I.done = true; [I.on,I.off] = [I.off,I.on];
+    const total = I.cur.reduce((a,x) => a+x.runs, 0);
+    b.sum = {over, runs:total};
+    scoreOver(`${M.cur+1}-${over}`, total);
   }
-  if (bat % 2 === 1) [I.on, I.off] = [I.off, I.on];
-  ball.score = `${I.runs}/${I.wkts}`; ball.overs = oversStr(I.legal);
-  I.curOver.push(ball);
-  balls.push(ball);
-  if (legal && I.legal % 6 === 0){
-    I.overDone = true; [I.on, I.off] = [I.off, I.on];
-    I.bw = (I.bw + 1) % I.bowlers.length;
-    scoreOver(M.cur+1, overNo, I.overRuns[overNo]);
-  }
-  return ball;
+  return b;
 }
+const inningsOver = () => inn().legal>=120 || inn().wkts>=10 || (M.cur===1 && inn().runs>M.inns[0].runs);
 
-function inningsOver(){
-  const I = inn();
-  return I.legal >= 120 || I.wkts >= 10 || (M.cur === 1 && I.runs > M.inns[0].runs);
-}
-
-/* ===== AI commentary (mocked; real one is generated server-side from ball data only) ===== */
 function commentary(b){
   const B = b.batter.split(' ').pop(), W = b.bowler.split(' ').pop();
-  if (b.wicket) return pick([`OUT! ${B} ${b.how} — ${W} strikes and the crowd erupts.`,`Gone! ${b.how[0].toUpperCase()+b.how.slice(1)}, ${B} has to walk back. Big moment.`]);
-  if (b.kind==='wd') return pick([`Wide from ${W}, drifting down leg. Free run.`,`${W} loses his line — called wide.`]);
-  if (b.kind==='nb') return `No-ball from ${W}! ${b.bat ? b.bat+' off the bat too' : 'free hit coming up'}.`;
-  return ({
-    0:[`Dot ball. ${W} beats ${B} outside off.`,`Solid defence from ${B}, no run.`,`Good length from ${W}, ${B} can't get it away.`],
-    1:[`${B} nudges it to square leg for a single.`,`Dropped and run, quick single taken.`],
-    2:[`${B} pushes into the gap, they come back for two.`,`Good running — two to deep midwicket.`],
-    3:[`Chased down just inside the rope — three runs.`],
-    4:[`FOUR! ${B} drives through the covers, no chance for the fielder.`,`FOUR! Short from ${W} and ${B} pulls it hard.`],
-    6:[`SIX! ${B} launches ${W} over long-on!`,`SIX! That's huge — into the second tier.`]
-  })[b.kind].map(x=>x).sort(()=>Math.random()-.5)[0];
+  if (b.wicket) return `Out! ${B} is ${b.how}. ${W} gets the breakthrough.`.replace(/ \S+ gets.*/, m => b.how==='run out' ? '' : m);
+  if (b.kind==='wd') return `Wide from ${W}. One extra.`;
+  if (b.kind==='nb') return `No-ball from ${W}${b.bat ? `, and ${B} takes ${b.bat} off the bat` : ''}.`;
+  return pick({0:[`No run. ${W} keeps ${B} quiet.`,`${B} can't get it away.`],1:[`${B} takes a single.`,`One run to ${B}.`],2:[`${B} comes back for two.`],3:[`Three runs to ${B}.`],
+    4:[`Four! ${B} finds the boundary.`,`Four more to ${B}.`],6:[`Six! ${B} takes on ${W} and clears the rope.`,`${B} goes all the way for six.`]}[b.kind]);
 }
 
-/* ===== Predictions (M4) ===== */
-const preds = {};               // "inn-over" -> {bucket, actual, pts}
-let myPts = 0;
-const bots = ['ChaiAndCricket','YorkerQueen','CoverDrive_99','SilentSpinner','DeepMidwicket','SixMachine','Googly_Guru','TeaBreakTalks','BouncerBoy'].map(n=>({name:n,pts:Math.floor(Math.random()*60)}));
-const bucketOf = r => r<=5 ? 0 : r<=10 ? 1 : 2;
-const BUCKETS = ['0–5','6–10','11+'];
-function overStarted(){ const I = inn(); return !(I.overDone || I.curOver.length === 0); }
-function openOver(){ const I = inn(); return Math.floor(I.legal/6) + (overStarted() ? 2 : 1); }
-function scoreOver(innNo, over, runs){
-  const p = preds[`${innNo}-${over}`];
-  if (p){ const d = Math.abs(bucketOf(runs) - p.bucket); p.actual = runs; p.pts = d===0?10:d===1?3:0; myPts += p.pts; }
-  bots.forEach(b => { const x = Math.random(); b.pts += x<.3?10:x<.65?3:0; b._d = 0; });
+/* Predictions */
+const bucketOf = r => r<=5?0:r<=10?1:2, BUCKETS = ['0–5','6–10','11+'];
+const started = () => inn().cur.length>0 && !inn().done;
+const openOver = () => Math.floor(inn().legal/6) + (started()?2:1);
+function scoreOver(key, runs){
+  const p = preds[key];
+  if (p){ const d = Math.abs(bucketOf(runs)-p.bucket); p.actual = runs; p.pts = d===0?10:d===1?3:0; myPts += p.pts; }
+  bots.forEach(b => { const x = Math.random(); b.pts += x<.3?10:x<.65?3:0; });
 }
 
-/* ===== UI ===== */
-let conn = 'live', renderedSeq = 0, activeTab = 'live';   // conn: live | offline | syncing
-let view = null;          // frozen match state shown while not live; null = follow M
-const queue = [], chatQueue = [];   // what the server has that this client hasn't seen
-const isLive = () => conn === 'live';
-
-function chipFor(b){
-  if (b.wicket) return `<span class="chip cW">W</span>`;
-  if (b.kind==='wd') return `<span class="chip cx">wd</span>`;
-  if (b.kind==='nb') return `<span class="chip cx">nb${b.bat?'+'+b.bat:''}</span>`;
-  return `<span class="chip ${b.bat===4?'c4':b.bat===6?'c6':''}">${b.bat===0?'•':b.bat}</span>`;
+/* Rendering */
+let conn = 'live', tab = 'live', user = null, wanted = null, shown = null, view = null;
+const queue = [], chatQueue = [], isLive = () => conn==='live';
+function chip(b){
+  const t = b.wicket?'W':b.kind==='wd'?'wd':b.kind==='nb'?`nb${b.bat||''}`:b.bat;
+  return `<span class="chip num ${b.wicket?'cW':b.bat===6?'c6':b.bat===4?'c4':''}">${t}</span>`;
 }
-function renderHero(){
-  const V = view || M, I = V.inns[V.cur];
-  $('#batBadge').textContent = I.bat; $('#batBadge').className = 'badge' + (I.bat==='CHE'?' che':'');
-  $('#score').textContent = `${I.runs}/${I.wkts}`;
-  $('#overs').textContent = `(${oversStr(I.legal)})`;
-  const crr = I.legal ? I.runs/(I.legal/6) : 0;
-  $('#crr').textContent = crr.toFixed(2);
-  $('#matchMeta').textContent = `T20 · ${I.bat} v ${I.bowl} · Inns ${V.cur+1}`;
-  if (V.cur === 0) $('#status').textContent = `${TEAMS[I.bat].name} batting · Projected ${Math.round(crr*20) || '–'}`;
-  else { const need = V.inns[0].runs + 1 - I.runs, left = 120 - I.legal;
-         $('#status').textContent = `${I.bat} need ${need} from ${left} balls · RRR ${(need/(left/6)).toFixed(2)}`; }
-  $('#batters').innerHTML = [I.on, I.off].map(i => { const p = I.batters[i];
-    return `<tr><td class="${i===I.on?'strike':''}">${esc(p.name)}</td><td><b>${p.r}</b></td><td>${p.b}</td><td>${p.f}</td><td>${p.s}</td><td>${p.b?(p.r/p.b*100).toFixed(0):'–'}</td></tr>`; }).join('');
-  const bw = I.bowlers[I.overDone ? (I.bw + I.bowlers.length - 1) % I.bowlers.length : I.bw];
-  $('#bowler').innerHTML = `<tr><td>${esc(bw.name)}</td><td>${oversStr(bw.legal)}</td><td>${bw.r}</td><td><b>${bw.w}</b></td><td></td><td>${bw.legal?(bw.r/(bw.legal/6)).toFixed(1):'–'}</td></tr>`;
-  $('#thisOver').innerHTML = `<small>This over</small>` + I.curOver.map(chipFor).join('') +
-    `<small style="margin-left:auto">${I.curOver.reduce((a,b)=>a+b.runs,0)} runs</small>`;
-  $('#mini').innerHTML = `<b>${I.bat} ${I.runs}/${I.wkts}</b> (${oversStr(I.legal)})<br>seq #${renderedSeq}`;
+function renderScore(){
+  const V = view||M, I = V.inns[V.cur], first = V.inns[0];
+  $('#title').textContent = `${TEAMS[I.bat].name} against ${TEAMS[I.bowl].name}`;
+  $('#meta').textContent = `T20, ${V.cur ? 'second' : 'first'} innings`;
+  $('#batTeam').textContent = TEAMS[I.bat].name; $('#bowlTeam').textContent = TEAMS[I.bowl].name;
+  $('#score').textContent = `${I.runs}/${I.wkts}`; $('#overs').textContent = ov(I.legal);
+  $('#otherScore').textContent = V.cur ? `${first.runs}/${first.wkts}` : 'Yet to bat';
+  const rate = I.legal ? (I.runs/I.legal*6).toFixed(2) : '0.00', need = first.runs+1-I.runs, left = 120-I.legal;
+  $('#status').textContent = !V.cur ? `Run rate ${rate}` : need<=0 ? `${TEAMS[I.bat].name} win` : left ? `Need ${need} from ${plural(left,'ball')}. Run rate ${rate}` : 'Innings complete';
+  $('#thisOver').innerHTML = `<span class="muted">This over</span>` + I.cur.map(chip).join('');
+  $('#batters').innerHTML = [I.on,I.off].map((i,n) => { const p = I.batters[i]; return `<tr><td${n?'':' class="strike"'}>${p.name}${n?'':'<span class="sr"> on strike</span>'}</td><td><b>${p.r}</b></td><td>${p.b}</td><td>${p.f}</td><td>${p.s}</td></tr>`; }).join('');
+  const w = I.bowlers[I.bw];
+  $('#bowler').innerHTML = `<tr><td>${w.name}</td><td>${ov(w.legal)}</td><td>${w.r}</td><td><b>${w.w}</b></td><td>${w.legal?(w.r/w.legal*6).toFixed(1):'0.0'}</td></tr>`;
+  $('#mini').textContent = `${I.bat} ${I.runs}/${I.wkts} (${ov(I.legal)})`;
 }
-function ballNode(b, missed){
+function deliver(b, animate = true){
   const li = document.createElement('li');
-  li.className = 'ball' + (missed ? ' missed' : ''); li.id = 'b'+b.seq;
-  li.innerHTML = `<div class="meta">${chipFor(b)}<div class="lbl">${b.label}</div></div>
-    <div class="body"><div class="who"><b>${esc(b.bowler)}</b> to <b>${esc(b.batter)}</b> · ${b.score}${missed ? '<span class="tag">MISSED</span>' : ''}</div>
-    ${b.commentary ? `<div class="com"><span class="ai">AI</span>${esc(b.commentary)}</div>` : `<div class="shimmer" aria-label="Generating commentary"></div>`}
-    <div class="seq">seq ${b.seq} · innings ${b.innings} · over ${b.over}</div></div>`;
-  return li;
+  li.className = 'ball' + (animate?' new':''); li.dataset.seq = b.seq;
+  li.innerHTML = `${chip(b)}<div><div class="who num">${b.label} &nbsp;${b.bowler} to ${b.batter}</div><div class="com">${b.commentary ? esc(b.commentary) : ''}</div></div>`;
+  $('#feed').prepend(li); shown = b;
+  if (b.sum) row('sum num', `<span>End of over ${b.sum.over}</span><span>${plural(b.sum.runs,'run')}, ${b.score}</span>`);
+  while ($('#feed').children.length>60) $('#feed').lastChild.remove();
+  if (animate && (b.wicket || b.sum || b.bat>=4)) $('#announce').textContent = `${b.wicket?'Wicket. ':b.bat>=4?b.bat+' runs. ':''}Score ${b.score.replace('/',' for ')}`;
 }
-function deliver(b, animate=true, missed=false){   // == a WebSocket "ball" message
-  const feed = $('#feed'), n = ballNode(b, missed);
-  if (animate) n.classList.add('new');
-  feed.prepend(n);
-  while (feed.children.length > 60) feed.lastChild.remove();
-  renderedSeq = b.seq;
-  if (b.wicket && animate && !missed) toast('WICKET!', `${b.batter} ${b.how} · ${b.score}`);
-}
-function fillCommentary(b){                   // never blocks the feed: arrives after the ball
-  b.commentary = commentary(b);
-  const n = document.getElementById('b'+b.seq);
-  if (n){ const s = n.querySelector('.shimmer'); if (s) s.outerHTML = `<div class="com"><span class="ai">AI</span>${esc(b.commentary)}</div>`; }
-}
-
+function row(cls, html){ const li = document.createElement('li'); li.className = cls; li.innerHTML = html; $('#feed').prepend(li); }
+function fillCommentary(b){ b.commentary = commentary(b); const n = $(`[data-seq="${b.seq}"] .com`); if (n) n.textContent = b.commentary; }
 function renderPredict(){
   if (!isLive()) return;
-  const I = inn(), ov = openOver(), key = `${M.cur+1}-${ov}`, mine = preds[key];
-  $('#predOverPill').textContent = `Inns ${M.cur+1} · Over ${ov}`;
-  $('#predOverLbl').textContent = `over ${ov}`;
-  const canPredict = ov <= 20;
-  document.querySelectorAll('.bucket').forEach(btn => {
-    const b = +btn.dataset.b;
-    btn.setAttribute('aria-pressed', mine && mine.bucket === b ? 'true' : 'false');
-    btn.disabled = !!mine || !canPredict;
-  });
-  const done = overStarted() ? I.legal % 6 || 6 : 0, left = 6 - (I.overDone ? 6 : I.legal % 6);
-  $('#lockDots').innerHTML = Array.from({length:6},(_,i)=>`<i class="${i < (overStarted()? I.legal%6 : (I.overDone?6:0)) ?'on':''}"></i>`).join('');
-  $('#lockTxt').textContent = !canPredict ? 'No more overs this innings'
-    : mine ? `Locked in: ${BUCKETS[mine.bucket]} — scored after over ${ov}`
-    : overStarted() ? `Open · locks in ${left} legal ball${left===1?'':'s'}` : 'Open · locks when the bowler runs in';
-  $('#predDot').style.display = !mine && canPredict ? 'block' : 'none';
-  const keys = Object.keys(preds).sort((a,b)=>{const[x,y]=a.split('-').map(Number),[p,q]=b.split('-').map(Number);return p-x||q-y;});
-  $('#hist').innerHTML = keys.length ? keys.map(k => { const p = preds[k], [i,o] = k.split('-');
-      const state = p.pts != null ? `<span class="pts p${p.pts}">+${p.pts}</span>`
-        : (+i===M.cur+1 && +o < ov ? `<span class="pend">🔒 live</span>` : `<span class="pend">🔒 upcoming</span>`);
-      return `<li><span>Inns ${i} · Over ${o}</span><span>${BUCKETS[p.bucket]}${p.actual!=null?` <span class="pend">(was ${p.actual})</span>`:''}</span>${state}</li>`; }).join('')
-    : `<li class="empty" style="display:block;border:0">No predictions yet — pick a bucket above.</li>`;
-  $('#myPts').textContent = `${myPts} pts`;
+  const o = openOver(), mine = preds[`${M.cur+1}-${o}`], open = o<=20, left = 6-inn().legal%6;
+  $('#predTitle').textContent = open ? `How many runs in over ${o}?` : 'No more overs this innings';
+  $$('.bucket').forEach(b => { b.setAttribute('aria-pressed', mine?.bucket===+b.dataset.b); b.disabled = !!mine||!open; });
+  $('#predNote').textContent = !open ? 'Predictions open again next innings.' : mine ? `You picked ${BUCKETS[mine.bucket]}. Points come after over ${o}.` : started() ? `Closes in ${plural(left,'ball')}.` : 'Closes on the next ball.';
+  $('#hist').innerHTML = Object.entries(preds).reverse().map(([k,p]) => { const [i,n] = k.split('-');
+    return `<li><span class="grow">Over ${n}<span class="muted">, innings ${i}</span></span><span class="muted">${BUCKETS[p.bucket]}${p.actual!=null?`, got ${p.actual}`:''}</span><b>${p.pts!=null?'+'+p.pts:'Waiting'}</b></li>`; }).join('') || `<li class="empty">Your picks will show here.</li>`;
 }
-function renderBoard(){
+function renderRanks(){
   if (!isLive()) return;
-  const all = [...bots, {name:'You', pts:myPts, me:true}].sort((a,b)=>b.pts-a.pts);
-  $('#lb').innerHTML = all.map((p,i)=>`<li class="${p.me?'me':''}"><span class="rank">${i+1}</span><span class="n">${esc(p.name)}${p.me?' (you)':''}</span><span class="p">${p.pts}</span></li>`).join('');
+  $('#lb').innerHTML = [...bots,{name:user?.name||'You',pts:myPts,me:true}].sort((a,b) => b.pts-a.pts).map((p,i) => `<li class="${p.me?'me':''}"><span class="rank">${i+1}</span><span class="grow">${esc(p.name)}${p.me?' (you)':''}</span><b>${p.pts}</b></li>`).join('');
 }
 
-/* ===== Chat (M5) ===== */
-const BLOCKED = /\b(idiot|stupid|loser|trash|moron|hate you)\b/i;
-const sent = [];
-function addMsg(list, html, cls=''){ const li = document.createElement('li'); li.className = 'msg '+cls; li.innerHTML = html; list.append(li); if (activeTab==='chat'||activeTab==='ask') $('#main').scrollTop = 1e9; return li; }
-function botChat(text){
-  if (!isLive()) return chatQueue.push(text);
-  addMsg($('#msgs'), `<div class="nm">${esc(pick(bots).name)}</div><div class="bub">${esc(text)}</div>`);
-  if (activeTab !== 'chat') $('#chatDot').style.display = 'block';
+/* Navigation: Live is public, everything else needs sign-in */
+const WHY = {predict:'to predict the next over.',ranks:'to see where you rank.',chat:'to chat with other fans.',ask:'to ask about the match.'};
+function go(t){
+  if (t!=='live' && !user) return openSignin(t);
+  tab = t;
+  $$('nav button').forEach(b => b.dataset.tab===t ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+  $$('main>section').forEach(s => s.hidden = s.id!=='tab-'+t);
+  $('#mini').hidden = t==='live';
+  const talk = t==='chat'||t==='ask';
+  $('#composer').hidden = !talk;
+  $('#cin').placeholder = t==='ask' ? 'Ask a question' : 'Message'; $('#cinLbl').textContent = t==='ask' ? 'Question' : 'Message'; $('#cin').value = '';
+  if (t==='predict') renderPredict(); if (t==='ranks') renderRanks();
+  $('#main').scrollTop = t==='chat' ? 1e9 : 0;
 }
-function sendChat(text){
-  const now = Date.now();
-  while (sent.length && now - sent[0] > 10000) sent.shift();
-  if (sent.length >= 5){
-    const s = document.createElement('li'); s.className='sysmsg'; s.textContent = `⏳ Slow down — 5 messages per 10 s (429). Try again in ${Math.ceil((10000-(now-sent[0]))/1000)} s`;
-    $('#msgs').append(s); $('#main').scrollTop = 1e9; return;
-  }
-  sent.push(now); updateRate();
-  const li = addMsg($('#msgs'), `<div class="nm">You</div><div class="bub">${esc(text)}</div>`, 'mine');
-  if (BLOCKED.test(text)){
-    li.classList.add('blocked');
-    li.insertAdjacentHTML('beforeend', `<div class="err">🛡️ Blocked by AI moderation (422) — keep it friendly</div>`);
-  }
-}
-function updateRate(){ const now = Date.now(); const n = sent.filter(t => now - t < 10000).length; $('#rate').textContent = n ? `${n}/5 in 10 s` : ''; }
-setInterval(updateRate, 1000);
+$$('nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
 
-/* ===== Ask the match (M6b) — answers computed from stored balls only ===== */
-function answer(q){
-  const all = M.inns.flatMap(I => I.batters.map(p => ({...p, team:I.bat})));
-  const ql = q.toLowerCase(), I = inn();
-  const src = `Grounded in ${balls.length} stored balls · seq ≤ ${seq}`;
-  if (/top scorer|highest|most runs/.test(ql)){ const t = all.reduce((a,b)=>b.r>a.r?b:a);
-    return {a:`${t.name} (${t.team}) is the top scorer with ${t.r} off ${t.b} balls — ${t.f} fours, ${t.s} sixes.`, src}; }
-  if (/run rate|crr|rate/.test(ql)) return {a:`Current run rate is ${(I.runs/(I.legal/6||1)).toFixed(2)}: ${I.runs} runs in ${oversStr(I.legal)} overs.`, src};
-  if (/six/.test(ql)) return {a:`${M.inns.reduce((a,x)=>a+x.sixes,0)} sixes so far in the match (${M.inns.map(x=>`${x.bat}: ${x.sixes}`).join(', ')}).`, src};
-  if (/four|boundar/.test(ql)) return {a:`${M.inns.reduce((a,x)=>a+x.fours,0)} fours so far in the match.`, src};
-  if (/bowler|wicket/.test(ql)){ const bw = M.inns.flatMap(x=>x.bowlers).filter(b=>b.legal).sort((a,b)=>b.w-a.w||a.r-b.r)[0];
-    return {a:`${bw.name} has the best figures: ${bw.w}/${bw.r} in ${oversStr(bw.legal)} overs.`, src}; }
-  if (/score/.test(ql)) return {a:`${I.bat} are ${I.runs}/${I.wkts} after ${oversStr(I.legal)} overs.`, src};
-  return {a:`I can't answer that from the match data. I only report what's in the recorded balls — no predictions, opinions or outside stats.`, src:'Refused · not answerable from stored data', refuse:true};
+/* Sign in */
+let creating = false;
+function mode(c){
+  creating = c; $('#nameField').hidden = !c; $('#formErr').hidden = true;
+  $('#siTitle').textContent = $('#authBtn').textContent = c ? 'Create account' : 'Sign in';
+  $('#swapTxt').textContent = c ? 'Have an account?' : 'New here?'; $('#swap').textContent = c ? 'Sign in' : 'Create account';
+  $('#fPass').autocomplete = c ? 'new-password' : 'current-password';
 }
-function ask(q){
-  $('#askEmpty').hidden = true;
-  addMsg($('#askMsgs'), `<div class="nm">You</div><div class="bub">${esc(q)}</div>`, 'mine');
-  const li = addMsg($('#askMsgs'), `<div class="nm">Krikbuzz AI</div><div class="bub"><div class="shimmer" style="width:180px;margin:4px 0"></div></div>`);
-  setTimeout(() => { const r = answer(q);
-    li.className = 'msg' + (r.refuse ? ' refuse' : '');
-    li.innerHTML = `<div class="nm">Krikbuzz AI</div><div class="bub">${esc(r.a)}</div><div class="grounded">${esc(r.src)}</div>`;
-    $('#main').scrollTop = 1e9; }, 700);
+function openSignin(t){ wanted = t; mode(false); $('#siWhy').textContent = t ? `Sign in ${WHY[t]}` : 'Predict, chat and ask about the match.'; $('#signin').showModal(); }
+function signedIn(name, email){
+  user = {name, email}; $('#signin').close(); $('#authForm').reset();
+  $('#signinBtn').hidden = true; $('#avatar').hidden = false;
+  $('#avatar').textContent = name.slice(0,2).toUpperCase(); $('#avatar').setAttribute('aria-label', `Account: ${name}`);
+  if (wanted) go(wanted);
 }
-
-/* ===== Misc UI ===== */
-let toastT;
-function toast(t, b){ $('#toastT').textContent = t; $('#toastB').textContent = b; $('#toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(()=>$('#toast').classList.remove('show'), 2800); }
-function banner(cls, html){ const el = $('#banner'); el.className = 'banner show '+cls; el.innerHTML = html; }
-function setTab(t){
-  activeTab = t;
-  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-'+t));
-  $('#composer').classList.toggle('show', t === 'chat' || t === 'ask');
-  $('#cin').placeholder = t === 'ask' ? 'Ask: who is the top scorer?' : 'Say something…';
-  $('#cinLbl').textContent = t === 'ask' ? 'Question' : 'Message';
-  $('#rate').style.display = t === 'chat' ? '' : 'none';
-  if (t === 'chat') $('#chatDot').style.display = 'none';
-  $('#main').scrollTop = (t === 'chat' || t === 'ask') ? 1e9 : 0;
-  if (t === 'predict') renderPredict(); if (t === 'board') renderBoard();
-}
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-document.querySelectorAll('.bucket').forEach(btn => btn.onclick = () => {
-  if (!isLive()) return;
-  const key = `${M.cur+1}-${openOver()}`;
-  if (preds[key]) return;                       // one prediction per fan per over
-  preds[key] = {bucket:+btn.dataset.b, actual:null, pts:null};
-  renderPredict(); toast('Prediction locked in', `Over ${openOver()} · ${BUCKETS[+btn.dataset.b]} runs`);
-});
-$('#composer').onsubmit = e => { e.preventDefault(); const v = $('#cin').value.trim(); if (!v) return; if (!isLive()) return toast('Not sent', 'You are offline. Your text is kept, send it once you reconnect.'); $('#cin').value = ''; activeTab === 'ask' ? ask(v) : sendChat(v); };
-$('#sugg').onclick = e => { if (e.target.tagName === 'BUTTON') isLive() ? ask(e.target.textContent) : toast('You are offline', 'Reconnect to ask the match.'); };
-
-// network drop / reconnect replay (M3): client keeps last seq, server replays everything after it
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-let session = 0, bannerT;
-function setConn(c){
-  conn = c;
-  $('#app').classList.toggle('offline', c === 'offline');
-  $('#app').classList.toggle('syncing', c === 'syncing');
-  $('#connTxt').textContent = {live:'Online', offline:'Offline', syncing:'Syncing'}[c];
-  $('#livePill').textContent = {live:'LIVE', offline:'PAUSED', syncing:'CATCHING UP'}[c];
-  $('#conn').setAttribute('aria-label', c === 'offline' ? 'Offline. Tap to reconnect' : 'Connected. Tap to simulate losing network');
-}
-function gapRow(cls, text){ const li = document.createElement('li'); li.className = 'gap ' + cls; li.textContent = text; $('#feed').prepend(li); }
-function updateBehind(){ const n = $('#behind'); if (n) n.textContent = queue.length; }
-function goOffline(){
-  session++; clearTimeout(bannerT);
-  if (!view) view = structuredClone(M);      // freeze the screen at the last ball received
-  setConn('offline');
-  document.querySelectorAll('.bucket').forEach(b => b.disabled = true);
-  gapRow('lost', `Connection lost after ball #${renderedSeq}`);
-  banner('off', `<div class="behind" aria-hidden="true"><strong id="behind">${queue.length}</strong>balls<br>behind</div>
-    <div class="tx"><b>You're offline</b>Score frozen at ball #${renderedSeq}. The match is still going.</div><button id="retry">Reconnect</button>`);
-  $('#retry').onclick = goOnline;
-}
-async function goOnline(){
-  const me = ++session, from = renderedSeq;
-  setConn('syncing');
-  if (activeTab === 'live') $('#main').scrollTop = 0;
-  banner('sync', `<div class="tx"><b id="syncT">Reconnecting…</b><span id="syncS">Asking for every ball after #${from}</span><div class="track"><i id="syncBar"></i></div></div>`);
-  await sleep(900);
-  if (me !== session) return;                // dropped again while connecting
-  let done = 0, runs = 0, wkts = 0;
-  const gap = Math.max(150, Math.min(600, 6000 / (queue.length || 1)));
-  while (queue.length){                      // balls bowled during the replay join the back of the queue
-    const {ball, snap} = queue.shift();
-    view = snap; deliver(ball, true, true); renderHero();
-    done++; runs += ball.runs; wkts += ball.wicket ? 1 : 0;
-    $('#syncT').textContent = `Catching up: ball ${done} of ${done + queue.length}`;
-    $('#syncS').textContent = `Replaying #${ball.seq} in order`;
-    $('#syncBar').style.width = `${done / (done + queue.length) * 100}%`;
-    await sleep(gap);
-    if (me !== session) return;
-  }
-  view = null; setConn('live');
-  gapRow('back', done ? `Back live. ${plural(done, 'missed ball')} replayed` : 'Back live. Nothing missed');
-  renderHero(); renderPredict(); renderBoard();
-  chatQueue.splice(0).forEach(botChat);
-  banner('ok', `<div class="tx"><b>You're back live</b>${done ? `While you were away: ${plural(done, 'ball')}, ${plural(runs, 'run')}, ${plural(wkts, 'wicket')}.` : `You didn't miss a ball.`}</div>`);
-  bannerT = setTimeout(() => $('#banner').className = 'banner', 5000);
-}
-$('#conn').onclick = () => conn === 'offline' ? goOnline() : goOffline();
-
-// auth
-let signup = false;
-function setMode(s){ signup = s; $('#segLogin').setAttribute('aria-selected', !s); $('#segSignup').setAttribute('aria-selected', s);
-  $('#nameField').hidden = !s; $('#authBtn').textContent = s ? 'Create account' : 'Log in'; $('#formErr').textContent = ''; }
-$('#segLogin').onclick = () => setMode(false); $('#segSignup').onclick = () => setMode(true);
+$('#signinBtn').onclick = () => openSignin(null);
+$('#swap').onclick = () => mode(!creating);
+$$('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+$('#google').onclick = () => signedIn('Demo Fan','demo.fan@example.com');   // real build: Google OAuth
 $('#authForm').onsubmit = e => {
   e.preventDefault();
-  const em = $('#fEmail').value.trim(), pw = $('#fPass').value, nm = $('#fName').value.trim();
-  if (!/^\S+@\S+\.\S+$/.test(em)) return $('#formErr').textContent = 'Enter a valid email.';
-  if (pw.length < 6) return $('#formErr').textContent = 'Password must be at least 6 characters.';
-  if (signup && !nm) return $('#formErr').textContent = 'Pick a display name.';
-  const name = signup ? nm : em.split('@')[0];
-  $('#avatar').textContent = name.slice(0,2).toUpperCase();
-  $('#auth').classList.add('hide');
-  setTimeout(() => { $('#liveLoading').hidden = true; $('#liveReady').hidden = false; }, 900);  // loading state
+  const em = $('#fEmail').value.trim(), nm = $('#fName').value.trim();
+  const err = creating && !nm ? 'Enter your name.' : !/^\S+@\S+\.\S+$/.test(em) ? 'Enter a valid email.' : $('#fPass').value.length<8 ? 'Use at least 8 characters for the password.' : '';
+  $('#formErr').textContent = err; $('#formErr').hidden = !err;
+  if (!err) signedIn(creating ? nm : em.split('@')[0], em);
 };
+$('#avatar').onclick = () => { $('#acName').textContent = user.name; $('#acMail').textContent = user.email; $('#account').showModal(); };
+$('#signout').onclick = () => { user = null; myPts = 0; Object.keys(preds).forEach(k => delete preds[k]); $('#account').close(); $('#avatar').hidden = true; $('#signinBtn').hidden = false; $('#askMsgs').innerHTML = ''; go('live'); };
 
-/* ===== Boot ===== */
-newMatch();
-for (let i = 0; i < 82; i++){ const b = bowlBall(); b.commentary = commentary(b); }   // match already in progress
-// pre-existing prediction history so the screen isn't empty
-preds[`1-${Math.floor(inn().legal/6)-1}`] = {bucket:1, actual:9, pts:10};
-preds[`1-${Math.floor(inn().legal/6)}`]   = {bucket:2, actual:7, pts:3};
-myPts = 13;
-balls.slice(-25).forEach(b => deliver(b, false));
-renderHero(); renderPredict(); renderBoard();
-[['ChaiAndCricket','What a game this is turning out to be 🔥'],['YorkerQueen','Need a big over here'],['CoverDrive_99','That cover drive earlier was pure class']].forEach(([n,t]) =>
-  addMsg($('#msgs'), `<div class="nm">${n}</div><div class="bub">${t}</div>`));
+/* Predict, chat, ask */
+$$('.bucket').forEach(b => b.onclick = () => { const k = `${M.cur+1}-${openOver()}`; if (!isLive()||preds[k]) return; preds[k] = {bucket:+b.dataset.b,actual:null,pts:null}; renderPredict(); });
+const sent = [];
+function msg(list, name, text, cls = '', src = ''){
+  const li = document.createElement('li'); li.className = 'msg '+cls;
+  li.innerHTML = `${name?`<div class="nm">${esc(name)}</div>`:''}<div class="bub">${esc(text)}</div>${src?`<div class="src">${esc(src)}</div>`:''}`;
+  $(list).append(li); if (tab==='chat'||tab==='ask') $('#main').scrollTop = 1e9; return li;
+}
+function botChat(t){ if (!isLive()) return chatQueue.push(t); msg('#msgs', pick(bots).name, t); }
+function sendChat(t){
+  const now = Date.now(); while (sent.length && now-sent[0]>10000) sent.shift();
+  if (sent.length>=5){ const li = document.createElement('li'); li.className = 'sys'; li.textContent = `Too many messages. Try again in ${plural(Math.ceil((10000-now+sent[0])/1000),'second')}.`; $('#msgs').append(li); $('#main').scrollTop = 1e9; return false; }
+  sent.push(now);
+  if (/\b(idiot|stupid|loser|moron|hate you)\b/i.test(t)) msg('#msgs','',t,'mine blocked','Not sent. This breaks the chat rules.'); else msg('#msgs','',t,'mine');
+}
+function answer(q){
+  q = q.toLowerCase(); const I = inn(), src = `From ${plural(balls.length,'ball')} of match data`;
+  const all = M.inns.flatMap(x => x.batters.map(p => ({...p,team:TEAMS[x.bat].name})));
+  if (/top scorer|highest|most runs/.test(q)){ const t = all.reduce((a,b) => b.r>a.r?b:a); return [`${t.name} of ${t.team}, with ${plural(t.r,'run')} from ${plural(t.b,'ball')}.`,src]; }
+  if (/run rate/.test(q)) return [`${(I.runs/(I.legal/6||1)).toFixed(2)} runs an over. ${TEAMS[I.bat].name} have ${I.runs} from ${ov(I.legal)} overs.`,src];
+  if (/six/.test(q)) return [`${plural(M.inns.reduce((a,x) => a+x.sixes,0),'six').replace('sixs','sixes')} so far in this match.`,src];
+  if (/score/.test(q)) return [`${TEAMS[I.bat].name} are ${I.runs}/${I.wkts} after ${ov(I.legal)} overs.`,src];
+  return [`I can't answer that from the match data.`,''];
+}
+function ask(q){ msg('#askMsgs','',q,'mine'); const li = msg('#askMsgs','','Checking…'); setTimeout(() => { const [a,s] = answer(q); li.innerHTML = `<div class="bub">${esc(a)}</div>${s?`<div class="src">${s}</div>`:''}`; $('#main').scrollTop = 1e9; }, 600); }
+const offlineToast = () => toast("You're offline", 'Reconnect and try again.');
+$('#composer').onsubmit = e => { e.preventDefault(); const v = $('#cin').value.trim(); if (!v) return; if (!isLive()) return offlineToast(); if (tab==='ask') ask(v); else if (sendChat(v)===false) return; $('#cin').value = ''; };
+$('#sugg').onclick = e => { if (e.target.tagName==='BUTTON') isLive() ? ask(e.target.textContent) : offlineToast(); };
+let toastT; function toast(t, b){ $('#toast').innerHTML = `<b>${esc(t)}</b>${esc(b)}`; $('#toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('show'), 2800); }
 
-setInterval(() => {                           // simulator: a ball every 3 s, forever
-  if (inningsOver()){
-    const I = inn();
-    const s = M.cur === 0 ? `${I.bat} finish on ${I.runs}/${I.wkts}. ${I.bowl} need ${I.runs+1}.`
-      : (I.runs > M.inns[0].runs ? `${I.bat} win by ${10-I.wkts} wickets!` : `${I.bowl} win by ${M.inns[0].runs - I.runs} runs!`);
-    if (isLive()) toast('Innings over', s);
-    const sys = document.createElement('li'); sys.className='sysmsg'; sys.textContent = '🏁 ' + s; $('#msgs').append(sys);
-    if (M.cur === 0) startInnings(I.bowl, I.bat); else newMatch();
-    if (isLive()){ renderHero(); renderPredict(); } return;
+/* Network drop and replay */
+let session = 0, bannerT;
+function setConn(c){
+  conn = c; $('#app').classList.toggle('offline',c==='offline'); $('#app').classList.toggle('syncing',c==='syncing');
+  $('#stateTxt').textContent = {live:'Live',offline:'Paused',syncing:'Catching up'}[c];
+  $$('[data-net]').forEach(b => b.textContent = c==='offline' ? 'Demo: turn network on' : 'Demo: turn network off');
+}
+function banner(cls, html){ $('#banner').className = 'banner '+cls; $('#banner').innerHTML = html; $('#banner').hidden = false; }
+function goOffline(){
+  session++; clearTimeout(bannerT); if (!view) view = structuredClone(M); setConn('offline');
+  $$('.bucket').forEach(b => b.disabled = true);
+  row('gap num', `Connection lost at ${shown.label}`);
+  banner('off', `<div><b>You're offline</b><span id="behind"></span></div><button id="retry">Reconnect</button>`); behind(); $('#retry').onclick = goOnline;
+}
+function behind(){ const n = $('#behind'); if (n) n.textContent = queue.length ? `${plural(queue.length,'ball')} behind` : 'Score is paused'; }
+async function goOnline(){
+  const me = ++session; setConn('syncing'); banner('sync', `<div><b>Reconnecting</b><span id="syncS">Getting the balls you missed</span></div>`);
+  await sleep(800); if (me!==session) return;
+  let done = 0, runs = 0, wk = 0; const gap = Math.max(150, Math.min(550, 6000/(queue.length||1)));
+  while (queue.length){
+    const {ball, snap} = queue.shift(); view = snap; deliver(ball); renderScore(); done++; runs += ball.runs; wk += +ball.wicket;
+    $('#syncS').textContent = `${plural(queue.length,'ball')} to go`; await sleep(gap); if (me!==session) return;
   }
-  const b = bowlBall();
-  setTimeout(() => fillCommentary(b), 500 + Math.random()*1200);
-  if (isLive()){ deliver(b); renderHero(); }
-  else { queue.push({ball:b, snap:structuredClone(M)}); updateBehind(); }
-  if (activeTab === 'predict') renderPredict();
-  if (activeTab === 'board') renderBoard();
-  if (b.bat === 6 || b.wicket) setTimeout(() => botChat(b.wicket ? pick(['NOOO 😱','What a delivery!','Huge wicket!!']) : pick(['MASSIVE 🚀','Out of the stadium!','Hit it again!'])), 900);
-  else if (Math.random() < .15) botChat(pick(['Come on boys 💪','Tight bowling','Field placement is spot on','Who else is watching from office? 😅','Need boundaries now']));
-}, BALL_MS);
+  view = null; setConn('live'); row('gap', 'Back live'); renderScore(); renderPredict(); renderRanks(); chatQueue.splice(0).forEach(botChat);
+  banner('ok', `<div><b>You're back live</b>${done ? `You missed ${plural(done,'ball')}: ${plural(runs,'run')}, ${plural(wk,'wicket')}.` : 'You missed nothing.'}</div>`);
+  bannerT = setTimeout(() => $('#banner').hidden = true, 4500);
+}
+$$('[data-net]').forEach(b => b.onclick = () => conn==='offline' ? goOnline() : goOffline());
+
+/* Start: match already in progress, one ball every 3 seconds */
+newMatch();
+for (let i=0; i<82 && !inningsOver(); i++){ const b = bowlBall(); b.commentary = commentary(b); }
+balls.slice(-24).forEach(b => deliver(b,false)); renderScore();
+[['ChaiAndCricket','What a game this is'],['YorkerQueen','Need a big over here'],['CoverDrive99','That last boundary was pure class']].forEach(([n,t]) => msg('#msgs',n,t));
+setTimeout(() => { $('#loading').hidden = true; $('#ready').hidden = false; }, 600);
+setInterval(() => {
+  if (inningsOver()){
+    const I = inn(); if (M.cur===0) startInnings(I.bowl,I.bat); else newMatch();
+    if (isLive()){ toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match is starting.'); renderScore(); if (tab==='predict') renderPredict(); }
+    return;
+  }
+  const b = bowlBall(); setTimeout(() => fillCommentary(b), 400+Math.random()*900);
+  if (isLive()){ deliver(b); renderScore(); if (b.wicket) toast('Wicket', `${b.batter}, ${b.how}. ${b.score}`); } else { queue.push({ball:b,snap:structuredClone(M)}); behind(); }
+  if (tab==='predict') renderPredict(); if (tab==='ranks') renderRanks();
+  if (b.wicket||b.bat===6) setTimeout(() => botChat(b.wicket ? pick(['Huge wicket!','What a ball']) : pick(['Massive hit','Do that again!'])), 900);
+}, 3000);
 </script>
 </body>
 </html>
