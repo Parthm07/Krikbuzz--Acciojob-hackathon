@@ -15,7 +15,7 @@ button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:2px solid var(--accent2);outline-offset:2px;border-radius:8px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .phone{width:100%;max-width:400px;height:100dvh;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
-@media(min-width:500px){.phone{height:840px;border-radius:40px;border:10px solid #1b2136;box-shadow:0 30px 90px rgba(0,0,0,.7)}}
+@media(min-width:500px){.phone{height:min(840px,calc(100dvh - 24px));border-radius:40px;border:10px solid #1b2136;box-shadow:0 30px 90px rgba(0,0,0,.7)}}
 
 /* header */
 header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1630,var(--bg))}
@@ -23,15 +23,37 @@ header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bo
 .logo span{color:var(--accent)}
 .mini{font-size:12px;color:var(--muted);margin-left:auto;text-align:right;line-height:1.3}
 .mini b{color:var(--text);font-size:13px}
-.conn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card)}
-.conn svg{width:18px;height:18px}
-.conn.off{background:#3a1520}
+.conn{height:32px;padding:0 10px;border-radius:99px;display:flex;align-items:center;gap:5px;background:#0f2e1d;color:#4ade80;font-size:11.5px;font-weight:700;flex:none}
+.conn svg{width:16px;height:16px}
+.conn .slash{display:none}
+.offline .conn{background:var(--wk);color:#fff}
+.offline .conn .slash{display:block}
+.syncing .conn{background:#3b2f12;color:var(--accent2)}
 .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#e0457b);display:grid;place-items:center;font-weight:700;font-size:13px}
 
-.banner{font-size:12.5px;padding:8px 16px;display:none;align-items:center;gap:8px}
-.banner.show{display:flex}
-.banner.off{background:#3a1520;color:#fecaca}
-.banner.ok{background:#0f2e1d;color:#bbf7d0}
+.banner{display:none;align-items:center;gap:12px;padding:12px 16px;font-size:12.5px;line-height:1.4}
+.banner.show{display:flex;animation:drop .3s}
+@keyframes drop{from{opacity:0;transform:translateY(-10px)}to{opacity:1}}
+.banner .tx{flex:1;min-width:0}
+.banner b{display:block;font-size:14.5px}
+.banner.off{background:#7f1d1d;color:#fee2e2}
+.banner.sync{background:#4a3408;color:#fde68a}
+.banner.ok{background:#14532d;color:#dcfce7}
+.behind{flex:none;text-align:center;font-size:10.5px;line-height:1.2}
+.behind strong{display:block;font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
+.banner button{flex:none;background:#fff;color:#7f1d1d;font-weight:700;border-radius:99px;padding:8px 13px}
+.track{height:5px;border-radius:9px;background:#0005;margin-top:7px;overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--accent2);transition:width .3s}
+.offline .hero,.offline .feed .ball,.offline #tab-predict,.offline #tab-board{filter:grayscale(1);opacity:.5;transition:.3s}
+.offline .live,.syncing .live{background:#475569}
+.offline .live:before,.syncing .live:before{animation:none}
+.syncing .live{background:#a16207}
+.gap{text-align:center;font-size:11.5px;font-weight:700;padding:9px;margin:4px 0;border-radius:10px;border:1px dashed}
+.gap.lost{color:#fca5a5;background:#ef444418}
+.gap.back{color:#86efac;background:#22c55e18}
+.ball.missed{background:#ffb02014;box-shadow:inset 3px 0 var(--accent2);padding-left:10px}
+.tag{font-size:9.5px;font-weight:800;color:#1c1300;background:var(--accent2);border-radius:5px;padding:1px 5px;margin-left:4px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 14px 90px}
 main::-webkit-scrollbar{width:0}
@@ -200,7 +222,8 @@ nav .dot{position:absolute;top:10px;right:calc(50% - 16px);width:8px;height:8px;
     <div class="logo">Krik<span>buzz</span></div>
     <div class="mini" id="mini" aria-hidden="true"></div>
     <button class="conn" id="conn" aria-label="Connected. Tap to simulate losing network" title="Simulate network drop">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="#22c55e"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/><path class="slash" d="M3 3l18 18"/></svg>
+      <span id="connTxt">Online</span>
     </button>
     <div class="avatar" id="avatar" aria-label="Your profile">YOU</div>
   </header>
@@ -217,7 +240,7 @@ nav .dot{position:absolute;top:10px;right:calc(50% - 16px);width:8px;height:8px;
       </div>
       <div id="liveReady" hidden>
         <div class="card hero" aria-live="polite" aria-atomic="true">
-          <div class="top"><span class="live">LIVE</span><span id="matchMeta">T20 · match: demo</span></div>
+          <div class="top"><span class="live" id="livePill">LIVE</span><span id="matchMeta">T20 · match: demo</span></div>
           <div class="scoreline">
             <div class="badge" id="batBadge">MUM</div>
             <div><div class="big" id="score">0/0</div></div>
@@ -403,7 +426,10 @@ function scoreOver(innNo, over, runs){
 }
 
 /* ===== UI ===== */
-let online = true, renderedSeq = 0, missedFrom = null, activeTab = 'live';
+let conn = 'live', renderedSeq = 0, activeTab = 'live';   // conn: live | offline | syncing
+let view = null;          // frozen match state shown while not live; null = follow M
+const queue = [], chatQueue = [];   // what the server has that this client hasn't seen
+const isLive = () => conn === 'live';
 
 function chipFor(b){
   if (b.wicket) return `<span class="chip cW">W</span>`;
@@ -412,15 +438,15 @@ function chipFor(b){
   return `<span class="chip ${b.bat===4?'c4':b.bat===6?'c6':''}">${b.bat===0?'•':b.bat}</span>`;
 }
 function renderHero(){
-  const I = inn();
+  const V = view || M, I = V.inns[V.cur];
   $('#batBadge').textContent = I.bat; $('#batBadge').className = 'badge' + (I.bat==='CHE'?' che':'');
   $('#score').textContent = `${I.runs}/${I.wkts}`;
   $('#overs').textContent = `(${oversStr(I.legal)})`;
   const crr = I.legal ? I.runs/(I.legal/6) : 0;
   $('#crr').textContent = crr.toFixed(2);
-  $('#matchMeta').textContent = `T20 · ${I.bat} v ${I.bowl} · Inns ${M.cur+1}`;
-  if (M.cur === 0) $('#status').textContent = `${TEAMS[I.bat].name} batting · Projected ${Math.round(crr*20) || '–'}`;
-  else { const need = M.inns[0].runs + 1 - I.runs, left = 120 - I.legal;
+  $('#matchMeta').textContent = `T20 · ${I.bat} v ${I.bowl} · Inns ${V.cur+1}`;
+  if (V.cur === 0) $('#status').textContent = `${TEAMS[I.bat].name} batting · Projected ${Math.round(crr*20) || '–'}`;
+  else { const need = V.inns[0].runs + 1 - I.runs, left = 120 - I.legal;
          $('#status').textContent = `${I.bat} need ${need} from ${left} balls · RRR ${(need/(left/6)).toFixed(2)}`; }
   $('#batters').innerHTML = [I.on, I.off].map(i => { const p = I.batters[i];
     return `<tr><td class="${i===I.on?'strike':''}">${esc(p.name)}</td><td><b>${p.r}</b></td><td>${p.b}</td><td>${p.f}</td><td>${p.s}</td><td>${p.b?(p.r/p.b*100).toFixed(0):'–'}</td></tr>`; }).join('');
@@ -430,22 +456,22 @@ function renderHero(){
     `<small style="margin-left:auto">${I.curOver.reduce((a,b)=>a+b.runs,0)} runs</small>`;
   $('#mini').innerHTML = `<b>${I.bat} ${I.runs}/${I.wkts}</b> (${oversStr(I.legal)})<br>seq #${renderedSeq}`;
 }
-function ballNode(b){
+function ballNode(b, missed){
   const li = document.createElement('li');
-  li.className = 'ball'; li.id = 'b'+b.seq;
+  li.className = 'ball' + (missed ? ' missed' : ''); li.id = 'b'+b.seq;
   li.innerHTML = `<div class="meta">${chipFor(b)}<div class="lbl">${b.label}</div></div>
-    <div class="body"><div class="who"><b>${esc(b.bowler)}</b> to <b>${esc(b.batter)}</b> · ${b.score}</div>
+    <div class="body"><div class="who"><b>${esc(b.bowler)}</b> to <b>${esc(b.batter)}</b> · ${b.score}${missed ? '<span class="tag">MISSED</span>' : ''}</div>
     ${b.commentary ? `<div class="com"><span class="ai">AI</span>${esc(b.commentary)}</div>` : `<div class="shimmer" aria-label="Generating commentary"></div>`}
     <div class="seq">seq ${b.seq} · innings ${b.innings} · over ${b.over}</div></div>`;
   return li;
 }
-function deliver(b, animate=true){            // == a WebSocket "ball" message
-  const feed = $('#feed'), n = ballNode(b);
+function deliver(b, animate=true, missed=false){   // == a WebSocket "ball" message
+  const feed = $('#feed'), n = ballNode(b, missed);
   if (animate) n.classList.add('new');
   feed.prepend(n);
   while (feed.children.length > 60) feed.lastChild.remove();
   renderedSeq = b.seq;
-  if (b.wicket && animate) toast('WICKET!', `${b.batter} ${b.how} · ${b.score}`);
+  if (b.wicket && animate && !missed) toast('WICKET!', `${b.batter} ${b.how} · ${b.score}`);
 }
 function fillCommentary(b){                   // never blocks the feed: arrives after the ball
   b.commentary = commentary(b);
@@ -454,6 +480,7 @@ function fillCommentary(b){                   // never blocks the feed: arrives 
 }
 
 function renderPredict(){
+  if (!isLive()) return;
   const I = inn(), ov = openOver(), key = `${M.cur+1}-${ov}`, mine = preds[key];
   $('#predOverPill').textContent = `Inns ${M.cur+1} · Over ${ov}`;
   $('#predOverLbl').textContent = `over ${ov}`;
@@ -478,6 +505,7 @@ function renderPredict(){
   $('#myPts').textContent = `${myPts} pts`;
 }
 function renderBoard(){
+  if (!isLive()) return;
   const all = [...bots, {name:'You', pts:myPts, me:true}].sort((a,b)=>b.pts-a.pts);
   $('#lb').innerHTML = all.map((p,i)=>`<li class="${p.me?'me':''}"><span class="rank">${i+1}</span><span class="n">${esc(p.name)}${p.me?' (you)':''}</span><span class="p">${p.pts}</span></li>`).join('');
 }
@@ -487,6 +515,7 @@ const BLOCKED = /\b(idiot|stupid|loser|trash|moron|hate you)\b/i;
 const sent = [];
 function addMsg(list, html, cls=''){ const li = document.createElement('li'); li.className = 'msg '+cls; li.innerHTML = html; list.append(li); if (activeTab==='chat'||activeTab==='ask') $('#main').scrollTop = 1e9; return li; }
 function botChat(text){
+  if (!isLive()) return chatQueue.push(text);
   addMsg($('#msgs'), `<div class="nm">${esc(pick(bots).name)}</div><div class="bub">${esc(text)}</div>`);
   if (activeTab !== 'chat') $('#chatDot').style.display = 'block';
 }
@@ -550,26 +579,66 @@ function setTab(t){
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 document.querySelectorAll('.bucket').forEach(btn => btn.onclick = () => {
+  if (!isLive()) return;
   const key = `${M.cur+1}-${openOver()}`;
   if (preds[key]) return;                       // one prediction per fan per over
   preds[key] = {bucket:+btn.dataset.b, actual:null, pts:null};
   renderPredict(); toast('Prediction locked in', `Over ${openOver()} · ${BUCKETS[+btn.dataset.b]} runs`);
 });
-$('#composer').onsubmit = e => { e.preventDefault(); const v = $('#cin').value.trim(); if (!v) return; $('#cin').value = ''; activeTab === 'ask' ? ask(v) : sendChat(v); };
-$('#sugg').onclick = e => { if (e.target.tagName === 'BUTTON') ask(e.target.textContent); };
+$('#composer').onsubmit = e => { e.preventDefault(); const v = $('#cin').value.trim(); if (!v) return; if (!isLive()) return toast('Not sent', 'You are offline. Your text is kept, send it once you reconnect.'); $('#cin').value = ''; activeTab === 'ask' ? ask(v) : sendChat(v); };
+$('#sugg').onclick = e => { if (e.target.tagName === 'BUTTON') isLive() ? ask(e.target.textContent) : toast('You are offline', 'Reconnect to ask the match.'); };
 
 // network drop / reconnect replay (M3): client keeps last seq, server replays everything after it
-$('#conn').onclick = () => {
-  online = !online;
-  const c = $('#conn'); c.classList.toggle('off', !online);
-  c.querySelector('svg').setAttribute('stroke', online ? '#22c55e' : '#ef4444');
-  c.setAttribute('aria-label', online ? 'Connected. Tap to simulate losing network' : 'Offline. Tap to reconnect');
-  if (!online){ missedFrom = renderedSeq; banner('off', `⚠️ Connection lost — last seq <b>#${renderedSeq}</b>. Reconnecting…`); return; }
-  const missed = balls.filter(b => b.seq > missedFrom);
-  banner('ok', `✅ Reconnected with <code>?since=${missedFrom}</code> — replayed ${missed.length} missed ball${missed.length===1?'':'s'} in order`);
-  missed.forEach(b => deliver(b, true)); renderHero();
-  setTimeout(() => $('#banner').className = 'banner', 3500);
-};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+let session = 0, bannerT;
+function setConn(c){
+  conn = c;
+  $('#app').classList.toggle('offline', c === 'offline');
+  $('#app').classList.toggle('syncing', c === 'syncing');
+  $('#connTxt').textContent = {live:'Online', offline:'Offline', syncing:'Syncing'}[c];
+  $('#livePill').textContent = {live:'LIVE', offline:'PAUSED', syncing:'CATCHING UP'}[c];
+  $('#conn').setAttribute('aria-label', c === 'offline' ? 'Offline. Tap to reconnect' : 'Connected. Tap to simulate losing network');
+}
+function gapRow(cls, text){ const li = document.createElement('li'); li.className = 'gap ' + cls; li.textContent = text; $('#feed').prepend(li); }
+function updateBehind(){ const n = $('#behind'); if (n) n.textContent = queue.length; }
+function goOffline(){
+  session++; clearTimeout(bannerT);
+  if (!view) view = structuredClone(M);      // freeze the screen at the last ball received
+  setConn('offline');
+  document.querySelectorAll('.bucket').forEach(b => b.disabled = true);
+  gapRow('lost', `Connection lost after ball #${renderedSeq}`);
+  banner('off', `<div class="behind" aria-hidden="true"><strong id="behind">${queue.length}</strong>balls<br>behind</div>
+    <div class="tx"><b>You're offline</b>Score frozen at ball #${renderedSeq}. The match is still going.</div><button id="retry">Reconnect</button>`);
+  $('#retry').onclick = goOnline;
+}
+async function goOnline(){
+  const me = ++session, from = renderedSeq;
+  setConn('syncing');
+  if (activeTab === 'live') $('#main').scrollTop = 0;
+  banner('sync', `<div class="tx"><b id="syncT">Reconnecting…</b><span id="syncS">Asking for every ball after #${from}</span><div class="track"><i id="syncBar"></i></div></div>`);
+  await sleep(900);
+  if (me !== session) return;                // dropped again while connecting
+  let done = 0, runs = 0, wkts = 0;
+  const gap = Math.max(150, Math.min(600, 6000 / (queue.length || 1)));
+  while (queue.length){                      // balls bowled during the replay join the back of the queue
+    const {ball, snap} = queue.shift();
+    view = snap; deliver(ball, true, true); renderHero();
+    done++; runs += ball.runs; wkts += ball.wicket ? 1 : 0;
+    $('#syncT').textContent = `Catching up: ball ${done} of ${done + queue.length}`;
+    $('#syncS').textContent = `Replaying #${ball.seq} in order`;
+    $('#syncBar').style.width = `${done / (done + queue.length) * 100}%`;
+    await sleep(gap);
+    if (me !== session) return;
+  }
+  view = null; setConn('live');
+  gapRow('back', done ? `Back live. ${plural(done, 'missed ball')} replayed` : 'Back live. Nothing missed');
+  renderHero(); renderPredict(); renderBoard();
+  chatQueue.splice(0).forEach(botChat);
+  banner('ok', `<div class="tx"><b>You're back live</b>${done ? `While you were away: ${plural(done, 'ball')}, ${plural(runs, 'run')}, ${plural(wkts, 'wicket')}.` : `You didn't miss a ball.`}</div>`);
+  bannerT = setTimeout(() => $('#banner').className = 'banner', 5000);
+}
+$('#conn').onclick = () => conn === 'offline' ? goOnline() : goOffline();
 
 // auth
 let signup = false;
@@ -605,14 +674,15 @@ setInterval(() => {                           // simulator: a ball every 3 s, fo
     const I = inn();
     const s = M.cur === 0 ? `${I.bat} finish on ${I.runs}/${I.wkts}. ${I.bowl} need ${I.runs+1}.`
       : (I.runs > M.inns[0].runs ? `${I.bat} win by ${10-I.wkts} wickets!` : `${I.bowl} win by ${M.inns[0].runs - I.runs} runs!`);
-    toast('Innings over', s);
+    if (isLive()) toast('Innings over', s);
     const sys = document.createElement('li'); sys.className='sysmsg'; sys.textContent = '🏁 ' + s; $('#msgs').append(sys);
     if (M.cur === 0) startInnings(I.bowl, I.bat); else newMatch();
-    renderHero(); renderPredict(); return;
+    if (isLive()){ renderHero(); renderPredict(); } return;
   }
   const b = bowlBall();
   setTimeout(() => fillCommentary(b), 500 + Math.random()*1200);
-  if (online){ deliver(b); renderHero(); }
+  if (isLive()){ deliver(b); renderHero(); }
+  else { queue.push({ball:b, snap:structuredClone(M)}); updateBehind(); }
   if (activeTab === 'predict') renderPredict();
   if (activeTab === 'board') renderBoard();
   if (b.bat === 6 || b.wicket) setTimeout(() => botChat(b.wicket ? pick(['NOOO 😱','What a delivery!','Huge wicket!!']) : pick(['MASSIVE 🚀','Out of the stadium!','Hit it again!'])), 900);
