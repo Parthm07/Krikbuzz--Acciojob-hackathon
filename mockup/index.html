@@ -39,6 +39,7 @@ header :focus-visible,.card :focus-visible{outline-color:#fff}
 .banner div{flex:1}
 .banner.off{background:var(--redtint);color:var(--red)}
 .banner.sync{background:var(--ambertint);color:var(--amber)}
+.banner.sync button{background:#7a4f00}
 .banner.ok{background:var(--greentint);color:var(--green)}
 .banner button{font-weight:600;font-size:14px;background:var(--red);color:#fff;border-radius:10px;padding:10px 14px}
 
@@ -203,6 +204,16 @@ nav .open:after{content:"";position:absolute;top:8px;left:calc(50% + 9px);width:
 .rows .me{background:var(--tint);margin:0 -12px;padding:13px 12px;border-radius:12px;border-top-color:transparent}
 .rows .me+li{border-top-color:transparent}
 .empty{color:var(--muted);padding:14px 0}
+
+/* what a fan missed */
+#away .lines{margin:16px 0}
+#away .lines li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+#away .lines li:first-child{border-top:0}
+#away .lines b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px;text-align:center;font-size:13px}
+.facts span{background:var(--soft);border-radius:13px;padding:10px 2px}
+.facts b{display:block;font-size:25px;line-height:1.2;font-weight:780}
+.facts .f4{background:var(--four);color:var(--on4)}.facts .f6{background:var(--six);color:var(--on6)}.facts .fW{background:var(--wk);color:#fff}
 
 /* result popup */
 .verdict{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:28px;background:#0d1f5680;animation:in .2s}
@@ -419,6 +430,13 @@ dialog[open]{animation:up .22s}
   <button class="btn line" id="signout" style="margin-top:20px">Sign out</button>
 </dialog>
 
+<dialog id="away" aria-labelledby="awTitle">
+  <h1 id="awTitle"></h1><p class="lead">Here is what happened while you were away.</p>
+  <div class="facts num" id="awFacts"></div>
+  <ul class="lines" id="awLines"></ul>
+  <button class="btn main" data-close>Go to live</button>
+</dialog>
+
 <script>
 /* Mock data and simulator: stands in for the API and WebSocket server. */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -458,7 +476,7 @@ function bowlBall(){
   if (legal){ I.legal++; bw.legal++; }
   if (wicket){ I.wkts++; if (how!=='run out') bw.w++; if (I.next<11) I.on = I.next++; }
   if (bat%2) [I.on,I.off] = [I.off,I.on];
-  const b = {seq:++seq, kind, runs, bat, legal, wicket, how, out:`${st.r} off ${st.b}`, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
+  const b = {seq:++seq, team:I.bat, kind, runs, bat, legal, wicket, how, out:`${st.r} off ${st.b}`, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
              label:`${over-1}.${legal ? (I.legal-1)%6+1 : I.legal%6+1}`, commentary:null};
   I.cur.push(b); balls.push(b);
   if ((legal && I.legal%6===0) || inningsOver()){   // an over cut short by the innings ending still counts
@@ -500,6 +518,7 @@ function scoreOver(key, runs){
 /* Rendering */
 let conn = 'live', tab = 'live', user = null, wanted = null, shown = null, view = null;
 const queue = [], chatQueue = [], isLive = () => conn==='live';
+const online = () => conn==='live' || conn==='syncing';   // syncing: connected, replaying on screen what was missed
 const kindOf = b => b.wicket?'W':b.bat===6?'6':b.bat===4?'4':'';
 const short = b => b.wicket?'W':b.kind==='wd'?'wd':b.kind==='nb'?`nb${b.bat||''}`:b.bat;
 const word = b => b.wicket?'Wicket':b.kind==='wd'?'Wide':b.kind==='nb'?'No-ball':['Dot ball','1 run','2 runs','3 runs','Four','','Six'][b.bat];
@@ -537,6 +556,12 @@ function burst(card, from, delay){
   }
 }
 function playBall(b, replay){ showOrb(b, true); if (kindOf(b) && !replay) celebrate(kindOf(b)); }
+function renderMini(){
+  const V = online() ? M : view||M, I = V.inns[V.cur];
+  $('#mini').innerHTML = `<i></i>${I.bat} <b>${I.runs}/${I.wkts}</b><span class="dim">${ov(I.legal)} overs</span>` + I.cur.slice(-3).map(b => chip(b)).join('');
+  $('#mini').setAttribute('aria-label', `${TEAMS[I.bat].name} ${I.runs} for ${I.wkts}, ${ov(I.legal)} overs. Open live score`);
+  const now = $('#liveNow'); if (now) now.textContent = `Live now: ${I.bat} ${I.runs}/${I.wkts}, ${ov(I.legal)} overs`;
+}
 function renderScore(fresh){
   const V = view||M, I = V.inns[V.cur], first = V.inns[0];
   $('#title').textContent = `${TEAMS[I.bat].name} against ${TEAMS[I.bowl].name}`;
@@ -554,8 +579,7 @@ function renderScore(fresh){
   $('#batters').innerHTML = [I.on,I.off].map((i,n) => { const p = I.batters[i]; return `<tr><td${n?'':' class="strike"'}>${p.name}${n?'':'<span class="sr"> on strike</span>'}</td><td><b>${p.r}</b></td><td>${p.b}</td><td>${p.f}</td><td>${p.s}</td></tr>`; }).join('');
   const w = I.bowlers[I.bw];
   $('#bowler').innerHTML = `<tr><td>${w.name}</td><td>${ov(w.legal)}</td><td>${w.r}</td><td><b>${w.w}</b></td><td>${w.legal?(w.r/w.legal*6).toFixed(1):'0.0'}</td></tr>`;
-  $('#mini').innerHTML = `<i></i>${I.bat} <b>${I.runs}/${I.wkts}</b><span class="dim">${ov(I.legal)} overs</span>` + I.cur.slice(-3).map(b => chip(b)).join('');
-  $('#mini').setAttribute('aria-label', `${TEAMS[I.bat].name} ${I.runs} for ${I.wkts}, ${ov(I.legal)} overs. Open live score`);
+  renderMini();
 }
 function deliver(b, animate = true){
   const li = document.createElement('li');
@@ -565,7 +589,7 @@ function deliver(b, animate = true){
   if (b.sum) row('sum num', `<span>End of over ${b.sum.over}</span><span>${plural(b.sum.runs,'run')}, ${b.score}</span>`);
   if (animate && top && $('#feed').getBoundingClientRect().top > $('#main').getBoundingClientRect().top)
     move($('#feed'), [{transform:`translateY(${$('#feed').firstChild.offsetTop-top.offsetTop}px)`},{transform:'none'}], {duration:380});
-  while ($('#feed').children.length>60) $('#feed').lastChild.remove();
+  while ($('#feed').children.length>400) $('#feed').lastChild.remove();
   if (animate && (b.wicket || b.sum || b.bat>=4)) $('#announce').textContent = `${b.wicket?'Wicket. ':b.bat>=4?b.bat+' runs. ':''}Score ${b.score.replace('/',' for ')}`;
 }
 function row(cls, html){ const li = document.createElement('li'); li.className = cls; li.innerHTML = html; $('#feed').prepend(li); }
@@ -583,7 +607,7 @@ function renderTrack(){
   el.querySelector('u').style.left = `${Math.min(97,(runs+.5)/16*100)}%`;
 }
 function renderPredict(){
-  if (!isLive()) return;
+  if (!online()) return;
   const t = pickTarget(), key = keyOf(t), mine = preds[key], open = !!t, flipped = key!==lastTarget;
   const name = t && (t.i===M.cur+1 ? `over ${t.o}` : 'the first over of the next innings');
   if (flipped){ lastTarget = key; flippedAt = Date.now(); }
@@ -648,7 +672,7 @@ function confetti(type){
   }
 }
 function renderRanks(){
-  if (!isLive()) return;
+  if (!online()) return;
   const was = Object.fromEntries($$('#lb li').map(l => [l.dataset.n, l.offsetTop]));
   $('#lb').innerHTML = standings().map((p,i) => `<li data-n="${esc(p.name)}" class="${p.me?'me':''}"><span class="rank">${i+1}</span><span class="grow">${esc(p.name)}${p.me?' (you)':''}</span><b>${p.pts}</b></li>`).join('');
   $$('#lb li').forEach(l => { const d = was[l.dataset.n]-l.offsetTop; if (d) move(l, [{transform:`translateY(${d}px)`},{transform:'none'}], {duration:450}); });
@@ -702,7 +726,7 @@ $('#avatar').onclick = () => { $('#acName').textContent = user.name; $('#acMail'
 $('#signout').onclick = () => { user = null; myPts = 0; result = null; closeResult(); Object.keys(preds).forEach(k => delete preds[k]); $('#account').close(); $('#avatar').hidden = true; $('#signinBtn').hidden = false; $('#askMsgs').innerHTML = ''; go('live'); };
 
 /* Predict, chat, ask */
-$$('.bucket').forEach(b => b.onclick = () => { const k = keyOf(pickTarget()); if (!isLive()||!k||preds[k]||Date.now()-flippedAt<400) return;   // ignore a tap that lands just as the over changes
+$$('.bucket').forEach(b => b.onclick = () => { const k = keyOf(pickTarget()); if (!online()||!k||preds[k]||Date.now()-flippedAt<400) return;   // ignore a tap that lands just as the over changes
   const a = 20+Math.floor(Math.random()*30), c = 15+Math.floor(Math.random()*20); preds[k] = {bucket:+b.dataset.b,actual:null,pts:null,split:[a,100-a-c,c]}; renderPredict(); });
 const EMOJI = [...new Intl.Segmenter().segment('🏏🔥👏🎉🙌💪🏆🎯😀😂🤣😍🥳😎🤩😮😱😭😅😡🤔🙄😴🥶👍👎🙏👀🤞✌️🤝👋💙💚❤️💛🧡💔⭐⚡💥🚀🐐👑🇮🇳☔🍿☕')].map(x => x.segment);
 const onlyEmoji = t => { const g = [...new Intl.Segmenter().segment(t.replace(/\s/g,''))]; return g.length<=3 && g.every(x => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(x.segment)); };
@@ -719,7 +743,7 @@ function msg(list, name, text, cls = '', src = ''){
   li.innerHTML = `${name?`<div class="nm">${esc(name)}</div>`:''}<div class="bub">${esc(text)}</div>${src?`<div class="src">${esc(src)}</div>`:''}`;
   $(list).append(li); if (tab==='chat'||tab==='ask') $('#main').scrollTop = 1e9; return li;
 }
-function botChat(t){ if (!isLive()) return chatQueue.push(t); msg('#msgs', pick(bots).name, t); }
+function botChat(t){ if (!online()) return chatQueue.push(t); msg('#msgs', pick(bots).name, t); }
 function sendChat(t){
   const now = Date.now(); while (sent.length && now-sent[0]>10000) sent.shift();
   if (sent.length>=5){ const li = document.createElement('li'); li.className = 'sys'; li.textContent = `Too many messages. Try again in ${plural(Math.ceil((10000-now+sent[0])/1000),'second')}.`; $('#msgs').append(li); $('#main').scrollTop = 1e9; return false; }
@@ -737,8 +761,8 @@ function answer(q){
 }
 function ask(q){ msg('#askMsgs','',q,'mine'); const li = msg('#askMsgs','','Checking…'); setTimeout(() => { const [a,s] = answer(q); li.innerHTML = `<div class="bub">${esc(a)}</div>${s?`<div class="src">${s}</div>`:''}`; $('#main').scrollTop = 1e9; }, 600); }
 const offlineToast = () => toast("You're offline", 'Reconnect and try again.');
-$('#composer').onsubmit = e => { e.preventDefault(); const v = $('#cin').value.trim(); if (!v) return; if (!isLive()) return offlineToast(); if (tab==='ask') ask(v); else if (sendChat(v)===false) return; $('#cin').value = ''; };
-$('#sugg').onclick = e => { if (e.target.tagName==='BUTTON') isLive() ? ask(e.target.textContent) : offlineToast(); };
+$('#composer').onsubmit = e => { e.preventDefault(); const v = $('#cin').value.trim(); if (!v) return; if (!online()) return offlineToast(); if (tab==='ask') ask(v); else if (sendChat(v)===false) return; $('#cin').value = ''; };
+$('#sugg').onclick = e => { if (e.target.tagName==='BUTTON') online() ? ask(e.target.textContent) : offlineToast(); };
 let toastT; function toast(t, b){ $('#toast').className = 'toast'; $('#toast').innerHTML = `<b>${esc(t)}</b>${esc(b)}`; $('#toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('show'), 2800); }
 
 function wicketAlert(b){
@@ -747,11 +771,13 @@ function wicketAlert(b){
   void el.offsetHeight; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 4000);
 }
 
+const BALL = 2500;               // the brief asks for at least one ball every 3 seconds, with no breaks
+
 /* Network drop and replay */
 let session = 0, bannerT;
 function setConn(c){
-  conn = c; $('#app').classList.toggle('offline',c==='offline'); $('#app').classList.toggle('syncing',c==='syncing');
-  $('#stateTxt').textContent = {live:'Live',offline:'Paused',syncing:'Catching up'}[c];
+  conn = c; $('#app').classList.toggle('offline',c==='offline'||c==='connecting'); $('#app').classList.toggle('syncing',c==='syncing');
+  $('#stateTxt').textContent = {live:'Live',offline:'Paused',connecting:'Paused',syncing:'Catching up'}[c];
   $$('[data-net]').forEach(b => b.textContent = c==='offline' ? 'Demo: turn network on' : 'Demo: turn network off');
 }
 function banner(cls, html){ $('#banner').className = 'banner '+cls; $('#banner').innerHTML = html; $('#banner').hidden = false; }
@@ -765,18 +791,48 @@ function goOffline(){
 let lastUpdate = Date.now();
 function showAgo(){ const n = $('#ago'); if (n) n.textContent = `Last update ${plural(Math.round((Date.now()-lastUpdate)/1000),'second')} ago`; }
 setInterval(showAgo, 1000);
+/* Replay rules
+   The server sends every missed ball at once, in order. Only the screen is paced:
+   - fewer than 3 overs missed: play the balls back, reaching live in about 15 seconds
+   - 3 overs or more: fill in the feed at once and show a summary
+   New balls join the back of the queue every BALL ms while the replay runs, so to clear n balls
+   in CATCH_UP ms each one gets  CATCH_UP * BALL / (n * BALL + CATCH_UP). */
+const CATCH_UP = 15000, SLOWEST = 1500, SUMMARY_FROM = 18;   // 18 legal balls = 3 overs
+const paceFor = n => Math.min(SLOWEST, CATCH_UP*BALL/(n*BALL+CATCH_UP));
+let wake = () => {}, hurry = false;
+const pause = ms => new Promise(r => { wake = r; setTimeout(r, ms); });
 async function goOnline(){
-  const me = ++session; setConn('syncing'); banner('sync', `<div><b>Reconnecting</b><span id="syncS">Getting the balls you missed</span></div>`);
+  const me = ++session; setConn('connecting'); banner('sync', `<div><b>Reconnecting</b><span>Getting the balls you missed</span></div>`);
   await sleep(800); if (me!==session) return;
-  let done = 0, runs = 0, wk = 0; const gap = Math.max(150, Math.min(550, 6000/(queue.length||1)));
-  while (queue.length){
-    const {ball, snap} = queue.shift(); view = snap; deliver(ball); renderScore(true); playBall(ball, true); done++; runs += ball.runs; wk += +ball.wicket;
-    $('#syncS').textContent = `${plural(queue.length,'ball')} to go`; await sleep(gap); if (me!==session) return;
+  setConn('syncing'); renderPredict(); renderRanks(); chatQueue.splice(0).forEach(botChat);   // these follow the live match, not the replay
+  const missed = [], long = queue.filter(x => x.ball.legal).length >= SUMMARY_FROM, pace = paceFor(queue.length);
+  hurry = long;
+  if (!long && queue.length){
+    banner('sync', `<div class="num"><b>Catching up</b><span id="liveNow"></span></div><button id="skip">Skip to live</button>`); renderMini();
+    $('#skip').onclick = () => { hurry = true; wake(); };
   }
-  view = null; setConn('live'); row('gap', 'Back live'); renderScore(); renderPredict(); renderRanks(); chatQueue.splice(0).forEach(botChat); showResult();
-  banner('ok', `<div><b>You're back live</b>${done ? `You missed ${plural(done,'ball')}: ${plural(runs,'run')}, ${plural(wk,'wicket')}.` : 'You missed nothing.'}</div>`);
+  while (queue.length){
+    const {ball, snap} = queue.shift(); missed.push(ball);
+    view = snap; deliver(ball, !hurry); if (!hurry){ renderScore(true); playBall(ball, true); await pause(pace); }
+    if (me!==session) return;
+  }
+  view = null; setConn('live'); row('gap', 'Back live'); renderScore(); if (hurry && shown) showOrb(shown, false);
+  const runs = missed.reduce((a,b) => a+b.runs, 0), wk = missed.filter(b => b.wicket).length;
+  banner('ok', `<div><b>You're back live</b>${missed.length ? `You missed ${plural(missed.length,'ball')}: ${plural(runs,'run')}, ${plural(wk,'wicket')}.` : 'You missed nothing.'}</div>`);
   bannerT = setTimeout(() => $('#banner').hidden = true, 4500);
+  if (long) showAway(missed, runs, wk); else showResult();
 }
+// Every figure here is counted from the missed balls themselves.
+function showAway(list, runs, wk){
+  const count = n => list.filter(b => b.bat===n).length, overs = Math.floor(list.filter(b => b.legal).length/6);
+  const ends = list.filter((b,i) => !list[i+1] || list[i+1].team!==b.team).slice(-3);
+  $('#awTitle').textContent = `You missed ${plural(overs,'over')}`;
+  $('#awFacts').innerHTML = `<span><b>${runs}</b>runs</span><span class="fW"><b>${wk}</b>wickets</span><span class="f4"><b>${count(4)}</b>fours</span><span class="f6"><b>${count(6)}</b>sixes</span>`;
+  $('#awLines').innerHTML = ends.map(b => `<li><span>${TEAMS[b.team].name}</span><b>${b.score}</b></li>`).join('') +
+    list.filter(b => b.wicket).slice(-4).map(b => `<li><span>${b.batter}, ${b.how}</span><b>${b.out}</b></li>`).join('');
+  if (!$('#away').open) $('#away').showModal();
+}
+$('#away').addEventListener('close', () => showResult());
 $$('[data-net]').forEach(b => b.onclick = () => conn==='offline' ? goOnline() : goOffline());
 
 /* Start: match already in progress, one ball every 3 seconds */
@@ -786,7 +842,6 @@ bots.forEach(b => b.pts = 4+Math.floor(Math.random()*45));
 balls.slice(-24).forEach(b => deliver(b,false)); renderScore(); showOrb(shown, false);
 [['ChaiAndCricket','What a game this is'],['YorkerQueen','Need a big over here'],['CoverDrive99','That last boundary was pure class']].forEach(([n,t]) => msg('#msgs',n,t));
 setTimeout(() => { $('#loading').hidden = true; $('#ready').hidden = false; }, 600);
-const BALL = 2500;               // the brief asks for at least one ball every 3 seconds, with no breaks
 let timer;
 const next = ms => { clearTimeout(timer); timer = setTimeout(tick, ms); };
 function tick(){
@@ -798,7 +853,7 @@ function tick(){
     if (isLive()) toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match has started.');
   }
   const b = bowlBall(); setTimeout(() => fillCommentary(b), 400+Math.random()*900);
-  if (isLive()){ deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); } else { queue.push({ball:b,snap:structuredClone(M)}); }
+  if (isLive()){ deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); } else { queue.push({ball:b,snap:structuredClone(M)}); renderMini(); }
   renderPredict(); if (tab==='ranks') renderRanks();
   if (b.sum && isLive()) setTimeout(() => isLive() && showResult(), 1000);   // let the ball animation finish first
   if (b.wicket||b.bat===6) setTimeout(() => botChat(b.wicket ? pick(['Huge wicket! 🔥','What a ball 👏','😱']) : pick(['Massive hit 🚀','Do that again! 💪','🔥🔥'])), 900);
