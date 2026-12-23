@@ -104,7 +104,7 @@ h2{font-size:16px;margin:28px 0 4px}
 @keyframes bail{to{transform:translate(-16px,-16px) rotate(-160deg)}}
 @keyframes bail2{to{transform:translate(18px,-14px) rotate(190deg)}}
 .play.isW .disc,.play.isW .lbl{animation-delay:.9s}
-.wash{position:absolute!important;inset:0;transform:translateX(-101%);pointer-events:none}
+.wash{position:absolute!important;top:0;bottom:0;left:0;width:34%;transform:translateX(-140%) skewX(-16deg);pointer-events:none}
 .bit{position:absolute!important;width:7px;height:7px;border-radius:2px;pointer-events:none}
 table{width:100%;border-collapse:collapse;margin-top:20px;font-size:14.5px}
 th{font-size:12.5px;font-weight:500;color:var(--muted);text-align:right;padding:6px 0}
@@ -416,7 +416,7 @@ function showOrb(b, animate){
 function celebrate(k){
   const card = $('#card'), w = document.createElement('i');
   w.className = 'wash'; w.style.background = `var(--${k==='W'?'wk':k==='6'?'six':'four'})`; card.prepend(w);
-  const a = move(w, [{transform:'translateX(-101%)',opacity:.9},{transform:'none',opacity:.75,offset:.45},{transform:'none',opacity:0}], {duration:1000,delay:k==='W'?850:360,fill:'backwards'});
+  const a = move(w, [{transform:'translateX(-140%) skewX(-16deg)'},{transform:'translateX(340%) skewX(-16deg)'}], {duration:750,easing:'ease-in-out',delay:k==='W'?850:360,fill:'backwards'});
   if (a) a.onfinish = () => w.remove(); else w.remove();
   if (k==='W') move(card, [0,-7,6,-4,3,0].map(x => ({transform:`translateX(${x}px)`})), {duration:380,delay:380});
   if (k!=='6' || calm.matches) return;
