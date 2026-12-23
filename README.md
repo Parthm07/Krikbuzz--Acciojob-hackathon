@@ -38,8 +38,38 @@ The `demo` match never stops. Every 2.5 seconds the server:
 
 - **Restarts:** the server scores the saved balls of the current match again and carries on.
 - **Several servers:** a Postgres advisory lock lets one of them bowl. Another takes over if it stops.
-- **History:** after 74 matches (about 12 hours) the same deliveries are played again as new matches, with new `seq` numbers. Older balls are deleted, so `since=0` returns about the last 12 hours.
+- **Library:** matches are played and commentated in advance, then bowled live one ball at a time. After the last one they start again as new matches, with new `seq` numbers. Without a library the server makes up each ball as it goes.
+- **History:** balls older than 74 matches (about 12 hours) are deleted, so `since=0` returns about the last 12 hours.
 - **DRS:** a reviewed ball is saved with its final decision. The app holds the result back for a moment. Play never pauses.
+
+## AI
+
+All three features use `server/src/ai/llm.ts`, which tries Gemini, then Groq, then a model on this computer. If one is over its free limit, the next one is used.
+
+**Commentary** (`ai/commentary.ts`) is written before a ball is bowled and saved with it, so it can never delay the feed.
+
+- The AI is given only a plain description of the ball: bowler, speed, length, shot, position, fielder and result.
+- Every line is then checked by code. A wrong number, player, position, shot or result means the line is rejected and asked for again, up to 4 times. After that the plain description is used.
+
+```
+npm run library -w server -- 74        # write commentary for 74 matches. Stop and carry on at any time
+npm run library -w server -- upload    # put them in the database in DATABASE_URL
+```
+
+The library is not in Git, because it holds the results of matches that fans will predict.
+
+**Ask the match** (`ai/ask.ts`, `POST /api/matches/:id/ask`)
+
+- The AI only works out what is being asked, such as "top scorer" or "runs in over 5". It never sees the score and never writes the answer.
+- Code looks up the answer in the saved balls and writes the sentence, so a number cannot be invented.
+- Anything the data cannot answer gets a fixed refusal. Player names must really be in the question.
+- Common questions need no AI. Others need it once. Each person can ask 15 questions a minute.
+
+**Moderation** (`ai/moderation.ts`) will be used by chat.
+
+- A word list blocks clear abuse in English and Hinglish at once, including spellings like `f.u.c.k`.
+- The AI judges the rest. Only the message is sent, never the name.
+- If no AI can be reached, the word list decides alone, so chat keeps working.
 
 ## Live updates
 
@@ -57,6 +87,6 @@ The `demo` match never stops. Every 2.5 seconds the server:
 
 ## Status
 
-Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket.
-Next: deployment, accounts, predictions, chat and AI.
-The mockup runs on made-up data in the browser. It does not use the server yet.
+Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation.
+Next: accounts, predictions, chat, the web app and deployment.
+The mockup plays one match from the real engine in the browser. It does not use the server yet.
