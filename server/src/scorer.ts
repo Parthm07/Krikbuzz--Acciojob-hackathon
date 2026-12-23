@@ -1,0 +1,108 @@
+import { TEAMS } from './teams.ts';
+
+/** What happened on one delivery. Everything else about a ball is worked out from this and the score so far. */
+export interface Outcome {
+  runsBat: number;
+  extra: 'wide' | 'no_ball' | null;
+  wicket: string | null;              // how the batter got out
+  review: 'out' | 'not_out' | null;   // the final DRS decision, if there was a review
+}
+export interface Ball extends Outcome {
+  run: number;       // which match this is, counting from 1
+  innings: 1 | 2;
+  over: number;      // 1 to 20
+  ball: number;      // 1 to 6. A wide or no-ball has the number of the legal ball that follows
+  battingTeam: string;
+  bowlingTeam: string;
+  striker: string;
+  nonStriker: string;
+  bowler: string;
+  extras: number;
+  playerOut: string | null;
+  totalRuns: number;      // innings score after this ball
+  totalWickets: number;
+}
+export interface Batter { name: string; runs: number; balls: number; fours: number; sixes: number; out: string | null }
+export interface Bowler { name: string; balls: number; runs: number; wickets: number }
+export interface Innings {
+  battingTeam: string;
+  bowlingTeam: string;
+  runs: number;
+  wickets: number;
+  extras: number;
+  legalBalls: number;
+  batters: Batter[];
+  bowlers: Bowler[];
+  striker: number;      // position in batters
+  nonStriker: number;
+}
+export interface Match { run: number; innings: Innings[] }
+
+const MAX_BALLS = 20 * 6;
+
+function newInnings(batting: number): Innings {
+  const bat = TEAMS[batting]!, bowl = TEAMS[1 - batting]!;
+  return {
+    battingTeam: bat.name, bowlingTeam: bowl.name, runs: 0, wickets: 0, extras: 0, legalBalls: 0,
+    batters: bat.players.map((name) => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0, out: null })),
+    bowlers: bowl.players.slice(-5).map((name) => ({ name, balls: 0, runs: 0, wickets: 0 })),
+    striker: 0, nonStriker: 1,
+  };
+}
+
+/** The teams take turns to bat first. */
+export const newMatch = (run: number): Match => ({ run, innings: [newInnings((run - 1) % 2)] });
+
+/** An innings ends after 20 overs, 10 wickets, or when the target is passed. */
+export function inningsOver(match: Match): boolean {
+  const now = match.innings.at(-1)!;
+  const chased = match.innings.length === 2 && now.runs > match.innings[0]!.runs;
+  return now.legalBalls === MAX_BALLS || now.wickets === 10 || chased;
+}
+export const matchOver = (match: Match): boolean => match.innings.length === 2 && inningsOver(match);
+
+const copy = (i: Innings): Innings => ({ ...i, batters: i.batters.map((b) => ({ ...b })), bowlers: i.bowlers.map((b) => ({ ...b })) });
+
+/** Applies one delivery. Returns a new match and leaves the old one alone, so a ball that fails to save changes nothing. */
+export function play(before: Match, { runsBat, extra, wicket, review }: Outcome): { match: Match; ball: Ball } {
+  if (matchOver(before)) throw new Error('The match is over');
+  const done = inningsOver(before);
+  const now = done ? newInnings(before.run % 2) : copy(before.innings.at(-1)!);
+  const match = { run: before.run, innings: [...(done ? before.innings : before.innings.slice(0, -1)), now] };
+
+  const over = Math.floor(now.legalBalls / 6) + 1;
+  const ballNumber = (now.legalBalls % 6) + 1;
+  const striker = now.batters[now.striker]!;
+  const nonStriker = now.batters[now.nonStriker]!;
+  const bowler = now.bowlers[(over - 1) % now.bowlers.length]!;   // five bowlers in turn: four overs each, never two in a row
+  const extras = extra ? 1 : 0;
+
+  striker.runs += runsBat;
+  if (extra !== 'wide') striker.balls++;     // the batter faces a no-ball, but not a wide
+  if (runsBat === 4) striker.fours++;
+  if (runsBat === 6) striker.sixes++;
+  bowler.runs += runsBat + extras;
+  now.runs += runsBat + extras;
+  now.extras += extras;
+  if (!extra) { now.legalBalls++; bowler.balls++; }
+
+  if (wicket) {
+    striker.out = wicket;
+    if (wicket !== 'run out') bowler.wickets++;
+    now.wickets++;
+    if (now.wickets < 10) now.striker = now.wickets + 1;   // the next batter in the order
+  }
+  const overEnds = !extra && now.legalBalls % 6 === 0;
+  if ((runsBat % 2 === 1) !== overEnds) [now.striker, now.nonStriker] = [now.nonStriker, now.striker];   // an odd run and the end of an over cancel out
+
+  return {
+    match,
+    ball: {
+      run: match.run, innings: match.innings.length as 1 | 2, over, ball: ballNumber,
+      battingTeam: now.battingTeam, bowlingTeam: now.bowlingTeam,
+      striker: striker.name, nonStriker: nonStriker.name, bowler: bowler.name,
+      runsBat, extras, extra, wicket, playerOut: wicket ? striker.name : null, review,
+      totalRuns: now.runs, totalWickets: now.wickets,
+    },
+  };
+}
