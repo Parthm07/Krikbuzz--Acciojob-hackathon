@@ -442,6 +442,254 @@ dialog[open]{animation:up .22s}
   <button class="btn main" data-close>Go to live</button>
 </dialog>
 
+<script id="match">
+// One match from the real engine, with its AI commentary
+const MATCH = [
+{"kind":0,"bat":0,"how":"","review":null,"who":"A. Mehra/K. Bala","text":"Good length from Bala and spinning at 89 km/h, Mehra defends it back but no run falls."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"A. Mehra/K. Bala","text":"Bala bowls a good length ball on the pads, off spin at 84 km/h. It hits Mehra on the pad. No run. The DRS review says not out, because the ball was missing the stumps."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"A. Mehra/K. Bala","text":"Bala bowls a short ball outside off, off spin at 93 km/h. Mehra plays a square cut straight to Pillai at point. No run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"A. Mehra/K. Bala","text":"Good length from Bala on off stump with off spin at 91 km/h, Mehra defends it back to Bala for no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"A. Mehra/K. Bala","text":"Bala starts with a back-length delivery outside off on off spin at 84 km/h, but Mehra's late cut goes straight to Pillai at point for no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"A. Mehra/K. Bala","text":"Bala delivers a good length on off with off spin at 84 km/h and Mehra defends it back."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"K. Rao/A. Pillai","text":"Pillai bowls fast at 140 km/h on the pads, Rao flicks it for one run as Venkat fields deep square leg."},
+{"kind":"nb","bat":1,"how":"","review":null,"who":"A. Mehra/A. Pillai","text":"Pillai bowls a full ball on the pads fast at 146 km/h as a no-ball, and while Mehra flicks it, Venkat fields at deep square leg to take one run."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"K. Rao/A. Pillai","text":"Pillai bowls a good length on the pads at 138 km/h, Rao gets hit but the DRS review confirms not out as the ball missed the stumps."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"K. Rao/A. Pillai","text":"Pillai bowls a back-of-length outside off at 144 km/h, it beats Rao's bat and goes straight to wicketkeeper Raman for no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"K. Rao/A. Pillai","text":"Pillai bowls a ball back of a length outside off, fast at 134 km/h. It beats the bat of Rao and goes to wicketkeeper Raman. No run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"K. Rao/A. Pillai","text":"Pillai delivers a full ball on off stump at 138 km/h as Rao drives straight and Murali fields at mid-on to take one run."},
+{"kind":"W","bat":0,"how":"lbw","review":null,"who":"A. Mehra/A. Pillai","text":"Pillai delivers a yorker on middle stump at 137 km/h, Mehra gets trapped on the pad in front of the stumps and is out lbw for one off eight balls."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"K. Rao/J. Siva","text":"Full from Siva and fast at 147 km/h, Rao drives it high over the infield as Murali fields at mid-on to take a single."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Desai/J. Siva","text":"Siva sends a good length ball across the pads at 140 km/h, Desai executes a leg glance and Pillai fields at fine leg to take one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"K. Rao/J. Siva","text":"Siva bowls a back of a length outside off at 141 km/h, Rao plays a square cut and Natarajan fields at deep point to take one run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Desai/J. Siva","text":"Full from Siva and quick at 143 km/h, Desai drives it straight but Ganesh holds his ground at mid-off with no run."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"V. Desai/J. Siva","text":"Short from Siva and fast at 143 km/h, Desai pulls the ball hard and it flies over the rope at deep square leg for six."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Desai/J. Siva","text":"Full from Siva and quick at 135 km/h, Desai drives it away with lovely timing, but Ier stops it to take just one run."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"V. Desai/M. Venkat","text":"Good length from Venkat and medium pace at 129 km/h, the ball strikes Desai on the pad but DRS reviews it not out as it missed the stumps."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"V. Desai/M. Venkat","text":"Full from Venkat and medium at 127 km/h, Desai hits a lofted drive that sails over the rope at long-off for six."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Desai/M. Venkat","text":"Short from Venkat and medium at 128 km/h, Desai pulls straight to Siva at mid-wicket but no run is taken."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Desai/M. Venkat","text":"Back of length outside off from Venkat and medium at 127 km/h, it beats Desai's bat and Raman takes it for no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Desai/M. Venkat","text":"Back of length outside off from Venkat and medium at 124 km/h, it beats Desai's bat and Raman takes it for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Desai/M. Venkat","text":"Venkat bowls a medium pace delivery back of length outside off, and Desai cuts it square to take one run."},
+{"kind":"nb","bat":0,"how":"","review":null,"who":"V. Desai/P. Ganesh","text":"Ganesh tosses a full ball on middle stump as leg spin, calling no-ball, while Desai slog sweeps straight to Siva at mid-wicket for nothing."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Desai/P. Ganesh","text":"Ganesh bowls a good length outside off with leg spin at 80 km/h, but Desai misses the bat and Raman takes no run."},
+{"kind":"W","bat":0,"how":"caught","review":null,"who":"V. Desai/P. Ganesh","text":"Ganesh bowls on middle stump with leg spin at 87 km/h, Desai tries a slog sweep in the air but Subbu takes the catch at deep mid-wicket. Desai is out, caught, for 15 off 13 balls."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/P. Ganesh","text":"Full from Ganesh with leg spin at 85 km/h, Kulkarni hits a lofted drive through the field to long-on for one run."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"K. Rao/P. Ganesh","text":"Back of a length outside off from Ganesh with leg spin at 85 km/h, Rao cuts late for two runs with Bala at third man."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"K. Rao/P. Ganesh","text":"Good length on middle stump by Ganesh with leg spin at 82 km/h, Rao slog sweeps and it races to the rope at deep mid-wicket for four."},
+{"kind":"W","bat":0,"how":"caught behind","review":null,"who":"K. Rao/P. Ganesh","text":"Good length outside off from Ganesh spinning at 90 km/h, Rao edges it and Raman takes the catch behind as he is out caught for ten."},
+{"kind":"nb","bat":1,"how":"","review":null,"who":"S. Kulkarni/K. Bala","text":"No-ball from Bala with off spin at 84 km/h, but Kulkarni plays a late cut and runs one with Pillai fielding at point."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Good length outside off from Bala with off spin at 93 km/h beats Shetty's bat and goes to wicketkeeper Raman for no run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Full from Bala on off stump with off spin at 84 km/h, Shetty plays a straight drive that races to the rope at long-off for four."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Full outside off from Bala on off spin at 89 km/h sees Shetty drive to the cover where Ganesh fields for a single run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/K. Bala","text":"Bala bowls a ball back of a length outside off, off spin at 85 km/h. Kulkarni plays a square cut, Pillai fields at point, and they take 1 run."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Bala bowls a ball back of a length outside off, off spin at 87 km/h. Shetty plays a square cut, Natarajan fields at deep point, and they take 2 runs."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Good length from Bala on off stump with off spin at 88 km/h, Shetty defends it back to the bowler for no run."},
+{"kind":"wd","bat":0,"how":"","review":null,"who":"S. Kulkarni/A. Pillai","text":"Far outside off from Pillai and fast at 136 km/h, Kulkarni leaves it alone and they record a wide ball."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/A. Pillai","text":"Pillai bowls a full delivery outside off at 147 km/h, and Kulkarni drives to deep cover where Ganesh fields for just one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/A. Pillai","text":"Fast from Pillai at 140 km/h, Shetty glances the ball to leg and takes a single off Krishnan."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/A. Pillai","text":"Fuller outside off from Pillai and faster at 142 km/h, Kulkarni misses the bat as it goes straight to Raman at keeper."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"S. Kulkarni/A. Pillai","text":"Pillai bowls a good length on the pads at 138 km/h, the ball hits Kulkarni but DRS reviews it as not out since it missed the stumps."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/A. Pillai","text":"Pillai bowls a good length on the pads at 144 km/h, and Kulkarni plays a leg glance that flies straight to Krishnan at square leg for no run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"S. Kulkarni/A. Pillai","text":"Full outside off from Pillai quick at 138 km/h, Kulkarni covers it hard and beats the fielder to rope for four runs."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"R. Shetty/J. Siva","text":"Good length on pads from Siva fast at 143 km/h hits Shetty on the pad but DRS review says not out. No run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/J. Siva","text":"Ball back of a length outside off from Siva fast at 147 km/h beats Shetty's bat and Raman takes it to wicketkeeper. No run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/J. Siva","text":"Siva bowls a ball back of a length outside off, fast at 140 km/h. Shetty plays a late cut, Bala fields at third man, and they take 1 run."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Full from Siva and fast at 136 km/h, Kulkarni drives straight down the ground and Bala runs out at long-on for two runs."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Siva bowls a full ball on off stump at 137 km/h, and Kulkarni launches a lofted drive that flies over the rope at long-off for six."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Short from Siva and quick at 136 km/h, Kulkarni pulls it away and Venkat runs out at mid-wicket for one run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/M. Venkat","text":"Venkat delivers a good length on off stump at medium pace, and Kulkarni defends straight back for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/M. Venkat","text":"Full from Venkat with medium pace at 123 km/h, Kulkarni drives straight but only manages one run off Ganesh at mid-off."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Full from Venkat at medium pace of 123 km/h, Shetty drives it straight through the gate for one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/M. Venkat","text":"Venkat switches to a short ball on middle stump, medium pace at 128 km/h, and Kulkarni pulls it nicely for one run with Siva at deep square leg."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Venkat bowls a good length on off stump, medium pace at 124 km/h, and Shetty defends it back to Venkat for no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Venkat bowls a full ball outside off, medium pace at 131 km/h, and Shetty plays a cover drive straight to Subbu at cover for no run."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"S. Kulkarni/P. Ganesh","text":"Ganesh bowls a full ball on middle stump, leg spin at 87 km/h, and Kulkarni plays a slog sweep that flies over the rope at deep mid-wicket for six."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"S. Kulkarni/P. Ganesh","text":"Ganesh bowls a good length on the pads, leg spin at 81 km/h, but it hits Kulkarni on the pad for no run, though DRS says not out."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/P. Ganesh","text":"Full from Ganesh with leg spin at 81 km/h, Kulkarni drives it to cover where Venkat fields and they share one run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/P. Ganesh","text":"Ganesh bowls a back-of-length delivery with leg spin at 86 km/h, Shetty misses the bat and the ball goes straight to Raman for no run."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"R. Shetty/P. Ganesh","text":"Full from Ganesh on off stump with leg spin at 80 km/h, Shetty hits a lofted drive that flies over the rope at long-on for six."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"R. Shetty/P. Ganesh","text":"Ganesh bowls a full delivery with off stump and leg spin at 90 km/h, Shetty hits a lofted drive that races to the rope at long-on for four."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/K. Bala","text":"Bala delivers a full delivery on the pads with off spin at 84 km/h, and Kulkarni executes a clever flick that results in a single run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Short from Bala on middle stump with off spin at 90 km/h, Shetty pulls it down as Krishnan fields at square leg to take one run."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"S. Kulkarni/K. Bala","text":"Full from Bala on off stump with off spin at 92 km/h, Kulkarni hits a lofted drive over the rope at long-on for six."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/K. Bala","text":"Back of length from Bala outside off with off spin at 86 km/h, it beats Kulkarni's bat and goes to wicketkeeper Raman for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/K. Bala","text":"A good length from Bala on middle stump with off spin at 88 km/h, Kulkarni goes for the slog sweep but Venkat takes it at mid-wicket for a single."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Good length on the pads from Bala with off spin at 90 km/h, Shetty glances it to leg where Krishnan fields and they take one run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/A. Pillai","text":"Pillai bowls a good length on off stump fast at 136 km/h, Shetty defends it back to the bowler for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/A. Pillai","text":"A full ball from Pillai on off stump fast at 140 km/h, Shetty drives it straight down where Bala takes it at long-on for one run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"S. Kulkarni/A. Pillai","text":"Full from Pillai and quick at 136 km/h, Kulkarni drives straight and the ball races to the rope for four."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"S. Kulkarni/A. Pillai","text":"Good length from Pillai at 148 km/h hits Kulkarni on the pad, but DRS says not out."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/A. Pillai","text":"Good length from Pillai at 146 km/h finds Kulkarni on the leg glance, which Krishnan fields at square leg for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/A. Pillai","text":"Full on pads from Pillai at 142 km/h, Kulkarni flicks it back but only manages one run with Krishnan at square leg."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Siva bowls a ball back of a length outside off, fast at 145 km/h. It beats the bat of Kulkarni and goes to wicketkeeper Raman. No run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Good length on off from Siva at 143 km/h, Kulkarni defends it back to his own end for no run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Full from Siva and fast at 145 km/h, Kulkarni drives straight down the ground and runs to the rope at long-off for four."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Siva bowls a ball back of a length outside off, fast at 138 km/h. It beats the bat of Kulkarni and goes to wicketkeeper Raman. No run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Good length from Siva on off stump at 143 km/h, Kulkarni defends it back but no run falls."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/J. Siva","text":"Short from Siva on middle stump at 136 km/h, Kulkarni plays a pull and they take one run together."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/M. Venkat","text":"Good length from Venkat at medium pace, Kulkarni glances it off the pads and runs one with Pillai taking the field at fine leg."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Medium pace from Venkat outside off at 128 km/h beats Shetty's bat and Raman stops it for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Full from Venkat at 131 km/h, Shetty drives straight through the gap where Ganesh stands at mid-off to give one run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"S. Kulkarni/M. Venkat","text":"Full from Venkat and medium at 125 km/h, Kulkarni launches a lofted drive that races to the rope at long-on for four."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"S. Kulkarni/M. Venkat","text":"Full from Venkat outside off at 126 km/h, Kulkarni covers with a powerful drive and gains two runs with Ganesh at deep cover."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Kulkarni/M. Venkat","text":"Short from Venkat and medium at 122 km/h, Kulkarni pulls it and Siva fields at mid-wicket to take a single."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"S. Kulkarni/P. Ganesh","text":"Ganesh bowls a good length ball on the pads, leg spin at 88 km/h. It hits Kulkarni on the pad. No run. The DRS review says not out, because the ball was missing the stumps."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Kulkarni/P. Ganesh","text":"Full from Ganesh and spinning at 83 km/h, Kulkarni goes for the drive to mid-off but Venkat takes it back for no run."},
+{"kind":"W","bat":0,"how":"bowled","review":null,"who":"S. Kulkarni/P. Ganesh","text":"Ganesh bowls a full delivery on middle stump with leg spin at 89 km/h, and Kulkarni misses completely while the ball strikes the stumps. Kulkarni is out bowled for 52 off 38 balls."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"N. Patil/P. Ganesh","text":"Full from Ganesh and turning at 81 km/h, Patil attempts a slog sweep as Subbu fields deep mid-wicket to take one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/P. Ganesh","text":"Ganesh bowls a short ball on middle stump, leg spin at 89 km/h. Shetty plays a pull, Siva fields at mid-wicket, and they take 1 run."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"N. Patil/P. Ganesh","text":"Full from Ganesh with leg spin at 81 km/h, Patil sweeps it for two runs as Subbu stands deep."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Bala delivers back of a length outside off with off spin at 89 km/h, Shetty cuts late for one as Pillai takes it at point."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"N. Patil/K. Bala","text":"Full from Bala outside off with off spin at 87 km/h, Patil drives to the cover for one and Ganesh fields deep cover."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/K. Bala","text":"Short from Bala with off spin at 89 km/h, Shetty goes for the pull but finds himself trapped by Subbu at deep mid-wicket for one run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"N. Patil/K. Bala","text":"Full from Bala outside off with off spin at 85 km/h, Patil drives it through cover and sends it over the rope for four runs."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"N. Patil/K. Bala","text":"Bala delivers a short off-spin ball at 85 km/h on the middle stump, and Patil times his pull perfectly to get two runs with Venkat fielding at deep square leg."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"N. Patil/K. Bala","text":"Short from Bala outside off with off spin at 84 km/h, Patil cuts it straight to deep point and the ball sails over the rope for four runs."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/A. Pillai","text":"Pillai bowls a good length on off at 142 km/h, Shetty defends it back to Pillai for no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/A. Pillai","text":"Pillai delivers a good length on off stump at 143 km/h, Shetty defends it back to Pillai for no runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/A. Pillai","text":"Pillai bowls a short ball on middle stump, fast at 139 km/h. Shetty plays a pull, Subbu fields at deep mid-wicket, and they take 1 run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"N. Patil/A. Pillai","text":"Pillai bowls a full length on off stump at 146 km/h, Patil drives straight to Ganesh at mid-off for one run."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"R. Shetty/A. Pillai","text":"Full from Pillai and quick at 138 km/h, Shetty drives it lofted and the ball flies over the rope at long-off for six."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/A. Pillai","text":"Good length outside off from Pillai at 141 km/h, Shetty cannot keep it down as it beats the bat and goes to wicketkeeper Raman for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"N. Patil/J. Siva","text":"Full on the pads at 147 km/h from Siva, Patil flicks and Venkat fields at deep square leg for one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/J. Siva","text":"Good length on the pads from Siva at 146 km/h, Shetty plays a leg glance and they take one run with Pillai fielding at fine leg."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"N. Patil/J. Siva","text":"Short from Siva and quick at 144 km/h, Patil goes for the pull and runs it to the rope at deep square leg for four."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"N. Patil/J. Siva","text":"Good length from Siva and fast at 134 km/h, Patil plays a leg glance and they take one run with Krishnan at square leg."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/J. Siva","text":"Good length from Siva and fast at 147 km/h, Shetty defends it back to Siva for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/J. Siva","text":"Good length from Siva and fast at 137 km/h, Shetty plays a flick and they take one run with Venkat at deep square leg."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Venkat bowls a ball back of a length outside off, medium pace at 125 km/h. It beats the bat of Shetty and goes to wicketkeeper Raman. No run."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Full from Venkat on off stump at 132 km/h, Shetty drives it high and clears the boundary at long-on for six."},
+{"kind":"wd","bat":0,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Short from Venkat down leg side at 127 km/h, Shetty leaves it be as it sails wide of the crease."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Venkat bowls a short ball on middle stump, medium pace at 129 km/h. Shetty plays a pull, Siva fields at deep square leg, and they take 1 run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"N. Patil/M. Venkat","text":"Short from Venkat and medium at 128 km/h, Patil goes for the pull but Siva fields at mid-wicket to allow one run."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Full from Venkat on off stump at 127 km/h, Shetty drives it lofted and flies over the rope at long-on for six."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"R. Shetty/M. Venkat","text":"Good length from Venkat on the pads at 123 km/h, Shetty flicks it up to Subbu for two runs at deep mid-wicket as he reaches fifty."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"N. Patil/P. Ganesh","text":"Good length from Ganesh and leg spin at 84 km/h, Patil plays a leg glance and Pillai fields at fine leg for a single."},
+{"kind":"W","bat":0,"how":"caught behind","review":"out","who":"R. Shetty/P. Ganesh","text":"Ganesh bowls a ball back of a length outside off, leg spin at 85 km/h. Shetty edges it and wicketkeeper Raman takes the catch. The DRS review says out. Shetty is out, caught behind, for 51 off 38 balls. The score is 157/5."},
+{"kind":3,"bat":3,"how":"","review":null,"who":"D. Joshi/P. Ganesh","text":"Full from Ganesh with leg-spin at 90 km/h on the pads, Joshi flicks it away as Subbu fields at deep mid-wicket to take three runs."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"N. Patil/P. Ganesh","text":"Full from Ganesh and quick at 85 km/h, Patil drives it through long-off where Iyer fields to take two runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"N. Patil/P. Ganesh","text":"Full from Ganesh and leg-spin at 92 km/h on off stump, Patil drives straight to Iyer at long-off for a single run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"D. Joshi/P. Ganesh","text":"Ganesh bowls a ball back of a length outside off, leg spin at 92 km/h. Joshi plays a square cut, Natarajan fields at deep point, and they take 1 run."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"R. Iyer/D. Joshi","text":"Joshi bowls a good length on pads with off spin at 88 km/h that hits Iyer, but the DRS review confirms not out after missing stumps."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Iyer/D. Joshi","text":"Good length from Joshi with off spin at 84 km/h, Iyer glances leg to Pawar at fine leg for a single."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Natarajan/D. Joshi","text":"Back of a length outside off from Joshi with off spin at 88 km/h, Natarajan cuts it to Rao at deep point for one."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"R. Iyer/D. Joshi","text":"Joshi bowls a good length on off with off spin at 92 km/h, Iyer defends it back to the bowler for no run."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"R. Iyer/D. Joshi","text":"Joshi delivers a full ball outside off with off spin at 91 km/h, Iyer drives to cover and they take two runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"R. Iyer/D. Joshi","text":"Full from Joshi on the off stump with off spin at 91 km/h, Iyer drives it lofted to Patil at mid-on for one run."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"R. Iyer/P. Naik","text":"Naik bowls a back-of-length fast ball at 143 km/h, Iyer cuts late and they get two runs."},
+{"kind":"wd","bat":0,"how":"","review":null,"who":"R. Iyer/P. Naik","text":"Full from Naik and quick at 145 km/h, Iyer leaves it wide as no runs fall."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"R. Iyer/P. Naik","text":"Naik delivers a good length ball on the pads at 146 km/h and it strikes Iyer on the pad, but DRS confirms not out as the ball missed the stumps."},
+{"kind":"W","bat":0,"how":"caught","review":null,"who":"R. Iyer/P. Naik","text":"Full from Naik and quick at 144 km/h, Iyer tries a lofted drive but Mehra takes the catch at long-off. Iyer is out, caught, for 6."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"B. Krishnan/P. Naik","text":"Good length at 139 km/h from Naik strikes Krishnan on the pad but DRS declares him not out since the ball missed the stumps."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"B. Krishnan/P. Naik","text":"Full from Naik on the off stump at 136 km/h, Krishnan drives it high and Josh fields at long-on to give one run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Natarajan/P. Naik","text":"Naik bowls a good length ball on off stump at 136 km/h, and Natarajan defends it back to Naik with no run scored."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"B. Krishnan/H. Pawar","text":"Pawar bowls a good length ball on the pads at 143 km/h, and Krishnan leg glances the ball which runs to the rope at fine leg for four runs."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"B. Krishnan/H. Pawar","text":"Pawar bowls a good length ball on the pads at 145 km/h, but it hits Krishnan on the pad with no run; the DRS review confirms not out as the ball missed the stumps."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"B. Krishnan/H. Pawar","text":"Pawar bowls a short ball on middle stump, fast at 142 km/h, and Krishnan pulls it beautifully for one run from deep square leg."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"S. Natarajan/H. Pawar","text":"Good length from Pawar and fast at 139 km/h, Natarajan plays a leg glance that runs to the rope at fine leg for four."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Natarajan/H. Pawar","text":"Short from Pawar and snapping at 146 km/h, Natarajan tries the pull straight to mid-wicket but Sawant has no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Natarajan/H. Pawar","text":"Pawar bowls a good length delivery on the pads at 138 km/h and Natarajan plays a neat leg glance that Desai takes at square leg for one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Natarajan/M. Sawant","text":"Sawant delivers a full ball outside off at medium pace for 121 km/h and Natarajan covers the drive, sending Shetty at cover where they take just one run."},
+{"kind":3,"bat":3,"how":"","review":null,"who":"B. Krishnan/M. Sawant","text":"Sawant throws a short ball outside off at medium pace for 125 km/h as Krishnan cuts it square to Rao at deep point for three runs."},
+{"kind":"wd","bat":0,"how":"","review":null,"who":"S. Natarajan/M. Sawant","text":"Sawant bowls a full ball far outside off at medium pace for 121 km/h and Natarajan leaves the delivery, which is ruled wide."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Natarajan/M. Sawant","text":"Sawant sends a good length ball on off stump at medium pace for 130 km/h and Natarajan defends it back to his own end with no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Natarajan/M. Sawant","text":"Medium from Sawant at 123 km/h, Natarajan drives it straight to Patil at mid-on but finds no runs."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"S. Natarajan/M. Sawant","text":"Full from Sawant and medium at 121 km/h, Natarajan drives to cover where Gokhale takes it for two runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Natarajan/M. Sawant","text":"Sawant bowls a ball back of a length outside off, medium pace at 130 km/h. Natarajan plays a square cut, Joshi fields at point, and they take 1 run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Natarajan/T. Gokhale","text":"Gokhale delivers a good length leg spin ball on the pads at 86 km/h, and Natarajan flicks it away for Shetty to take 1 run at deep mid-wicket."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"B. Krishnan/T. Gokhale","text":"Gokhale spins up a good length on the pads at 92 km/h, Krishnan leg glances it perfectly and hits four over fine leg."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"B. Krishnan/T. Gokhale","text":"Full from Gokhale with leg spin at 89 km/h, Krishnan drives it high and the ball races to the rope for four."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"B. Krishnan/T. Gokhale","text":"Full from Gokhale with leg spin at 82 km/h, Krishnan goes for the slog sweep and gets away with a single off the bat."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"S. Natarajan/T. Gokhale","text":"Gokhale spins up a good length on middle stump at 91 km/h, Natarajan slog sweeps it beautifully for four over deep mid-wicket."},
+{"kind":"nb","bat":0,"how":"","review":null,"who":"S. Natarajan/T. Gokhale","text":"Gokhale starts with a full delivery outside off on leg spin at 89 km/h, but it is a no-ball before Natarajan hits a cover drive straight to Shetty at cover who takes no run."},
+{"kind":"nb","bat":0,"how":"","review":null,"who":"S. Natarajan/T. Gokhale","text":"Gokhale bowls a full ball outside off, leg spin at 83 km/h. It is a no-ball. Natarajan plays a cover drive straight to Shetty at cover. No run."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"S. Natarajan/T. Gokhale","text":"Gokhale bowls a full ball on middle stump on leg spin at 80 km/h and Natarajan executes a lovely slog sweep that flies over the rope at deep mid-wicket for six runs."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"B. Krishnan/D. Joshi","text":"Joshi delivers a short ball outside off on off spin at 93 km/h while Krishnan plays a square cut that runs to the rope at deep point for four runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"B. Krishnan/D. Joshi","text":"Full from Joshi with off spin at 89 km/h, Krishnan goes for the slog sweep and finds Shetty at deep mid-wicket, taking one run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"S. Natarajan/D. Joshi","text":"Good length from Joshi and off-spinning at 89 km/h, Natarajan plays a leg glance that races to the rope at fine leg for four runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"S. Natarajan/D. Joshi","text":"Good length from Joshi on the pads using off spin at 89 km/h, Natarajan flicks it away as Sawant fields at mid-wicket for a single."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"B. Krishnan/D. Joshi","text":"Full from Joshi on the pads with off spin at 88 km/h, Krishnan flicks it and runs to the rope for four at deep mid-wicket."},
+{"kind":"W","bat":0,"how":"caught","review":null,"who":"B. Krishnan/D. Joshi","text":"Short spin from Joshi at 90 km/h, Krishnan goes for the pull but Shetty takes the catch at deep mid-wicket, and Krishnan is out caught for 27."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"S. Natarajan/P. Naik","text":"Good length from Naik fast at 147 km/h, Natarajan defends it back to his own end with no run."},
+{"kind":"W","bat":0,"how":"caught behind","review":null,"who":"S. Natarajan/P. Naik","text":"Fast outside off from Naik at 142 km/h, Natarajan edges it deep so Kulkarni takes the catch behind and Natarajan is out caught for 26."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"L. Subbu/P. Naik","text":"Fast outside off from Naik at 142 km/h, Subbu tries a late cut but Joshi stops it at point with no run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"L. Subbu/P. Naik","text":"Naik bowls a ball back of a length outside off, fast at 145 km/h. Subbu plays a late cut and the ball runs to the rope at third man for four."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"L. Subbu/P. Naik","text":"Back of a length outside off from Naik, fast at 142 km/h, Subbu plays a late cut that runs to the rope at third man for four."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/P. Naik","text":"Naik bowls a short delivery outside off at 137 km/h, Subbu takes a square cut as Joshi fields at point to take one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/H. Pawar","text":"Pawar throws a full ball on off stump at 138 km/h, Subbu drives it lofted while Patil fields at mid-on for one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/H. Pawar","text":"Pawar delivers a short ball on middle stump at 135 km/h, Raman pulls it towards mid-wicket but only manages one run with Sawant there."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"L. Subbu/H. Pawar","text":"Pawar bowls a back-of-length delivery outside off fast at 140 km/h and Subbu tries a square cut straight to Joshi at point for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/H. Pawar","text":"Pawar bowls a back-of-a-length delivery outside off at 147 km/h, Subbu cuts it late to the point and they share one run."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"G. Raman/H. Pawar","text":"Pawar delivers a good length ball on the pads at 140 km/h which Raman blocks, but DRS confirms not out as it missed the stumps."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"G. Raman/H. Pawar","text":"Short from Pawar and quick at 139 km/h, Raman pulls it but it flies over the rope at deep mid-wicket for six."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"L. Subbu/M. Sawant","text":"Good length from Sawant at medium pace of 124 km/h, Subbu defends it back to the bowler for no run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"L. Subbu/M. Sawant","text":"Full delivery from Sawant at medium pace of 131 km/h, Subbu drives it lofted and it runs to the rope at long-on for four."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"L. Subbu/M. Sawant","text":"Full ball outside off from Sawant at medium pace of 126 km/h, Subbu plays a cover drive that runs to the rope at deep cover for four."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/M. Sawant","text":"Sawant bowls a full delivery on the off stump at medium pace of 124 km/h, and Subbu drives it high to find Mehra at long-off for a single."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"G. Raman/M. Sawant","text":"Good length from Sawant and medium at 129 km/h, Raman defends it back to him with no run scored."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"G. Raman/M. Sawant","text":"Good length from Sawant and medium at 127 km/h, Raman defends it back to him with no run scored."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"L. Subbu/T. Gokhale","text":"Good length from Gokhale and leg spin at 80 km/h, Subbu defends it back to Gokhale for no runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/T. Gokhale","text":"Gokhale starts with a good length leg-spinner at 81 km/h on the pads, Subbu glances it to fine leg for Naik to take one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/T. Gokhale","text":"Full from Gokhale with leg spin at 91 km/h, Raman hits a lovely slog sweep and Pawar runs to mid-wicket for one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/T. Gokhale","text":"Full from Gokhale with leg spin at 88 km/h, Subbu hits a straight drive and Sawant runs it to mid-off. They take 1 run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/T. Gokhale","text":"Gokhale goes back to leg-spin at 85 km/h on the pads, Raman flicks it over mid-wicket where Pawar collects one run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/T. Gokhale","text":"Full from Gokhale with leg spin rolling in at 85 km/h, Subbu drives it straight through for one run."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"L. Subbu/D. Joshi","text":"Short from Joshi with off spin at 90 km/h, Subbu pulls it up and Shetty lets them go for two at deep mid-wicket."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"L. Subbu/D. Joshi","text":"Full outside off from Joshi spinning at 93 km/h, Subbu covers it well and Gokale takes two runs at deep cover."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/D. Joshi","text":"Full on the off stump from Joshi with off spin at 87 km/h, Subbu drives straight and they take one run at mid-off."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/D. Joshi","text":"Joshi bowls a ball back of a length outside off, off spin at 94 km/h. Raman plays a late cut, Naik fields at third man, and they take 1 run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/D. Joshi","text":"Back of length from Joshi with off spin at 93 km/h, Subbu hits a square cut and Rao clears deep point for a single."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"G. Raman/D. Joshi","text":"Joshi spins back of length at 87 km/h and Raman cannot reach the bat, so Kulkarni takes it for no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"L. Subbu/P. Naik","text":"Naik bowls a good length on off stump fast at 146 km/h, and Subbu defends it back to himself for no run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"L. Subbu/P. Naik","text":"Good length from Naik on off stump at 137 km/h, Subbu defends it back for no runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/P. Naik","text":"Full delivery from Naik on off stump at 144 km/h, Subbu hits a lofted drive and they take one run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"G. Raman/P. Naik","text":"Good length from Naik on the off stump at 148 km/h, Raman defends it back but Naik has no issue with that."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"G. Raman/P. Naik","text":"Naik bowls a ball back of a length outside off, fast at 135 km/h. It beats the bat of Raman and goes to wicketkeeper Kulkarni. No run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"G. Raman/P. Naik","text":"A good length from Naik on the off stump at 137 km/h sees Raman defend it back, with no run taken."},
+{"kind":0,"bat":0,"how":"","review":"not_out","who":"L. Subbu/H. Pawar","text":"Pawar bowls a good length on the pads at 144 km/h as it hits Subbu, but DRS confirms him not out after missing the stumps."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"L. Subbu/H. Pawar","text":"Outside off at 144 km/h from Pawar, Subbu plays a late cut which finds Joshi at point, resulting in one run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"G. Raman/H. Pawar","text":"A full delivery on the off stump from Pawar at 144 km/h sees Raman drive it lofted for four runs to the rope at long-on."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/H. Pawar","text":"Pawar fires a full on-off delivery at 147 km/h, Raman drives it straight to long-on for one run."},
+{"kind":"W","bat":0,"how":"bowled","review":null,"who":"L. Subbu/H. Pawar","text":"Good length from Pawar at 138 km/h, Subbu misses and the ball hits the stumps to dismiss him bowled."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Murali/H. Pawar","text":"Pawar bowls a short delivery on middle stump at 135 km/h, Murali pulls it away and runs one with Sawant taking the field."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Murali/M. Sawant","text":"Sawant rolls back of a length outside off at medium pace of 128 km/h, Murali cuts it late to third man for one run."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"G. Raman/M. Sawant","text":"Sawant bowls a good length ball on the pads, medium pace at 128 km/h. Raman plays a leg glance, Naik fields at fine leg, and they take 2 runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/M. Sawant","text":"Full on the off stump from Sawant at 125 km/h, Raman drives it lofted for one run past long-off Mehra."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/M. Sawant","text":"Sawant bowls a good length on the off stump at 130 km/h, Murali defends it back to him for no run."},
+{"kind":"nb","bat":1,"how":"","review":null,"who":"V. Murali/M. Sawant","text":"It is a no-ball, full from Sawant at 129 km/h, and Murali flicks it away for one run past deep mid-wicket Shetty."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/M. Sawant","text":"Full from Sawant and medium at 125 km/h, Raman drives to the cover fielder, Gokhale, for a single."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Murali/M. Sawant","text":"Good length on the pads with Sawant at 131 km/h, Murali plays a leg glance and Desai fields at square leg for one run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/T. Gokhale","text":"Back of a length outside off from Gokhale with leg spin at 85 km/h, it beats Murali's bat and goes straight to wicketkeeper Kulkarni for no run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Murali/T. Gokhale","text":"Full on the off stump from Gokhale with leg spin at 81 km/h, Murali plays a lofted drive but Sawant fields at mid-off for one run."},
+{"kind":"wd","bat":0,"how":"","review":null,"who":"G. Raman/T. Gokhale","text":"Gokhale bowls a full ball far outside off, leg spin at 81 km/h. Raman leaves it. It is a wide."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"G. Raman/T. Gokhale","text":"Gokhale bowls a good length ball on the pads, leg spin at 83 km/h. Raman plays a flick and the ball runs to the rope at deep square leg for four."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"G. Raman/T. Gokhale","text":"Gokhale bowls a ball back of a length outside off, leg spin at 89 km/h. Raman plays a late cut, Joshi fields at third man, and they take 2 runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/T. Gokhale","text":"Gokhale bowls a short ball on middle stump, leg spin at 85 km/h. Raman plays a pull, Shetty fields at deep mid-wicket, and they take 1 run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"V. Murali/T. Gokhale","text":"Gokhale bowls a ball back of a length outside off, leg spin at 80 km/h. Murali plays a square cut and the ball runs to the rope at deep point for four."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"G. Raman/D. Joshi","text":"Joshi bowls a good length ball on middle stump, off spin at 89 km/h. Raman plays a slog sweep and the ball flies over the rope at deep mid-wicket for six."},
+{"kind":6,"bat":6,"how":"","review":null,"who":"G. Raman/D. Joshi","text":"Joshi bowls a good length ball on middle stump, off spin at 84 km/h. Raman plays a slog sweep and the ball flies over the rope at deep mid-wicket for six."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"G. Raman/D. Joshi","text":"Joshi bowls a ball back of a length outside off, off spin at 90 km/h. Raman plays a late cut, Naik fields at third man, and they take 1 run."},
+{"kind":"wd","bat":0,"how":"","review":null,"who":"V. Murali/D. Joshi","text":"Joshi bowls a full ball far outside off, off spin at 88 km/h. Murali leaves it. It is a wide."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/D. Joshi","text":"Joshi bowls a ball back of a length outside off, off spin at 94 km/h. It beats the bat of Murali and goes to wicketkeeper Kulkarni. No run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"V. Murali/D. Joshi","text":"Joshi bowls a full ball on middle stump, off spin at 91 km/h. Murali plays a slog sweep and the ball runs to the rope at deep mid-wicket for four."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Murali/D. Joshi","text":"Joshi bowls a full ball on middle stump, off spin at 89 km/h. Murali plays a slog sweep, Sawant fields at mid-wicket, and they take 1 run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/P. Naik","text":"Naik bowls a good length ball on off stump, fast at 148 km/h. Murali defends it back to Naik. No run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"V. Murali/P. Naik","text":"Naik bowls a full ball outside off, fast at 134 km/h. Murali plays a cover drive and the ball runs to the rope at deep cover for four."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/P. Naik","text":"Naik bowls a ball back of a length outside off, fast at 137 km/h. It beats the bat of Murali and goes to wicketkeeper Kulkarni. No run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/P. Naik","text":"Naik bowls a full ball outside off, fast at 137 km/h. Murali plays a cover drive straight to Shetty at cover. No run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/P. Naik","text":"Naik bowls a ball back of a length outside off, fast at 134 km/h. It beats the bat of Murali and goes to wicketkeeper Kulkarni. No run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/P. Naik","text":"Naik bowls a good length ball on off stump, fast at 136 km/h. Murali defends it back to Naik. No run."},
+{"kind":"W","bat":0,"how":"run out","review":null,"who":"G. Raman/H. Pawar","text":"Pawar bowls a full ball on the pads, fast at 135 km/h. Raman plays a flick and tries a quick single, but Desai throws from square leg and hits the stumps. Raman is out, run out, for 39 off 24 balls. The score is 154/5."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"K. Bala/H. Pawar","text":"Pawar bowls a good length ball on off stump, fast at 139 km/h. Bala defends it back to Pawar. No run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"K. Bala/H. Pawar","text":"Pawar bowls a ball back of a length outside off, fast at 135 km/h. Bala plays a late cut and the ball runs to the rope at third man for four."},
+{"kind":2,"bat":2,"how":"","review":null,"who":"K. Bala/H. Pawar","text":"Pawar bowls a good length ball on the pads, fast at 147 km/h. Bala plays a leg glance, Naik fields at fine leg, and they take 2 runs."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"K. Bala/H. Pawar","text":"Pawar bowls a short ball outside off, fast at 139 km/h. Bala plays a square cut, Joshi fields at point, and they take 1 run."},
+{"kind":0,"bat":0,"how":"","review":null,"who":"V. Murali/H. Pawar","text":"Pawar bowls a good length ball on off stump, fast at 134 km/h. Murali defends it back to Pawar. No run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"K. Bala/M. Sawant","text":"Sawant bowls a short ball on middle stump, medium pace at 127 km/h. Bala plays a pull, Shetty fields at deep mid-wicket, and they take 1 run."},
+{"kind":1,"bat":1,"how":"","review":null,"who":"V. Murali/M. Sawant","text":"Sawant bowls a good length ball on the pads, medium pace at 126 km/h. Murali plays a flick, Pawar fields at mid-wicket, and they take 1 run."},
+{"kind":4,"bat":4,"how":"","review":null,"who":"K. Bala/M. Sawant","text":"Sawant bowls a ball back of a length outside off, medium pace at 127 km/h. Bala plays a late cut and the ball runs to the rope at third man for four. Chennai Comets win the match."}
+];
+</script>
 <script>
 /* Mock data and simulator: stands in for the API and WebSocket server. */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -467,16 +715,13 @@ function startInnings(bat, bowl){
     on:0, off:1, next:2, bw:0, cur:[], totals:[], done:false});
   M.cur = M.inns.length - 1;
 }
+let at = 0;   // place in MATCH, which plays in a loop
 function bowlBall(){
-  const I = inn();
+  const I = inn(), {kind, bat, how, review, text} = MATCH[at++ % MATCH.length];
   if (I.done){ I.cur = []; I.done = false; I.bw = (I.bw+1) % I.bowlers.length; }
-  const over = Math.floor(I.legal/6)+1, st = I.batters[I.on], bw = I.bowlers[I.bw], r = Math.random()*100;
-  const kind = r<31?0:r<60?1:r<69?2:r<71?3:r<83?4:r<89?6:r<94?'W':r<97?'wd':'nb';
+  const over = Math.floor(I.legal/6)+1, st = I.batters[I.on], bw = I.bowlers[I.bw];
   const legal = kind!=='wd' && kind!=='nb', wicket = kind==='W';
-  const bat = kind==='nb' ? pick([0,0,1,4,6]) : typeof kind==='number' ? kind : 0, runs = bat + (legal?0:1);
-  const how = wicket ? pick(['bowled','caught at long-on','lbw','caught behind','run out']) : '';
-  // DRS: the ball already holds the final decision, so the score is never corrected later
-  const review = (how==='lbw'||how==='caught behind') && Math.random()<.4 ? 'out' : kind===0 && Math.random()<.04 ? 'not_out' : null;
+  const runs = bat + (legal?0:1);
   if (kind!=='wd') st.b++;
   st.r += bat; if (bat===4) st.f++; if (bat===6){ st.s++; I.sixes++; }
   I.runs += runs; bw.r += runs;
@@ -484,7 +729,7 @@ function bowlBall(){
   if (wicket){ I.wkts++; if (how!=='run out') bw.w++; if (I.next<11) I.on = I.next++; }
   if (bat%2) [I.on,I.off] = [I.off,I.on];
   const b = {seq:++seq, team:I.bat, kind, runs, bat, legal, wicket, how, review, out:`${st.r} off ${st.b}`, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
-             label:`${over-1}.${legal ? (I.legal-1)%6+1 : I.legal%6+1}`, commentary:null};
+             label:`${over-1}.${legal ? (I.legal-1)%6+1 : I.legal%6+1}`, commentary:text};
   I.cur.push(b); balls.push(b);
   if ((legal && I.legal%6===0) || inningsOver()){   // an over cut short by the innings ending still counts
     I.done = true; if (I.legal%6===0) [I.on,I.off] = [I.off,I.on];
@@ -496,14 +741,6 @@ function bowlBall(){
 }
 const inningsOver = () => inn().legal>=120 || inn().wkts>=10 || (M.cur===1 && inn().runs>M.inns[0].runs);
 
-function commentary(b){
-  const B = b.batter.split(' ').pop(), W = b.bowler.split(' ').pop();
-  if (b.wicket) return `Out! ${B} is ${b.how}. ${W} gets the breakthrough.`.replace(/ \S+ gets.*/, m => b.how==='run out' ? '' : m);
-  if (b.kind==='wd') return `Wide from ${W}. One extra.`;
-  if (b.kind==='nb') return `No-ball from ${W}${b.bat ? `, and ${B} takes ${b.bat} off the bat` : ''}.`;
-  return pick({0:[`No run. ${W} keeps ${B} quiet.`,`${B} can't get it away.`],1:[`${B} takes a single.`,`One run to ${B}.`],2:[`${B} comes back for two.`],3:[`Three runs to ${B}.`],
-    4:[`Four! ${B} finds the boundary.`,`Four more to ${B}.`],6:[`Six! ${B} takes on ${W} and clears the rope.`,`${B} goes all the way for six.`]}[b.kind]);
-}
 
 /* Predictions */
 const bucketOf = r => r<=5?0:r<=10?1:2, BUCKETS = ['0–5','6–10','11+'];
@@ -610,7 +847,6 @@ function deliver(b, animate = true){
   if (animate && (b.wicket || b.sum || b.bat>=4)) $('#announce').textContent = `${b.wicket?'Wicket. ':b.bat>=4?b.bat+' runs. ':''}Score ${b.score.replace('/',' for ')}`;
 }
 function row(cls, html){ const li = document.createElement('li'); li.className = cls; li.innerHTML = html; $('#feed').prepend(li); }
-function fillCommentary(b){ b.commentary = commentary(b); const n = $(`[data-seq="${b.seq}"] .com`); if (n) n.textContent = b.commentary; }
 const standings = () => [...bots,{name:user?.name||'You',pts:myPts,me:true}].sort((a,b) => b.pts-a.pts);
 let result = null, lastTarget = null, flippedAt = 0;
 function renderTrack(){
@@ -855,7 +1091,7 @@ $('#wifi').onclick = () => conn==='offline' ? goOnline() : goOffline();
 
 /* Start: match already in progress, one ball every 3 seconds */
 newMatch();
-for (let i=0; i<82 && !inningsOver(); i++){ const b = bowlBall(); b.commentary = commentary(b); }
+for (let i=0; i<82 && !inningsOver(); i++) bowlBall();
 bots.forEach(b => b.pts = 4+Math.floor(Math.random()*45));
 balls.slice(-24).forEach(b => deliver(b,false)); renderScore(); showOrb(shown, false);
 [['ChaiAndCricket','What a game this is'],['YorkerQueen','Need a big over here'],['CoverDrive99','That last boundary was pure class']].forEach(([n,t]) => msg('#msgs',n,t));
@@ -870,7 +1106,7 @@ function tick(){
     if (M.cur===0) startInnings(I.bowl,I.bat); else newMatch();
     if (isLive()) toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match has started.');
   }
-  const b = bowlBall(); setTimeout(() => fillCommentary(b), 400+Math.random()*900);
+  const b = bowlBall();
   if (isLive()) showBall(b); else { queue.push({ball:b,snap:structuredClone(M)}); renderMini(); }
   renderPredict(); if (tab==='ranks') renderRanks();
   if (b.sum && isLive()) setTimeout(() => isLive() && showResult(), b.review ? 1000+REVIEW : 1000);   // let the ball animation finish first
