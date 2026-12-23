@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#1b3a8f">
 <title>Krikbuzz Live — mobile UI mockup</title>
 <style>
 :root{color-scheme:light;--bg:#fff;--soft:#f5f6f8;--line:#e8eaee;--text:#14181f;--muted:#646c79;--accent:#2350d9;--tint:#eaf0ff;--red:#c9252d;--redtint:#fdeeee;--amber:#8a5a00;--ambertint:#fff6df;--four:#2bd47d;--on4:#04301a;--six:#ffb81c;--on6:#3b2600;--wk:#dc1f2b;--green:#17714a;--greentint:#e9f7ef}
@@ -20,13 +20,20 @@ ul,ol{list-style:none}
 .phone{width:100%;max-width:400px;height:100dvh;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
 @media(min-width:500px){.phone{height:min(840px,calc(100dvh - 24px));border-radius:32px;box-shadow:0 0 0 1px #d5d8de,0 20px 50px #1b24381f}}
 
-header{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px}
-.logo{font-weight:800;font-size:19px;letter-spacing:-.4px}
-.mini{margin-left:auto;font-size:13px;font-weight:600}
-.signin{margin-left:auto;font-size:14px;font-weight:600;color:var(--accent);padding:10px 0;min-height:44px}
-.mini:not([hidden])+.signin,.mini:not([hidden])~.avatar{margin-left:0}
-.avatar{margin-left:auto;width:36px;height:36px;border-radius:50%;background:var(--tint);color:var(--accent);font-weight:700;font-size:13px}
-
+header{flex:none;background:#1b3a8f;color:#fff;padding:0 16px;position:relative;z-index:2}
+.bar{height:58px;display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.5px}
+.logo svg{width:26px;height:26px}
+.signin{font-size:14px;font-weight:650;color:#1b3a8f;background:#fff;border-radius:11px;padding:9px 15px}
+.avatar{width:38px;height:38px;border-radius:50%;background:#fff;color:#1b3a8f;font-weight:750;font-size:14px}
+header :focus-visible,.card :focus-visible{outline-color:#fff}
+.mini{width:100%;display:flex;align-items:center;gap:10px;background:#0d1f56;border-radius:14px;padding:9px 12px;margin-bottom:14px;text-align:left;font-size:14px;animation:page .28s ease-out}
+.mini i{width:8px;height:8px;border-radius:50%;background:#ff5a63;animation:pulse 1.6s infinite}
+.offline .mini i{background:#8d97b3;animation:none}
+.mini b{font-size:20px;letter-spacing:-.4px}
+.mini span.dim{color:#c3d0f2;flex:1}
+.mini .chip{min-width:26px;height:26px;font-size:12px;padding:0 5px;background:#ffffff26}
+.mini .c4{background:var(--four)}.mini .c6{background:var(--six)}.mini .cW{background:var(--wk)}
 .banner{flex:none;padding:12px 20px;font-size:13.5px;display:flex;align-items:center;gap:12px}
 .banner b{display:block;font-size:14.5px}
 .banner div{flex:1}
@@ -35,14 +42,14 @@ header{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 
 .banner.ok{background:var(--greentint);color:var(--green)}
 .banner button{font-weight:600;font-size:14px;background:var(--red);color:#fff;border-radius:10px;padding:10px 14px}
 
-main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 20px 24px;scrollbar-width:none}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 24px;scrollbar-width:none}
 main::-webkit-scrollbar{display:none}
 h1{font-size:22px;letter-spacing:-.4px;line-height:1.25}
 h2{font-size:16px;margin:28px 0 4px}
 .lead{color:var(--muted);margin-top:4px}
 
 /* scoreboard */
-.card{position:relative;overflow:hidden;background:#1b3a8f;color:#fff;border-radius:22px;padding:16px;margin:2px -4px 0;box-shadow:0 10px 24px #1b3a8f38;transition:opacity .25s,filter .25s}
+.card{position:relative;overflow:hidden;background:#1b3a8f;color:#fff;border-radius:0 0 26px 26px;padding:4px 20px 18px;margin:-18px -20px 0;box-shadow:0 10px 24px #1b3a8f38;transition:opacity .25s,filter .25s}
 .card>*{position:relative}
 .card .dim{color:#c3d0f2}
 .state{display:flex;align-items:center;gap:9px;font-size:13px}
@@ -128,8 +135,6 @@ main>section{animation:page .28s ease-out}
 nav [aria-current] svg{animation:nudge .35s}
 @keyframes nudge{40%{transform:translateY(-4px)}}
 button:active{transform:scale(.97)}
-.bucket[aria-pressed=true]{animation:press .35s}
-@keyframes press{40%{transform:scale(1.06)}}
 .msg{animation:say .25s ease-out}
 @keyframes say{from{opacity:0;transform:translateY(10px)}}
 .banner{animation:drop .25s ease-out}
@@ -141,13 +146,61 @@ button:active{transform:scale(.97)}
 @keyframes pulse2{50%{opacity:.5}}
 
 /* predict */
-.buckets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}
-.bucket{border:1.5px solid var(--line);border-radius:14px;padding:20px 4px;font-size:21px;font-weight:700}
-.bucket small{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}
-.bucket[aria-pressed=true]{border-color:var(--accent);background:var(--tint);color:var(--accent)}
+.me-card{background:var(--tint);border-radius:18px;padding:14px 16px}
+.stats{display:flex;justify-content:space-between;align-items:flex-end}
+.stats div:last-child{text-align:right}
+.stats small{display:block;font-size:13px;color:var(--muted)}
+.stats b{font-size:32px;font-weight:780;line-height:1.1;letter-spacing:-1px;display:inline-block}
+.chase{height:8px;border-radius:8px;background:#cbd8fb;margin:10px 0 6px;overflow:hidden}
+.chase i{display:block;height:100%;background:var(--accent);border-radius:8px;transition:width .7s cubic-bezier(.3,1.2,.5,1)}
+.me-card p{font-size:14px}
+.pick{border-radius:20px;overflow:hidden;margin-top:14px;border:2px solid var(--clock);transition:border-color .3s;--clock:var(--accent);--onclock:#fff}
+.pick.soon{--clock:var(--six);--onclock:#3b2600}
+.pick.last{--clock:var(--wk);--onclock:#fff}
+.pick.set{--clock:#17714a;--onclock:#fff}
+.pick.shut{--clock:#56607a}
+.clock{background:var(--clock);color:var(--onclock);padding:12px 16px 14px;transition:background .3s}
+.clock>div:first-child{display:flex;align-items:center;gap:12px}
+.clock strong{font-size:46px;line-height:1;font-weight:800;letter-spacing:-2px;min-width:32px}
+.clock b{display:block;font-size:17px;line-height:1.25}
+.clock .secs{margin-left:auto;font-size:25px;font-weight:750;letter-spacing:-.5px}
+.last .clock strong,.last .secs{animation:beat .7s infinite}
+@keyframes beat{40%{transform:scale(1.14)}}
+.tick{animation:tick .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes tick{from{transform:scale(1.5);opacity:.3}}
+.drain{display:flex;gap:5px;margin-top:11px}
+.drain i{flex:1;height:7px;border-radius:7px;background:color-mix(in srgb,var(--onclock) 26%,transparent);overflow:hidden}
+.drain i:before{content:"";display:block;height:100%;width:var(--w,0%);background:var(--onclock);transition:width .25s linear}
+.ask{padding:16px 14px}
+.ask h1{font-size:20px}
+.form{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.form span{background:var(--soft);color:var(--text);font-weight:650;border-radius:8px;padding:3px 9px}
+.buckets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.bucket{position:relative;overflow:hidden;border:2px solid #cfd8ee;border-radius:16px;padding:15px 4px 13px;font-size:25px;font-weight:780;letter-spacing:-.5px;line-height:1.15;transition:.18s}
+.bucket small{display:block;font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted);margin-top:2px}
+.bucket em{display:inline-block;font-style:normal;font-size:13px;letter-spacing:0;font-weight:700;margin-top:9px;background:var(--tint);color:var(--accent);border-radius:8px;padding:3px 9px}
+.bucket:hover:enabled{border-color:var(--accent);transform:translateY(-2px)}
+.bucket[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;animation:press .45s cubic-bezier(.3,1.6,.5,1)}
+.bucket[aria-pressed=true] small{color:#dbe5ff}
+.bucket[aria-pressed=true] em{background:#fff}
+@keyframes press{0%{transform:scale(.9)}50%{transform:scale(1.07)}}
 .bucket:disabled{cursor:default}
-.bucket:disabled[aria-pressed=false]{opacity:.45}
-.note{margin-top:14px;font-size:14px}
+.bucket:disabled[aria-pressed=false]{color:var(--muted);background:var(--soft);border-color:transparent}
+.note{margin-top:12px;font-size:14px}
+.track{margin-top:14px;background:#0d1f56;color:#fff;border-radius:20px;padding:15px 16px;position:relative;overflow:hidden;animation:page .3s ease-out}
+.track .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.track .row b{font-size:17px}
+.track .big{font-size:36px;font-weight:800;letter-spacing:-1px;line-height:1;flex:none}
+.track .dim{color:#c3d0f2;font-size:14px}
+.zones{position:relative;display:grid;grid-template-columns:6fr 5fr 5fr;gap:4px;margin-top:22px;font-size:12.5px;text-align:center;color:#c3d0f2}
+.zones span:before{content:"";display:block;height:9px;border-radius:9px;background:#ffffff2e;margin-bottom:5px}
+.zones .mine{color:#fff;font-weight:700}
+.zones .mine:before{background:var(--four)}
+.zones u{position:absolute;top:-7px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#e23640;border:3px solid #fff;transition:left .6s cubic-bezier(.3,1.3,.5,1)}
+.track.w10{background:#17714a}.track.w3{background:#8a5a00}.track.w0{background:#4a5468}
+.track.w10 .dim,.track.w3 .dim,.track.w0 .dim{color:#fff}
+.won{min-width:44px;text-align:center;border-radius:9px;padding:3px 8px;background:var(--soft)}
+.won.p10{background:var(--four);color:var(--on4)}.won.p3{background:var(--six);color:var(--on6)}
 .rows li{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
 .rows li:first-child{border-top:0}
 .rows .grow{flex:1}
@@ -218,10 +271,12 @@ dialog[open]{animation:up .22s}
 <body>
 <div class="phone" id="app">
   <header>
-    <div class="logo">Krikbuzz</div>
-    <div class="mini num" id="mini" hidden></div>
-    <button class="signin" id="signinBtn">Sign in</button>
-    <button class="avatar" id="avatar" hidden></button>
+    <div class="bar">
+      <div class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#e23640"/><path d="M9.500 1.500q5 11.500 0 23M16.500 1.500q-5 11.500 0 23" transform="rotate(35 13 13)" fill="none" stroke="#fff" stroke-width="1.700" stroke-dasharray="2.400 1.600"/></svg>Krikbuzz</div>
+      <button class="signin" id="signinBtn">Sign in</button>
+      <button class="avatar" id="avatar" hidden></button>
+    </div>
+    <button class="mini num" id="mini" hidden></button>
   </header>
   <div class="banner" id="banner" role="status" hidden></div>
   <div class="toast" id="toast" role="status"></div>
@@ -257,17 +312,26 @@ dialog[open]{animation:up .22s}
     </section>
 
     <section id="tab-predict" aria-label="Predict" hidden>
-      <h1 id="predTitle"></h1>
-      <p class="lead">Pick one. You can't change it later.</p>
-      <div class="buckets" role="group" aria-label="Runs in the over">
-        <button class="bucket" data-b="0" aria-pressed="false">0–5<small>runs</small></button>
-        <button class="bucket" data-b="1" aria-pressed="false">6–10<small>runs</small></button>
-        <button class="bucket" data-b="2" aria-pressed="false">11+<small>runs</small></button>
+      <div class="me-card">
+        <div class="stats num"><div><small>Your points</small><b id="pPts">0</b></div><div><small>Your rank</small><b id="pRank"></b></div></div>
+        <div class="chase"><i id="pBar"></i></div><p id="pChase"></p>
       </div>
-      <p class="note" id="predNote" role="status"></p>
-      <h2>Your predictions</h2>
-      <ul class="rows" id="hist"></ul>
-      <p class="muted note">10 points for the right pick, 3 for the one next to it.</p>
+      <div id="track" class="track" hidden></div>
+      <div class="pick" id="pick">
+        <div class="clock num"><div><strong id="cNum"></strong><div><b id="cMain"></b><span id="cSub"></span></div><span class="secs" id="cSecs"></span></div><div class="drain" id="drain" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="ask">
+          <h1 id="predTitle"></h1>
+          <div class="form num" id="form"></div>
+          <div class="buckets num" role="group" aria-label="Runs in the over">
+            <button class="bucket" data-b="0" aria-pressed="false">0–5<small>Quiet over</small><em>Win 10</em></button>
+            <button class="bucket" data-b="1" aria-pressed="false">6–10<small>Steady over</small><em>Win 10</em></button>
+            <button class="bucket" data-b="2" aria-pressed="false">11+<small>Big over</small><em>Win 10</em></button>
+          </div>
+          <p class="note muted" id="predNote" role="status"></p>
+        </div>
+      </div>
+      <h2>Your picks</h2>
+      <ul class="rows num" id="hist"></ul>
     </section>
 
     <section id="tab-ranks" aria-label="Ranks" hidden>
@@ -342,7 +406,7 @@ function startInnings(bat, bowl){
   M.inns.push({bat, bowl, runs:0, wkts:0, legal:0, sixes:0,
     batters:TEAMS[bat].players.map(name => ({name,r:0,b:0,f:0,s:0})),
     bowlers:TEAMS[bowl].players.slice(6).map(name => ({name,legal:0,r:0,w:0})),
-    on:0, off:1, next:2, bw:0, cur:[], done:false});
+    on:0, off:1, next:2, bw:0, cur:[], totals:[], done:false});
   M.cur = M.inns.length - 1;
 }
 function bowlBall(){
@@ -365,7 +429,7 @@ function bowlBall(){
   if (legal && I.legal%6===0){
     I.done = true; [I.on,I.off] = [I.off,I.on];
     const total = I.cur.reduce((a,x) => a+x.runs, 0);
-    b.sum = {over, runs:total};
+    b.sum = {over, runs:total}; I.totals.push(total);
     scoreOver(`${M.cur+1}-${over}`, total);
   }
   return b;
@@ -387,7 +451,7 @@ const started = () => inn().cur.length>0 && !inn().done;
 const openOver = () => Math.floor(inn().legal/6) + (started()?2:1);
 function scoreOver(key, runs){
   const p = preds[key];
-  if (p){ const d = Math.abs(bucketOf(runs)-p.bucket); p.actual = runs; p.pts = d===0?10:d===1?3:0; myPts += p.pts; }
+  if (p){ const d = Math.abs(bucketOf(runs)-p.bucket); p.actual = runs; p.pts = d===0?10:d===1?3:0; myPts += p.pts; result = {p, over:+key.split('-')[1], at:Date.now()}; }
   bots.forEach(b => { const x = Math.random(); b.pts += x<.3?10:x<.65?3:0; });
 }
 
@@ -419,12 +483,15 @@ function celebrate(k){
   const a = move(w, [{transform:'translateX(-140%) skewX(-16deg)'},{transform:'translateX(340%) skewX(-16deg)'}], {duration:750,easing:'ease-in-out',delay:k==='W'?850:360,fill:'backwards'});
   if (a) a.onfinish = () => w.remove(); else w.remove();
   if (k==='W') move(card, [0,-7,6,-4,3,0].map(x => ({transform:`translateX(${x}px)`})), {duration:380,delay:380});
-  if (k!=='6' || calm.matches) return;
-  const o = $('#orb').getBoundingClientRect(), c = card.getBoundingClientRect(), z = c.width/card.offsetWidth;
+  if (k==='6') burst(card, $('#orb .disc'), 480);
+}
+function burst(card, from, delay){
+  if (calm.matches) return;
+  const o = from.getBoundingClientRect(), c = card.getBoundingClientRect(), z = c.width/card.offsetWidth;
   for (let i=0; i<16; i++){
     const d = document.createElement('i'), t = i/16*Math.PI*2, far = 60+Math.random()*55;
-    d.className = 'bit'; d.style.cssText = `left:${(o.left-c.left)/z+43}px;top:${(o.top-c.top)/z+29}px;background:${i%2?'#fff':'var(--six)'}`; card.append(d);
-    move(d, [{transform:'none',opacity:1},{transform:`translate(${Math.cos(t)*far}px,${Math.sin(t)*far}px) rotate(400deg)`,opacity:0}], {duration:850,delay:480,fill:'backwards'}).onfinish = () => d.remove();
+    d.className = 'bit'; d.style.cssText = `left:${(o.left+o.width/2-c.left)/z}px;top:${(o.top+o.height/2-c.top)/z}px;background:${i%2?'#fff':'var(--six)'}`; card.append(d);
+    move(d, [{transform:'none',opacity:1},{transform:`translate(${Math.cos(t)*far}px,${Math.sin(t)*far}px) rotate(400deg)`,opacity:0}], {duration:850,delay,fill:'backwards'}).onfinish = () => d.remove();
   }
 }
 function playBall(b, replay){ showOrb(b, true); if (kindOf(b) && !replay) celebrate(kindOf(b)); }
@@ -445,7 +512,8 @@ function renderScore(fresh){
   $('#batters').innerHTML = [I.on,I.off].map((i,n) => { const p = I.batters[i]; return `<tr><td${n?'':' class="strike"'}>${p.name}${n?'':'<span class="sr"> on strike</span>'}</td><td><b>${p.r}</b></td><td>${p.b}</td><td>${p.f}</td><td>${p.s}</td></tr>`; }).join('');
   const w = I.bowlers[I.bw];
   $('#bowler').innerHTML = `<tr><td>${w.name}</td><td>${ov(w.legal)}</td><td>${w.r}</td><td><b>${w.w}</b></td><td>${w.legal?(w.r/w.legal*6).toFixed(1):'0.0'}</td></tr>`;
-  $('#mini').textContent = `${I.bat} ${I.runs}/${I.wkts} (${ov(I.legal)})`;
+  $('#mini').innerHTML = `<i></i>${I.bat} <b>${I.runs}/${I.wkts}</b><span class="dim">${ov(I.legal)} overs</span>` + I.cur.slice(-3).map(b => chip(b)).join('');
+  $('#mini').setAttribute('aria-label', `${TEAMS[I.bat].name} ${I.runs} for ${I.wkts}, ${ov(I.legal)} overs. Open live score`);
 }
 function deliver(b, animate = true){
   const li = document.createElement('li');
@@ -460,19 +528,60 @@ function deliver(b, animate = true){
 }
 function row(cls, html){ const li = document.createElement('li'); li.className = cls; li.innerHTML = html; $('#feed').prepend(li); }
 function fillCommentary(b){ b.commentary = commentary(b); const n = $(`[data-seq="${b.seq}"] .com`); if (n) n.textContent = b.commentary; }
+const standings = () => [...bots,{name:user?.name||'You',pts:myPts,me:true}].sort((a,b) => b.pts-a.pts);
+// Balls until the pick closes: it closes the moment the first ball of that over is bowled.
+const ballsLeft = () => started() ? 7-inn().legal%6 : 1;
+let lastBallAt = Date.now(), result = null, lastCount = null;
+function renderClock(){
+  if (tab!=='predict' || !isLive()) return;
+  const o = openOver(), mine = preds[`${M.cur+1}-${o}`], open = o<=20, n = ballsLeft();
+  const gone = Math.min(1,(Date.now()-lastBallAt)/3000), secs = Math.max(0,Math.ceil((n-gone)*3));
+  $('#pick').className = 'pick ' + (!open?'shut':mine?'set':n===1?'last':n<=3?'soon':'');
+  $('#cNum').textContent = open && !mine ? n : '';
+  $('#cNum').hidden = !open || !!mine;
+  $('#cMain').textContent = !open ? 'Picks are closed' : mine ? 'Your pick is in' : n===1 ? 'Last ball to pick' : 'balls left to pick';
+  $('#cSub').textContent = !open ? 'They open again next innings' : mine ? `Over ${o} starts in ${plural(n,'ball')}` : `Closes when over ${o} starts`;
+  $('#cSecs').textContent = open ? `${secs}s` : '';
+  $$('#drain i').forEach((d,i) => d.style.setProperty('--w', `${open ? Math.max(0,Math.min(1,n-gone-i))*100 : 0}%`));
+  if (lastCount!==n && !mine && open){ const c = $('#cNum'); c.classList.remove('tick'); void c.offsetWidth; c.classList.add('tick'); }
+  lastCount = n;
+}
+function renderTrack(){
+  const I = inn(), o = Math.floor(I.legal/6)+(started()?1:0), p = preds[`${M.cur+1}-${o}`], el = $('#track');
+  if (result && Date.now()-result.at<6000){
+    const {p:r, over} = result; el.hidden = false; el.className = `track w${r.pts}`;
+    el.innerHTML = `<div class="row"><div><b>${r.pts===10?'Spot on!':r.pts===3?'So close!':'Missed this one'}</b><div class="dim">Over ${over} went for ${r.actual}. You picked ${BUCKETS[r.bucket]}.</div></div><span class="big">+${r.pts}</span></div>`;
+    return;
+  }
+  el.hidden = !p || !started(); if (el.hidden){ el.innerHTML = ''; return; }
+  const runs = I.cur.reduce((a,b) => a+b.runs,0), lo = [0,6,11][p.bucket], hi = [5,10,99][p.bucket];
+  const say = runs>hi ? `Gone past ${BUCKETS[p.bucket]}` : runs<lo ? `Needs ${lo-runs} more` : p.bucket===2 ? 'You have it!' : 'On track, hold on!';
+  if (!el.querySelector('u')){ el.className = 'track'; el.innerHTML = `<div class="row"><div><div class="dim"></div><b></b></div><span class="big"></span></div><div class="zones">${BUCKETS.map((t,i) => `<span class="${i===p.bucket?'mine':''}">${t}</span>`).join('')}<u></u></div>`; }
+  el.querySelector('.dim').textContent = `Over ${o} is on. You picked ${BUCKETS[p.bucket]}`;
+  el.querySelector('b').textContent = say; el.querySelector('.big').textContent = runs;
+  el.querySelector('u').style.left = `${Math.min(97,(runs+.5)/16*100)}%`;
+}
 function renderPredict(){
   if (!isLive()) return;
-  const o = openOver(), mine = preds[`${M.cur+1}-${o}`], open = o<=20, left = 6-inn().legal%6;
+  const o = openOver(), mine = preds[`${M.cur+1}-${o}`], open = o<=20;
+  const all = standings(), at = all.findIndex(x => x.me), up = all[at-1];
+  setNum($('#pPts'), myPts, true); setNum($('#pRank'), `${at+1} of ${all.length}`, true);
+  $('#pBar').style.width = up ? `${Math.max(4,Math.min(100,myPts/(up.pts+1)*100))}%` : '100%';
+  $('#pChase').textContent = up ? `${plural(up.pts-myPts+1,'point')} to pass ${up.name}` : `You're in the lead. Stay there!`;
   $('#predTitle').textContent = open ? `How many runs in over ${o}?` : 'No more overs this innings';
-  $$('.bucket').forEach(b => { b.setAttribute('aria-pressed', mine?.bucket===+b.dataset.b); b.disabled = !!mine||!open; });
-  $('#predNote').textContent = !open ? 'Predictions open again next innings.' : mine ? `You picked ${BUCKETS[mine.bucket]}. Points come after over ${o}.` : started() ? `Closes in ${plural(left,'ball')}.` : 'Closes on the next ball.';
+  const past = inn().totals.slice(-5);
+  $('#form').innerHTML = past.length ? 'Last overs ' + past.map(r => `<span>${r}</span>`).join('') : 'First over coming up';
+  $$('.bucket').forEach(b => { b.setAttribute('aria-pressed', mine?.bucket===+b.dataset.b); b.disabled = !!mine||!open; b.querySelector('em').textContent = mine ? `${mine.split[b.dataset.b]}% of fans` : 'Win 10'; });
+  $('#predNote').textContent = !open ? '' : mine ? `Locked in. 10 points if over ${o} goes for ${BUCKETS[mine.bucket]}.` : 'One bucket off still wins 3. No changes after you pick.';
   $('#hist').innerHTML = Object.entries(preds).reverse().map(([k,p]) => { const [i,n] = k.split('-');
-    return `<li><span class="grow">Over ${n}<span class="muted">, innings ${i}</span></span><span class="muted">${BUCKETS[p.bucket]}${p.actual!=null?`, got ${p.actual}`:''}</span><b>${p.pts!=null?'+'+p.pts:'Waiting'}</b></li>`; }).join('') || `<li class="empty">Your picks will show here.</li>`;
+    return `<li><span class="grow">Over ${n}<span class="muted">, innings ${i}</span></span><span class="muted">${BUCKETS[p.bucket]}${p.actual!=null?`, got ${p.actual}`:''}</span><b class="won p${p.pts}">${p.pts!=null?'+'+p.pts:'…'}</b></li>`; }).join('') || `<li class="empty">Make your first pick above.</li>`;
+  renderTrack(); renderClock();
 }
+setInterval(renderClock, 250);
 function renderRanks(){
   if (!isLive()) return;
   const was = Object.fromEntries($$('#lb li').map(l => [l.dataset.n, l.offsetTop]));
-  $('#lb').innerHTML = [...bots,{name:user?.name||'You',pts:myPts,me:true}].sort((a,b) => b.pts-a.pts).map((p,i) => `<li data-n="${esc(p.name)}" class="${p.me?'me':''}"><span class="rank">${i+1}</span><span class="grow">${esc(p.name)}${p.me?' (you)':''}</span><b>${p.pts}</b></li>`).join('');
+  $('#lb').innerHTML = standings().map((p,i) => `<li data-n="${esc(p.name)}" class="${p.me?'me':''}"><span class="rank">${i+1}</span><span class="grow">${esc(p.name)}${p.me?' (you)':''}</span><b>${p.pts}</b></li>`).join('');
   $$('#lb li').forEach(l => { const d = was[l.dataset.n]-l.offsetTop; if (d) move(l, [{transform:`translateY(${d}px)`},{transform:'none'}], {duration:450}); });
 }
 
@@ -508,6 +617,7 @@ function signedIn(name, email){
   if (wanted) go(wanted);
 }
 $('#signinBtn').onclick = () => openSignin(null);
+$('#mini').onclick = () => go('live');
 $('#swap').onclick = () => mode(!creating);
 $$('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('#google').onclick = () => signedIn('Demo Fan','demo.fan@example.com');   // real build: Google OAuth
@@ -519,10 +629,10 @@ $('#authForm').onsubmit = e => {
   if (!err) signedIn(creating ? nm : em.split('@')[0], em);
 };
 $('#avatar').onclick = () => { $('#acName').textContent = user.name; $('#acMail').textContent = user.email; $('#account').showModal(); };
-$('#signout').onclick = () => { user = null; myPts = 0; Object.keys(preds).forEach(k => delete preds[k]); $('#account').close(); $('#avatar').hidden = true; $('#signinBtn').hidden = false; $('#askMsgs').innerHTML = ''; go('live'); };
+$('#signout').onclick = () => { user = null; myPts = 0; result = null; Object.keys(preds).forEach(k => delete preds[k]); $('#account').close(); $('#avatar').hidden = true; $('#signinBtn').hidden = false; $('#askMsgs').innerHTML = ''; go('live'); };
 
 /* Predict, chat, ask */
-$$('.bucket').forEach(b => b.onclick = () => { const k = `${M.cur+1}-${openOver()}`; if (!isLive()||preds[k]) return; preds[k] = {bucket:+b.dataset.b,actual:null,pts:null}; renderPredict(); });
+$$('.bucket').forEach(b => b.onclick = () => { const k = `${M.cur+1}-${openOver()}`; if (!isLive()||preds[k]) return; const a = 20+Math.floor(Math.random()*30), c = 15+Math.floor(Math.random()*20); preds[k] = {bucket:+b.dataset.b,actual:null,pts:null,split:[a,100-a-c,c]}; renderPredict(); });
 const sent = [];
 function msg(list, name, text, cls = '', src = ''){
   const li = document.createElement('li'); li.className = 'msg '+cls;
@@ -589,6 +699,7 @@ $$('[data-net]').forEach(b => b.onclick = () => conn==='offline' ? goOnline() : 
 /* Start: match already in progress, one ball every 3 seconds */
 newMatch();
 for (let i=0; i<82 && !inningsOver(); i++){ const b = bowlBall(); b.commentary = commentary(b); }
+bots.forEach(b => b.pts = 4+Math.floor(Math.random()*45));
 balls.slice(-24).forEach(b => deliver(b,false)); renderScore(); showOrb(shown, false);
 [['ChaiAndCricket','What a game this is'],['YorkerQueen','Need a big over here'],['CoverDrive99','That last boundary was pure class']].forEach(([n,t]) => msg('#msgs',n,t));
 setTimeout(() => { $('#loading').hidden = true; $('#ready').hidden = false; }, 600);
@@ -598,9 +709,14 @@ setInterval(() => {
     if (isLive()){ toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match is starting.'); renderScore(); $('#orb').innerHTML = ''; if (tab==='predict') renderPredict(); }
     return;
   }
+  lastBallAt = Date.now();
   const b = bowlBall(); setTimeout(() => fillCommentary(b), 400+Math.random()*900);
   if (isLive()){ deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); } else { queue.push({ball:b,snap:structuredClone(M)}); behind(); }
   if (tab==='predict') renderPredict(); if (tab==='ranks') renderRanks();
+  if (b.sum && result?.over===b.sum.over && Date.now()-result.at<500 && isLive()){
+    if (tab!=='predict') { if (!b.wicket) toast(result.p.pts ? `You won ${result.p.pts} points` : 'No points this time', `Over ${b.sum.over} went for ${b.sum.runs}.`); }
+    else if (result.p.pts===10) burst($('#track'), $('#track .big'), 150);
+  }
   if (b.wicket||b.bat===6) setTimeout(() => botChat(b.wicket ? pick(['Huge wicket!','What a ball']) : pick(['Massive hit','Do that again!'])), 900);
 }, 3000);
 </script>
