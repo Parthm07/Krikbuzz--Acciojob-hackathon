@@ -1,10 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { PoolClient } from 'pg';
+import { ballsOfRun, loadMatch, saveBall, type SavedBall } from './balls.ts';
 import { pool } from './db.ts';
-import { matchOver, newMatch, play, type Ball, type Match, type Outcome } from './scorer.ts';
+import { matchOver, newMatch, play } from './scorer.ts';
 import { randomOutcome } from './simulator.ts';
-
-export type SavedBall = Ball & { seq: number };
 
 interface Options {
   matchId: string;
@@ -17,22 +16,6 @@ interface Options {
 const LOCK = 727002;
 const RETRY_MS = 250;   // a standby server must take over inside the 3 second limit
 
-/** Outcomes already saved for one match, oldest first. */
-async function savedOutcomes(client: PoolClient, matchId: string, run: number): Promise<Outcome[]> {
-  const { rows } = await client.query<Outcome>(
-    `SELECT runs_bat AS "runsBat", extra_type AS extra, wicket, review FROM balls WHERE match_id = $1 AND run = $2 ORDER BY seq`, [matchId, run]);
-  return rows;
-}
-
-async function save(client: PoolClient, matchId: string, seq: number, b: Ball) {
-  await client.query(
-    `INSERT INTO balls (match_id, seq, run, innings, over, ball, batting_team, bowling_team, striker, non_striker, bowler,
-                        runs_bat, extras, extra_type, wicket, player_out, review, total_runs, total_wickets)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
-    [matchId, seq, b.run, b.innings, b.over, b.ball, b.battingTeam, b.bowlingTeam, b.striker, b.nonStriker, b.bowler,
-      b.runsBat, b.extras, b.extra, b.wicket, b.playerOut, b.review, b.totalRuns, b.totalWickets]);
-}
-
 /**
  * Keeps one match going forever. Run it on every server: a database lock lets only one of them bowl,
  * and another takes over when that one stops.
@@ -44,16 +27,10 @@ export function startEngine({ matchId, onBall, onError, ballMs = 2500, repeatAft
   const wait = (ms: number) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {});
 
   async function bowl(client: PoolClient) {
-    // Pick up where the saved balls end, by scoring them again.
-    const { rows: [last] } = await client.query<{ seq: number; run: number }>(
-      'SELECT seq, run FROM balls WHERE match_id = $1 ORDER BY seq DESC LIMIT 1', [matchId]);
-    let seq = last?.seq ?? 0;
-    const repeatOf = (run: number) => savedOutcomes(client, matchId, run - repeatAfter);
-
-    let match: Match = newMatch(last?.run ?? 1);
-    const played = await savedOutcomes(client, matchId, match.run);
-    for (const outcome of played) match = play(match, outcome).match;
-    let script = (await repeatOf(match.run)).slice(played.length);
+    // Pick up where the saved balls end.
+    let { match, seq, played } = await loadMatch(client, matchId);
+    const repeatOf = (run: number) => ballsOfRun(client, matchId, run - repeatAfter);
+    let script = (await repeatOf(match.run)).slice(played);
 
     while (!stop.signal.aborted) {
       const started = Date.now();
@@ -64,10 +41,11 @@ export function startEngine({ matchId, onBall, onError, ballMs = 2500, repeatAft
         await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, match.run - repeatAfter]);
       }
       const next = play(match, script.shift() ?? randomOutcome());
-      await save(client, matchId, seq + 1, next.ball);
+      const ball: SavedBall = { type: 'ball', seq: seq + 1, at: new Date().toISOString(), ...next.ball };
+      await saveBall(client, matchId, ball);
       match = next.match;
-      seq++;
-      try { onBall({ ...next.ball, seq }); } catch (err) { onError(err); }   // a listener must not stop the match
+      seq = ball.seq;
+      try { onBall(ball); } catch (err) { onError(err); }   // a listener must not stop the match
       await wait(ballMs - (Date.now() - started));
     }
   }

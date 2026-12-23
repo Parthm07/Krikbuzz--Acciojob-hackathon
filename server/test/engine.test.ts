@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { type SavedBall } from '../src/balls.ts';
 import { pool } from '../src/db.ts';
-import { startEngine, type SavedBall } from '../src/engine.ts';
+import { startEngine } from '../src/engine.ts';
 import { migrate } from '../src/migrate.ts';
 
 const ID = 'engine-test';
