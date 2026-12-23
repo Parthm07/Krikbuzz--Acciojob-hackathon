@@ -205,7 +205,7 @@ nav .open:after{content:"";position:absolute;top:8px;left:calc(50% + 9px);width:
 .empty{color:var(--muted);padding:14px 0}
 
 /* result popup */
-.pop{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:28px;background:#0d1f5680;animation:in .2s}
+.verdict{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:28px;background:#0d1f5680;animation:in .2s}
 .pcard{position:relative;width:100%;max-width:310px;text-align:center;color:#fff;border-radius:26px;padding:26px 22px 20px;animation:boom .5s cubic-bezier(.3,1.6,.5,1)}
 .win .pcard{background:#138a51}
 .miss .pcard{background:var(--wk);animation:boom .3s,shake .45s .3s}
@@ -610,7 +610,7 @@ function showResult(){
   const {p, over, before} = result, win = p.pts===10, el = document.createElement('div');
   const [face, title] = win ? WINS[winType++ % WINS.length] : ['', p.pts ? 'So close!' : 'Not this time'];
   const rank = standings().findIndex(x => x.me)+1;
-  el.id = 'pop'; el.className = 'pop ' + (win?'win':'miss');
+  el.id = 'pop'; el.className = 'verdict ' + (win?'win':'miss');
   el.innerHTML = `<div class="pcard num" role="alertdialog" aria-labelledby="popT" aria-describedby="popD">
     ${win ? `<span class="face" aria-hidden="true">${face}</span>` : '<svg class="stumps" viewBox="0 0 64 60" aria-hidden="true"><path d="M16 58V14"/><path class="s2" d="M32 58V14"/><path d="M48 58V14"/><path class="b1" d="M17 9h12"/><path class="b2" d="M35 9h12"/></svg>'}
     <h2 id="popT">${title}</h2><div class="gain">${p.pts ? `+${p.pts}` : "0 points"}</div>
