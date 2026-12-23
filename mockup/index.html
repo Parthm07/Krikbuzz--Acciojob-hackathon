@@ -125,7 +125,7 @@ td{text-align:right;padding:9px 0;border-top:1px solid var(--line);width:13%}
 th:first-child,td:first-child{text-align:left;width:auto}
 tbody+thead th{padding-top:14px}
 .strike{font-weight:650}
-.strike:after{content:" •";color:var(--accent)}
+.bat{width:17px;height:17px;margin-left:6px;vertical-align:-3px}
 
 /* feed */
 .ball{display:grid;grid-template-columns:34px 1fr;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
@@ -557,6 +557,7 @@ function burst(card, from, delay){
   }
 }
 function playBall(b, replay){ showOrb(b, true); if (kindOf(b) && !replay) celebrate(kindOf(b)); }
+const BAT = '<svg class="bat" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><rect x="10.7" y="-2" width="2.600" height="9" rx="1.300" fill="#1b3a8f"/><path d="M8.500 9.500Q8.500 7 12 6.500Q15.500 7 15.500 9.500V23Q15.500 25.500 12 25.500Q8.500 25.500 8.500 23Z" fill="#d9973f"/></g></svg>';
 function renderMini(){
   const V = online() ? M : view||M, I = V.inns[V.cur];
   $('#mini').innerHTML = `<i></i>${I.bat} <b>${I.runs}/${I.wkts}</b><span class="dim">${ov(I.legal)} overs</span>` + I.cur.slice(-3).map(b => chip(b)).join('');
@@ -577,7 +578,7 @@ function renderScore(fresh){
   $('#overRuns').textContent = plural(I.cur.reduce((a,b) => a+b.runs,0),'run');
   $('#thisOver').innerHTML = I.cur.map((b,i) => chip(b, fresh && i===I.cur.length-1 ? 'pop' : '')).join('') + '<i class="slot"></i>'.repeat(6-legal);
   $('#overBox').classList.toggle('fresh', !!fresh && I.cur.length===1);
-  $('#batters').innerHTML = [I.on,I.off].map((i,n) => { const p = I.batters[i]; return `<tr><td${n?'':' class="strike"'}>${p.name}${n?'':'<span class="sr"> on strike</span>'}</td><td><b>${p.r}</b></td><td>${p.b}</td><td>${p.f}</td><td>${p.s}</td></tr>`; }).join('');
+  $('#batters').innerHTML = [I.on,I.off].map((i,n) => { const p = I.batters[i]; return `<tr><td${n?'':' class="strike"'}>${p.name}${n?'':BAT+'<span class="sr"> on strike</span>'}</td><td><b>${p.r}</b></td><td>${p.b}</td><td>${p.f}</td><td>${p.s}</td></tr>`; }).join('');
   const w = I.bowlers[I.bw];
   $('#bowler').innerHTML = `<tr><td>${w.name}</td><td>${ov(w.legal)}</td><td>${w.r}</td><td><b>${w.w}</b></td><td>${w.legal?(w.r/w.legal*6).toFixed(1):'0.0'}</td></tr>`;
   renderMini();
