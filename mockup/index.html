@@ -556,7 +556,7 @@ function deliver(b, animate = true){
   const li = document.createElement('li');
   li.className = 'ball' + (animate?' new':''); li.dataset.seq = b.seq;
   li.innerHTML = `${chip(b)}<div><div class="who num">${b.label} &nbsp;${b.bowler} to ${b.batter}</div><div class="com">${b.commentary ? esc(b.commentary) : ''}</div></div>`;
-  const top = $('#feed').firstChild; $('#feed').prepend(li); shown = b;
+  const top = $('#feed').firstChild; $('#feed').prepend(li); shown = b; lastUpdate = Date.now();
   if (b.sum) row('sum num', `<span>End of over ${b.sum.over}</span><span>${plural(b.sum.runs,'run')}, ${b.score}</span>`);
   if (animate && top && $('#feed').getBoundingClientRect().top > $('#main').getBoundingClientRect().top)
     move($('#feed'), [{transform:`translateY(${$('#feed').firstChild.offsetTop-top.offsetTop}px)`},{transform:'none'}], {duration:380});
@@ -752,9 +752,12 @@ function goOffline(){
   session++; clearTimeout(bannerT); if (!view) view = structuredClone(M); setConn('offline');
   $$('.bucket').forEach(b => b.disabled = true);
   row('gap num', `Connection lost at ${shown.label}`);
-  banner('off', `<div><b>You're offline</b><span id="behind"></span></div><button id="retry">Reconnect</button>`); behind(); $('#retry').onclick = goOnline;
+  banner('off', `<div><b>You're offline</b><span id="ago"></span></div><button id="retry">Reconnect</button>`); showAgo(); $('#retry').onclick = goOnline;
 }
-function behind(){ const n = $('#behind'); if (n) n.textContent = queue.length ? `${plural(queue.length,'ball')} behind` : 'Score is paused'; }
+// Offline, the phone knows only when its last update came. It cannot know what it missed until it reconnects.
+let lastUpdate = Date.now();
+function showAgo(){ const n = $('#ago'); if (n) n.textContent = `Last update ${plural(Math.round((Date.now()-lastUpdate)/1000),'second')} ago`; }
+setInterval(showAgo, 1000);
 async function goOnline(){
   const me = ++session; setConn('syncing'); banner('sync', `<div><b>Reconnecting</b><span id="syncS">Getting the balls you missed</span></div>`);
   await sleep(800); if (me!==session) return;
@@ -786,7 +789,7 @@ function tick(){
     return next(BREAK);
   }
   const b = bowlBall(); setTimeout(() => fillCommentary(b), 400+Math.random()*900);
-  if (isLive()){ deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); } else { queue.push({ball:b,snap:structuredClone(M)}); behind(); }
+  if (isLive()){ deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); } else { queue.push({ball:b,snap:structuredClone(M)}); }
   renderPredict(); if (tab==='ranks') renderRanks();
   if (b.sum && isLive()) setTimeout(() => isLive() && showResult(), 1000);   // let the ball animation finish first
   if (b.wicket||b.bat===6) setTimeout(() => botChat(b.wicket ? pick(['Huge wicket! 🔥','What a ball 👏','😱']) : pick(['Massive hit 🚀','Do that again! 💪','🔥🔥'])), 900);
