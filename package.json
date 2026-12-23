@@ -1,0 +1,17 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "workspaces": ["server", "web"],
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "migrate": "npm run migrate -w server",
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w server",
+    "build": "npm run build -w web",
+    "start": "npm start -w server"
+  }
+}
