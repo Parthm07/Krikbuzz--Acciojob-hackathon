@@ -25,6 +25,10 @@ header{flex:none;background:#1b3a8f;color:#fff;padding:0 16px;position:relative;
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.5px}
 .logo svg{width:26px;height:26px}
 .signin{font-size:14px;font-weight:650;color:#1b3a8f;background:#fff;border-radius:11px;padding:9px 15px}
+/* DRS */
+.orb .drs{background:#fff;color:#1b3a8f;font-size:21px;font-weight:800;animation:none}
+.orb .drs:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid #ffffff40;border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
 .wifi{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin-left:auto;margin-right:6px;color:#fff}
 .wifi svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
 .wifi circle{fill:currentColor;stroke:none}
@@ -471,13 +475,15 @@ function bowlBall(){
   const legal = kind!=='wd' && kind!=='nb', wicket = kind==='W';
   const bat = kind==='nb' ? pick([0,0,1,4,6]) : typeof kind==='number' ? kind : 0, runs = bat + (legal?0:1);
   const how = wicket ? pick(['bowled','caught at long-on','lbw','caught behind','run out']) : '';
+  // DRS: the ball already holds the final decision, so the score is never corrected later
+  const review = (how==='lbw'||how==='caught behind') && Math.random()<.4 ? 'out' : kind===0 && Math.random()<.04 ? 'not_out' : null;
   if (kind!=='wd') st.b++;
   st.r += bat; if (bat===4) st.f++; if (bat===6){ st.s++; I.sixes++; }
   I.runs += runs; bw.r += runs;
   if (legal){ I.legal++; bw.legal++; }
   if (wicket){ I.wkts++; if (how!=='run out') bw.w++; if (I.next<11) I.on = I.next++; }
   if (bat%2) [I.on,I.off] = [I.off,I.on];
-  const b = {seq:++seq, team:I.bat, kind, runs, bat, legal, wicket, how, out:`${st.r} off ${st.b}`, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
+  const b = {seq:++seq, team:I.bat, kind, runs, bat, legal, wicket, how, review, out:`${st.r} off ${st.b}`, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
              label:`${over-1}.${legal ? (I.legal-1)%6+1 : I.legal%6+1}`, commentary:null};
   I.cur.push(b); balls.push(b);
   if ((legal && I.legal%6===0) || inningsOver()){   // an over cut short by the innings ending still counts
@@ -536,7 +542,7 @@ function setNum(el, v, animate, delay = 340){
 function showOrb(b, animate){
   const k = kindOf(b), orb = $('#orb');
   orb.className = 'orb' + (k?' is'+k:'');
-  orb.innerHTML = `<div class="stage"><div class="disc num ${k?'c'+k:''} ${String(short(b)).length>1?'sm':''}">${short(b)}</div>${k==='W'?'<svg class="stumps" viewBox="0 0 64 60"><path d="M16 58V14"/><path class="s2" d="M32 58V14"/><path d="M48 58V14"/><path class="b1" d="M17 9h12"/><path class="b2" d="M35 9h12"/></svg>':''}<i class="leather"></i></div><span class="lbl">${word(b)}</span>`;
+  orb.innerHTML = `<div class="stage"><div class="disc num ${k?'c'+k:''} ${String(short(b)).length>1?'sm':''}">${short(b)}</div>${k==='W'?'<svg class="stumps" viewBox="0 0 64 60"><path d="M16 58V14"/><path class="s2" d="M32 58V14"/><path d="M48 58V14"/><path class="b1" d="M17 9h12"/><path class="b2" d="M35 9h12"/></svg>':''}<i class="leather"></i></div><span class="lbl">${b.review==="not_out"?"Not out":word(b)}</span>`;
   if (animate) orb.classList.add('play');
 }
 function celebrate(k){
@@ -555,6 +561,15 @@ function burst(card, from, delay){
     d.className = 'bit'; d.style.cssText = `left:${(o.left+o.width/2-c.left)/z}px;top:${(o.top+o.height/2-c.top)/z}px;background:${i%2?'#fff':'var(--six)'}`; card.append(d);
     move(d, [{transform:'none',opacity:1},{transform:`translate(${Math.cos(t)*far}px,${Math.sin(t)*far}px) rotate(400deg)`,opacity:0}], {duration:850,delay,fill:'backwards'}).onfinish = () => d.remove();
   }
+}
+/* Hold a reviewed ball back for a moment, then show the decision. The next ball still arrives on time. */
+const REVIEW = 1400; let reveal = null, reviewT;
+function showBall(b){
+  const show = () => { reveal = null; clearTimeout(reviewT); deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); };
+  if (!b.review) return show();
+  reveal = show; reviewT = setTimeout(show, REVIEW);
+  $('#orb').className = 'orb'; $('#orb').innerHTML = '<div class="stage"><div class="disc drs">DRS</div></div><span class="lbl">Reviewing</span>';
+  $('#announce').textContent = 'DRS review';
 }
 function playBall(b, replay){ showOrb(b, true); if (kindOf(b) && !replay) celebrate(kindOf(b)); }
 const BAT = '<svg class="bat" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><rect x="10.7" y="-2" width="2.600" height="9" rx="1.300" fill="#1b3a8f"/><path d="M8.500 9.500Q8.500 7 12 6.500Q15.500 7 15.500 9.500V23Q15.500 25.500 12 25.500Q8.500 25.500 8.500 23Z" fill="#d9973f"/></g></svg>';
@@ -586,7 +601,7 @@ function renderScore(fresh){
 function deliver(b, animate = true){
   const li = document.createElement('li');
   li.className = 'ball' + (animate?' new':''); li.dataset.seq = b.seq;
-  li.innerHTML = `${chip(b)}<div><div class="who num">${b.label} &nbsp;${b.bowler} to ${b.batter}</div><div class="com">${b.commentary ? esc(b.commentary) : ''}</div></div>`;
+  li.innerHTML = `${chip(b)}<div><div class="who num">${b.label} &nbsp;${b.bowler} to ${b.batter}${b.review?` &nbsp;<b>DRS: ${b.review==="out"?"out":"not out"}</b>`:""}</div><div class="com">${b.commentary ? esc(b.commentary) : ''}</div></div>`;
   const top = $('#feed').firstChild; $('#feed').prepend(li); shown = b; lastUpdate = Date.now();
   if (b.sum) row('sum num', `<span>End of over ${b.sum.over}</span><span>${plural(b.sum.runs,'run')}, ${b.score}</span>`);
   if (animate && top && $('#feed').getBoundingClientRect().top > $('#main').getBoundingClientRect().top)
@@ -784,6 +799,7 @@ function setConn(c){
 }
 function banner(cls, html){ $('#banner').className = 'banner '+cls; $('#banner').innerHTML = html; $('#banner').hidden = false; }
 function goOffline(){
+  if (reveal) reveal();                                    // the phone already has this ball
   session++; clearTimeout(bannerT); if (!view) view = structuredClone(M); setConn('offline');
   $$('.bucket').forEach(b => b.disabled = true);
   row('gap num', `Connection lost at ${shown.label}`);
@@ -855,9 +871,9 @@ function tick(){
     if (isLive()) toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match has started.');
   }
   const b = bowlBall(); setTimeout(() => fillCommentary(b), 400+Math.random()*900);
-  if (isLive()){ deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); } else { queue.push({ball:b,snap:structuredClone(M)}); renderMini(); }
+  if (isLive()) showBall(b); else { queue.push({ball:b,snap:structuredClone(M)}); renderMini(); }
   renderPredict(); if (tab==='ranks') renderRanks();
-  if (b.sum && isLive()) setTimeout(() => isLive() && showResult(), 1000);   // let the ball animation finish first
+  if (b.sum && isLive()) setTimeout(() => isLive() && showResult(), b.review ? 1000+REVIEW : 1000);   // let the ball animation finish first
   if (b.wicket||b.bat===6) setTimeout(() => botChat(b.wicket ? pick(['Huge wicket! 🔥','What a ball 👏','😱']) : pick(['Massive hit 🚀','Do that again! 💪','🔥🔥'])), 900);
   next(BALL);
 }
