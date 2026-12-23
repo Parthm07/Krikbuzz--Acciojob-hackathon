@@ -1,7 +1,7 @@
 /**
  * Plays matches in advance and asks AI for their commentary. Stop it at any time: it saves after every few balls and carries on next time.
  *   npm run library -w server -- 74      (how many matches to have. An even number)
- * Uses the AI providers set in .env. The files stay on this computer. To put them in the database in DATABASE_URL:
+ * Uses Gemini if its key is in .env, because Groq's small daily limit is kept for fans' questions. The files stay on this computer. To put them in the database in DATABASE_URL:
  *   npm run library -w server -- upload
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -31,8 +31,10 @@ if (process.argv[2] === 'upload') {
 const wanted = Number(process.argv[2] ?? 74);
 const providers = providersFromEnv();
 if (!providers.length) throw new Error('Set GEMINI_API_KEY, GROQ_API_KEY or OLLAMA_MODEL in .env first');
-const batch = providers[0]!.name === 'ollama' ? 4 : 30;   // small local models lose track of long lists
-const ask = createAsk(providers, (err) => console.error(String(err)));
+const gemini = providers.filter((p) => p.name.startsWith('gemini')), writers = gemini.length ? gemini : providers;
+const batch = writers[0]!.name === 'ollama' ? 4 : 30;   // small local models lose track of long lists, and 60 made duller lines
+const TRIES = 4;
+const ask = createAsk(writers, (err) => console.error(String(err)));
 mkdirSync(LIBRARY, { recursive: true });
 function save(file: URL, balls: LibraryBall[]) {
   const temp = new URL(`${file.href}.tmp`);
@@ -56,14 +58,20 @@ for (let id = 1; id <= wanted; id++) {
   let match = newMatch(id);
   for (const outcome of balls) { const next = play(match, outcome); match = next.match; items.push({ ball: next.ball, after: match }); }
 
-  const started = Date.now(), todo = balls.flatMap((b, i) => (b.commentary ? [] : [i]));
-  for (let i = 0; i < todo.length;) {
-    const group = todo.slice(i, i + batch);
+  const started = Date.now(), tries = new Map<number, number>();
+  // Rejected lines go to the back of the queue and join a later request, because free limits count requests.
+  const queue = balls.flatMap((b, i) => (b.commentary ? [] : [i]));
+  while (queue.length) {
+    const group = queue.slice(0, batch);
     try {
-      const lines = await writeCommentary(ask, group.map((k) => items[k]!));
-      group.forEach((k, n) => { balls[k]!.commentary = lines[n]!; });
+      const lines = await writeCommentary(ask, group.map((k) => items[k]!), 1);
+      queue.splice(0, group.length);
+      group.forEach((k, n) => {
+        balls[k]!.commentary = lines[n]!;
+        tries.set(k, (tries.get(k) ?? 0) + 1);
+        if (!lines[n] && tries.get(k)! < TRIES) queue.push(k);
+      });
       save(part, balls);
-      i += batch;
     } catch (err) {
       if (!(err instanceof AiUnavailable)) throw err;
       console.log('AI is busy or over its limit. Trying again in a minute.');

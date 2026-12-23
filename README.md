@@ -44,7 +44,7 @@ The `demo` match never stops. Every 2.5 seconds the server:
 
 ## AI
 
-All three features use `server/src/ai/llm.ts`, which tries Gemini, then Groq, then a model on this computer. If one is over its free limit, the next one is used.
+All three features use `server/src/ai/llm.ts`, which tries Groq (fastest), then Gemini, then a model on this computer if one is set up. If one is over its free limit, the next one is used.
 
 **Commentary** (`ai/commentary.ts`) is written before a ball is bowled and saved with it, so it can never delay the feed.
 

@@ -7,10 +7,13 @@ const GROQ = 'https://api.groq.com/openai/v1';
 
 export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): Provider[] {
   const list: Provider[] = [];
-  if (env.GEMINI_API_KEY) list.push({ name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', key: env.GEMINI_API_KEY });
   if (env.GROQ_API_KEY) {
-    // Each Groq model has its own daily limit.
+    // First, because it answers fastest and fans are waiting. Each Groq model has its own daily limit.
     for (const model of ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']) list.push({ name: `groq ${model}`, url: GROQ, model, key: env.GROQ_API_KEY, extra: { reasoning_effort: 'low' } });
+  }
+  if (env.GEMINI_API_KEY) {
+    // Google is sometimes too busy for one model but not the other.
+    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) list.push({ name: model, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model, key: env.GEMINI_API_KEY });
   }
   if (env.OLLAMA_MODEL) list.push({ name: 'ollama', url: `${env.OLLAMA_URL || 'http://127.0.0.1:11434'}/v1`, model: env.OLLAMA_MODEL, extra: { reasoning_effort: 'none' } });
   return list;
