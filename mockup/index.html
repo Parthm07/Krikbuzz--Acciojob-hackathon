@@ -483,9 +483,14 @@ function commentary(b){
 /* Predictions */
 const bucketOf = r => r<=5?0:r<=10?1:2, BUCKETS = ['0–5','6–10','11+'];
 const started = () => inn().cur.length>0 && !inn().done;
-// A pick is open only between overs: from the end of one over until the first ball of the next.
-const nextOver = () => Math.floor(inn().legal/6)+1;       // the over being bowled, or the coming one during a break
-const pickOpen = () => !started() && !inningsOver();
+const curOver = () => Math.floor(inn().legal/6)+1;        // the over being bowled
+// Fans always pick the next over that has not started. It locks on that over's first ball.
+function pickTarget(){
+  const o = curOver() + (started()?1:0);
+  if (o<=20 && !inningsOver()) return {i:M.cur+1, o};
+  return M.cur===0 ? {i:2, o:1} : null;                    // last over: next innings, or wait for the next match
+}
+const keyOf = t => t && `${t.i}-${t.o}`;
 function scoreOver(key, runs){
   const p = preds[key];
   if (p){ const d = Math.abs(bucketOf(runs)-p.bucket); p.actual = runs; p.pts = d===0?10:d===1?3:0; result = {p, over:+key.split('-')[1], before:myPts, seen:false}; myPts += p.pts; }
@@ -566,9 +571,9 @@ function deliver(b, animate = true){
 function row(cls, html){ const li = document.createElement('li'); li.className = cls; li.innerHTML = html; $('#feed').prepend(li); }
 function fillCommentary(b){ b.commentary = commentary(b); const n = $(`[data-seq="${b.seq}"] .com`); if (n) n.textContent = b.commentary; }
 const standings = () => [...bots,{name:user?.name||'You',pts:myPts,me:true}].sort((a,b) => b.pts-a.pts);
-let result = null, wasOpen = false;
+let result = null, lastTarget = null, flippedAt = 0;
 function renderTrack(){
-  const I = inn(), o = nextOver(), p = preds[`${M.cur+1}-${o}`], el = $('#track');
+  const I = inn(), o = curOver(), p = preds[`${M.cur+1}-${o}`], el = $('#track');
   el.hidden = !p || !started(); if (el.hidden){ el.innerHTML = ''; return; }
   const runs = I.cur.reduce((a,b) => a+b.runs,0), lo = [0,6,11][p.bucket], hi = [5,10,99][p.bucket];
   const say = runs>hi ? `Gone past ${BUCKETS[p.bucket]}` : runs<lo ? `Needs ${lo-runs} more` : p.bucket===2 ? 'You have it!' : 'On track, hold on!';
@@ -579,24 +584,25 @@ function renderTrack(){
 }
 function renderPredict(){
   if (!isLive()) return;
-  const o = nextOver(), mine = preds[`${M.cur+1}-${o}`], open = pickOpen(), end = inningsOver();
+  const t = pickTarget(), key = keyOf(t), mine = preds[key], open = !!t, flipped = key!==lastTarget;
+  const name = t && (t.i===M.cur+1 ? `over ${t.o}` : 'the first over of the next innings');
+  if (flipped){ lastTarget = key; flippedAt = Date.now(); }
   $('[data-tab=predict]').classList.toggle('open', open && !mine);
   if (tab!=='predict') return;
   const all = standings(), at = all.findIndex(x => x.me), up = all[at-1];
   setNum($('#pPts'), myPts, true, 0); setNum($('#pRank'), `${at+1} of ${all.length}`, true, 0);
   $('#pBar').style.width = up ? `${Math.max(4,Math.min(100,myPts/(up.pts+1)*100))}%` : '100%';
   $('#pChase').textContent = up ? `${plural(up.pts-myPts+1,'point')} to pass ${up.name}` : `You're in the lead. Stay there!`;
-  $('#pick').className = 'pick' + (mine && !end ? ' set' : open ? '' : ' shut') + (open && !wasOpen && !mine ? ' opened' : '');
-  wasOpen = open;
-  $('#cMain').textContent = end ? 'Innings over' : mine ? `You picked ${BUCKETS[mine.bucket]}` : open ? 'Picks are open' : 'Picks are closed';
-  $('#cSub').textContent = end ? 'Picks open before the next innings' : open ? (mine ? `Waiting for over ${o} to start` : 'Open until the first ball is bowled') : mine ? `Result when over ${o} ends` : `Open again when over ${o} ends`;
-  $('#predTitle').textContent = end ? 'Next innings coming up' : open ? `How many runs in over ${o}?` : `Over ${o} is being bowled`;
+  $('#pick').className = 'pick' + (mine ? ' set' : open ? '' : ' shut') + (open && flipped && !mine ? ' opened' : '');
+  $('#cMain').textContent = !open ? 'Picks are closed' : mine ? `You picked ${BUCKETS[mine.bucket]}` : 'Picks are open';
+  $('#cSub').textContent = !open ? 'Open again when the next match starts' : mine ? `For ${name}` : `Closes on the first ball of ${name}`;
+  $('#predTitle').textContent = open ? `How many runs in ${name}?` : 'Last over of the match';
   const past = inn().totals.slice(-5);
   $('#form').innerHTML = past.length ? 'Last overs ' + past.map(r => `<span>${r}</span>`).join('') : 'First over of the innings';
   $$('.bucket').forEach(b => { b.setAttribute('aria-pressed', mine?.bucket===+b.dataset.b); b.disabled = !!mine||!open; b.querySelector('em').textContent = mine ? `${mine.split[b.dataset.b]}% of fans` : 'Win 10'; });
   $('#predNote').textContent = mine ? 'Locked in. Good luck!' : open ? 'One option off still wins 3. You can\'t change it later.' : '';
   $('#hist').innerHTML = Object.entries(preds).reverse().map(([k,p]) => { const [i,n] = k.split('-');
-    return `<li><span class="grow">Over ${n}<span class="muted">, innings ${i}</span></span><span class="muted">${BUCKETS[p.bucket]}${p.actual!=null?`, got ${p.actual}`:''}</span><b class="won p${p.pts}">${p.pts!=null?'+'+p.pts:'…'}</b></li>`; }).join('') || `<li class="empty">Your picks will show here.</li>`;
+    return `<li><span class="grow">Over ${n}<span class="muted">, innings ${i}</span></span><span class="muted">${BUCKETS[p.bucket]}${p.actual!=null?`, got ${p.actual}`:''}</span><b class="won p${p.pts}">${p.missed?'Not bowled':p.pts!=null?'+'+p.pts:'…'}</b></li>`; }).join('') || `<li class="empty">Your picks will show here.</li>`;
   renderTrack();
 }
 
@@ -616,10 +622,10 @@ function showResult(){
     <h2 id="popT">${title}</h2><div class="gain">${p.pts ? `+${p.pts}` : "0 points"}</div>
     <p id="popD">Over ${over} went for ${plural(p.actual,'run')}.<br>You picked ${BUCKETS[p.bucket]}.</p>
     <div class="tot"><span>Your points<b id="popPts">${before}</b></span><span>Your rank<b>${rank} of ${bots.length+1}</b></span></div>
-    <button>${pickOpen() ? `Pick over ${nextOver()}` : 'Continue'}</button></div>`;
+    <button>Make your next pick</button></div>`;
   $('#app').append(el);
   el.onclick = e => { if (e.target===el) closeResult(); };
-  el.querySelector('button').onclick = () => { const next = pickOpen(); closeResult(); if (next) go('predict'); };
+  el.querySelector('button').onclick = () => { closeResult(); go('predict'); };
   el.querySelector('button').focus({preventScroll:true});
   for (let i=1; i<=p.pts; i++) setTimeout(() => { const n = $('#popPts'); if (n) n.textContent = before+i; }, 500+i*70);
   if (win) confetti(winType % 3);
@@ -659,7 +665,7 @@ function go(t){
   const talk = t==='chat'||t==='ask';
   $('#composer').hidden = !talk;
   $('#cin').placeholder = t==='ask' ? 'Ask a question' : 'Message'; $('#cinLbl').textContent = t==='ask' ? 'Question' : 'Message'; $('#cin').value = '';
-  wasOpen = false; renderPredict(); if (t==='ranks') renderRanks();
+  renderPredict(); if (t==='ranks') renderRanks();
   showEmojis(false); $('#smile').hidden = t!=='chat';
   $('#main').scrollTop = t==='chat' ? 1e9 : 0;
 }
@@ -696,7 +702,8 @@ $('#avatar').onclick = () => { $('#acName').textContent = user.name; $('#acMail'
 $('#signout').onclick = () => { user = null; myPts = 0; result = null; closeResult(); Object.keys(preds).forEach(k => delete preds[k]); $('#account').close(); $('#avatar').hidden = true; $('#signinBtn').hidden = false; $('#askMsgs').innerHTML = ''; go('live'); };
 
 /* Predict, chat, ask */
-$$('.bucket').forEach(b => b.onclick = () => { const k = `${M.cur+1}-${nextOver()}`; if (!isLive()||!pickOpen()||preds[k]) return; const a = 20+Math.floor(Math.random()*30), c = 15+Math.floor(Math.random()*20); preds[k] = {bucket:+b.dataset.b,actual:null,pts:null,split:[a,100-a-c,c]}; renderPredict(); });
+$$('.bucket').forEach(b => b.onclick = () => { const k = keyOf(pickTarget()); if (!isLive()||!k||preds[k]||Date.now()-flippedAt<400) return;   // ignore a tap that lands just as the over changes
+  const a = 20+Math.floor(Math.random()*30), c = 15+Math.floor(Math.random()*20); preds[k] = {bucket:+b.dataset.b,actual:null,pts:null,split:[a,100-a-c,c]}; renderPredict(); });
 const EMOJI = [...new Intl.Segmenter().segment('🏏🔥👏🎉🙌💪🏆🎯😀😂🤣😍🥳😎🤩😮😱😭😅😡🤔🙄😴🥶👍👎🙏👀🤞✌️🤝👋💙💚❤️💛🧡💔⭐⚡💥🚀🐐👑🇮🇳☔🍿☕')].map(x => x.segment);
 const onlyEmoji = t => { const g = [...new Intl.Segmenter().segment(t.replace(/\s/g,''))]; return g.length<=3 && g.every(x => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(x.segment)); };
 function showEmojis(on){ $('#emojis').hidden = !on; $('#smile').setAttribute('aria-expanded', on); if (on) $('#main').scrollTop = 1e9; }
@@ -779,21 +786,23 @@ bots.forEach(b => b.pts = 4+Math.floor(Math.random()*45));
 balls.slice(-24).forEach(b => deliver(b,false)); renderScore(); showOrb(shown, false);
 [['ChaiAndCricket','What a game this is'],['YorkerQueen','Need a big over here'],['CoverDrive99','That last boundary was pure class']].forEach(([n,t]) => msg('#msgs',n,t));
 setTimeout(() => { $('#loading').hidden = true; $('#ready').hidden = false; }, 600);
-const BALL = 3000, BREAK = 10000;
+const BALL = 2500;               // the brief asks for at least one ball every 3 seconds, with no breaks
 let timer;
 const next = ms => { clearTimeout(timer); timer = setTimeout(tick, ms); };
 function tick(){
-  if (inningsOver()){
-    const I = inn(); if (M.cur===0) startInnings(I.bowl,I.bat); else newMatch();
-    if (isLive()){ toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match is starting.'); renderScore(); $('#orb').innerHTML = ''; renderPredict(); }
-    return next(BREAK);
+  if (inningsOver()){                                      // the next innings starts with this very ball
+    const I = inn();
+    Object.values(preds).forEach(x => { if (x.actual==null) x.missed = true; });
+    const early = M.cur===0 && preds['2-1']; if (early) delete early.missed;
+    if (M.cur===0) startInnings(I.bowl,I.bat); else newMatch();
+    if (isLive()) toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match has started.');
   }
   const b = bowlBall(); setTimeout(() => fillCommentary(b), 400+Math.random()*900);
   if (isLive()){ deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); } else { queue.push({ball:b,snap:structuredClone(M)}); }
   renderPredict(); if (tab==='ranks') renderRanks();
   if (b.sum && isLive()) setTimeout(() => isLive() && showResult(), 1000);   // let the ball animation finish first
   if (b.wicket||b.bat===6) setTimeout(() => botChat(b.wicket ? pick(['Huge wicket! 🔥','What a ball 👏','😱']) : pick(['Massive hit 🚀','Do that again! 💪','🔥🔥'])), 900);
-  next(!inningsOver() && b.sum ? BREAK : BALL);
+  next(BALL);
 }
 next(BALL);
 </script>
