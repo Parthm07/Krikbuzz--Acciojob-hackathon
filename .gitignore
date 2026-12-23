@@ -2,3 +2,5 @@ node_modules/
 dist/
 .env
 *.log
+# Results of matches that fans will predict
+server/library/
