@@ -25,6 +25,11 @@ header{flex:none;background:#1b3a8f;color:#fff;padding:0 16px;position:relative;
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.5px}
 .logo svg{width:26px;height:26px}
 .signin{font-size:14px;font-weight:650;color:#1b3a8f;background:#fff;border-radius:11px;padding:9px 15px}
+.wifi{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin-left:auto;margin-right:6px;color:#fff}
+.wifi svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
+.wifi circle{fill:currentColor;stroke:none}
+.wifi .cut{display:none}
+.wifi.off{background:var(--wk)}.wifi.off .cut{display:block}
 .avatar{width:38px;height:38px;border-radius:50%;background:#fff;color:#1b3a8f;font-weight:750;font-size:14px}
 header :focus-visible,.card :focus-visible{outline-color:#fff}
 .mini{width:100%;display:flex;align-items:center;gap:10px;background:#0d1f56;border-radius:14px;padding:9px 12px;margin-bottom:14px;text-align:left;font-size:14px;animation:page .28s ease-out}
@@ -303,9 +308,6 @@ dialog[open]{animation:up .22s}
 .swap{text-align:center;font-size:14px;margin-top:16px;color:var(--muted)}
 .swap button{color:var(--accent);font-weight:600;padding:6px}
 
-.demo{font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:12px 0}
-.demo.side{display:none}
-@media(min-width:720px){.demo.side{display:block;position:fixed;left:calc(50% + 220px);top:28px;max-width:130px;text-align:left}.demo.in{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -314,6 +316,7 @@ dialog[open]{animation:up .22s}
   <header>
     <div class="bar">
       <div class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#e23640"/><path d="M9.500 1.500q5 11.500 0 23M16.500 1.500q-5 11.500 0 23" transform="rotate(35 13 13)" fill="none" stroke="#fff" stroke-width="1.700" stroke-dasharray="2.400 1.600"/></svg>Krikbuzz</div>
+      <button class="wifi" id="wifi" aria-label="Turn wifi off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 9a14 14 0 0 1 19 0M5.700 12.700a9.300 9.300 0 0 1 12.600 0M8.900 16.300a4.700 4.700 0 0 1 6.200 0"/><circle cx="12" cy="19.600" r="1.300"/><path class="cut" d="M4 3l16 18"/></svg></button>
       <button class="signin" id="signinBtn">Sign in</button>
       <button class="avatar" id="avatar" hidden></button>
     </div>
@@ -348,7 +351,6 @@ dialog[open]{animation:up .22s}
           </table>
         <h2>Ball by ball</h2>
         <ul id="feed"></ul>
-        <button class="demo in" data-net>Demo: turn network off</button>
       </div>
     </section>
 
@@ -410,7 +412,6 @@ dialog[open]{animation:up .22s}
     <button data-tab="ask"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.4-1.100.9-1.100 1.800M12 16.800v.1"/></svg>Ask</button>
   </nav>
 </div>
-<button class="demo side" data-net>Demo: turn network off</button>
 
 <dialog id="signin" aria-labelledby="siTitle">
   <div class="dtop"><div><h1 id="siTitle">Sign in</h1><p class="lead" id="siWhy"></p></div><button class="x" data-close aria-label="Close">×</button></div>
@@ -778,7 +779,7 @@ let session = 0, bannerT;
 function setConn(c){
   conn = c; $('#app').classList.toggle('offline',c==='offline'||c==='connecting'); $('#app').classList.toggle('syncing',c==='syncing');
   $('#stateTxt').textContent = {live:'Live',offline:'Paused',connecting:'Paused',syncing:'Catching up'}[c];
-  $$('[data-net]').forEach(b => b.textContent = c==='offline' ? 'Demo: turn network on' : 'Demo: turn network off');
+  $('#wifi').classList.toggle('off', c==='offline'); $('#wifi').setAttribute('aria-label', c==='offline' ? 'Turn wifi on' : 'Turn wifi off');
 }
 function banner(cls, html){ $('#banner').className = 'banner '+cls; $('#banner').innerHTML = html; $('#banner').hidden = false; }
 function goOffline(){
@@ -833,7 +834,7 @@ function showAway(list, runs, wk){
   if (!$('#away').open) $('#away').showModal();
 }
 $('#away').addEventListener('close', () => showResult());
-$$('[data-net]').forEach(b => b.onclick = () => conn==='offline' ? goOnline() : goOffline());
+$('#wifi').onclick = () => conn==='offline' ? goOnline() : goOffline();
 
 /* Start: match already in progress, one ball every 3 seconds */
 newMatch();
