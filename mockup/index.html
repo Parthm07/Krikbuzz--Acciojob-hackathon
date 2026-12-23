@@ -436,7 +436,7 @@ let myPts = 0;
 const bots = ['ChaiAndCricket','YorkerQueen','CoverDrive99','SilentSpinner','DeepMidwicket','GooglyGuru','TeaBreakTalks'].map(name => ({name, pts:Math.floor(Math.random()*60)}));
 const inn = () => M.inns[M.cur];
 const ov = l => `${Math.floor(l/6)}.${l%6}`;
-function newMatch(){ M = {inns:[], cur:0}; startInnings('MUM','CHE'); }
+function newMatch(){ Object.keys(preds).forEach(k => delete preds[k]); M = {inns:[], cur:0}; startInnings('MUM','CHE'); }
 function startInnings(bat, bowl){
   M.inns.push({bat, bowl, runs:0, wkts:0, legal:0, sixes:0,
     batters:TEAMS[bat].players.map(name => ({name,r:0,b:0,f:0,s:0})),
@@ -461,8 +461,8 @@ function bowlBall(){
   const b = {seq:++seq, kind, runs, bat, legal, wicket, how, out:`${st.r} off ${st.b}`, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
              label:`${over-1}.${legal ? (I.legal-1)%6+1 : I.legal%6+1}`, commentary:null};
   I.cur.push(b); balls.push(b);
-  if (legal && I.legal%6===0){
-    I.done = true; [I.on,I.off] = [I.off,I.on];
+  if ((legal && I.legal%6===0) || inningsOver()){   // an over cut short by the innings ending still counts
+    I.done = true; if (I.legal%6===0) [I.on,I.off] = [I.off,I.on];
     const total = I.cur.reduce((a,x) => a+x.runs, 0);
     b.sum = {over, runs:total}; I.totals.push(total);
     scoreOver(`${M.cur+1}-${over}`, total);
@@ -542,7 +542,7 @@ function renderScore(fresh){
   const rate = I.legal ? (I.runs/I.legal*6).toFixed(2) : '0.00', need = first.runs+1-I.runs, left = 120-I.legal;
   $('#status').textContent = !V.cur ? `Run rate ${rate}` : need<=0 ? `${TEAMS[I.bat].name} win` : left ? `Need ${need} from ${plural(left,'ball')}. Run rate ${rate}` : 'Innings complete';
   const legal = I.cur.filter(b => b.legal).length;
-  $('#overName').textContent = I.done ? `Over ${I.legal/6} done${I.legal<120 ? `. Over ${I.legal/6+1} starts soon` : ''}` : `Over ${Math.floor(I.legal/6)+1}`;
+  $('#overName').textContent = I.done ? `Over ${Math.ceil(I.legal/6)} done${I.legal<120 && I.wkts<10 && !(V.cur && need<=0) ? `. Over ${I.legal/6+1} starts soon` : ''}` : `Over ${Math.floor(I.legal/6)+1}`;
   $('#overRuns').textContent = plural(I.cur.reduce((a,b) => a+b.runs,0),'run');
   $('#thisOver').innerHTML = I.cur.map((b,i) => chip(b, fresh && i===I.cur.length-1 ? 'pop' : '')).join('') + '<i class="slot"></i>'.repeat(6-legal);
   $('#overBox').classList.toggle('fresh', !!fresh && I.cur.length===1);
