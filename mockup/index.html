@@ -49,7 +49,7 @@ h2{font-size:16px;margin:28px 0 4px}
 .lead{color:var(--muted);margin-top:4px}
 
 /* scoreboard */
-.card{position:relative;overflow:hidden;background:#1b3a8f;color:#fff;border-radius:0 0 26px 26px;padding:4px 20px 18px;margin:-18px -20px 0;box-shadow:0 10px 24px #1b3a8f38;transition:opacity .25s,filter .25s}
+.card{position:relative;overflow:hidden;background:#1b3a8f;color:#fff;border-radius:22px;padding:16px;margin:-2px -4px 0;box-shadow:0 10px 24px #1b3a8f38;transition:opacity .25s,filter .25s}
 .card>*{position:relative}
 .card .dim{color:#c3d0f2}
 .state{display:flex;align-items:center;gap:9px;font-size:13px}
@@ -542,7 +542,7 @@ function renderScore(fresh){
   const rate = I.legal ? (I.runs/I.legal*6).toFixed(2) : '0.00', need = first.runs+1-I.runs, left = 120-I.legal;
   $('#status').textContent = !V.cur ? `Run rate ${rate}` : need<=0 ? `${TEAMS[I.bat].name} win` : left ? `Need ${need} from ${plural(left,'ball')}. Run rate ${rate}` : 'Innings complete';
   const legal = I.cur.filter(b => b.legal).length;
-  $('#overName').textContent = I.done ? `Over ${Math.ceil(I.legal/6)} done${I.legal<120 && I.wkts<10 && !(V.cur && need<=0) ? `. Over ${I.legal/6+1} starts soon` : ''}` : `Over ${Math.floor(I.legal/6)+1}`;
+  $('#overName').textContent = `Over ${I.done ? Math.ceil(I.legal/6) : Math.floor(I.legal/6)+1}`;
   $('#overRuns').textContent = plural(I.cur.reduce((a,b) => a+b.runs,0),'run');
   $('#thisOver').innerHTML = I.cur.map((b,i) => chip(b, fresh && i===I.cur.length-1 ? 'pop' : '')).join('') + '<i class="slot"></i>'.repeat(6-legal);
   $('#overBox').classList.toggle('fresh', !!fresh && I.cur.length===1);
