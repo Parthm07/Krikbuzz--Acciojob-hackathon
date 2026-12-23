@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <title>Krikbuzz Live — mobile UI mockup</title>
 <style>
-:root{color-scheme:light;--bg:#fff;--soft:#f5f6f8;--line:#e8eaee;--text:#14181f;--muted:#646c79;--accent:#2350d9;--tint:#eaf0ff;--red:#c9252d;--redtint:#fdeeee;--amber:#8a5a00;--ambertint:#fff6df;--green:#17714a;--greentint:#e9f7ef}
+:root{color-scheme:light;--bg:#fff;--soft:#f5f6f8;--line:#e8eaee;--text:#14181f;--muted:#646c79;--accent:#2350d9;--tint:#eaf0ff;--red:#c9252d;--redtint:#fdeeee;--amber:#8a5a00;--ambertint:#fff6df;--four:#2bd47d;--on4:#04301a;--six:#ffb81c;--on6:#3b2600;--wk:#dc1f2b;--green:#17714a;--greentint:#e9f7ef}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;color:var(--text);background:#e9ebef;min-height:100dvh;display:flex;justify-content:center;align-items:center;-webkit-font-smoothing:antialiased}
@@ -42,26 +42,70 @@ h2{font-size:16px;margin:28px 0 4px}
 .lead{color:var(--muted);margin-top:4px}
 
 /* scoreboard */
-.state{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--red)}
-.state i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.6s infinite}
-.state span{color:var(--muted);font-weight:400}
+.card{position:relative;overflow:hidden;background:#1b3a8f;color:#fff;border-radius:22px;padding:16px;margin:2px -4px 0;box-shadow:0 10px 24px #1b3a8f38;transition:opacity .25s,filter .25s}
+.card>*{position:relative}
+.card .dim{color:#c3d0f2}
+.state{display:flex;align-items:center;gap:9px;font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--wk);border-radius:7px;padding:2px 9px;font-weight:700}
+.pill i{width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.6s infinite}
 @keyframes pulse{50%{opacity:.25}}
-.offline .state,.syncing .state{color:var(--muted)}
-.offline .state i,.syncing .state i{animation:none}
-.team{display:flex;align-items:baseline;justify-content:space-between;margin-top:14px}
-.team.now b{font-size:17px}
-.team .runs{font-size:44px;font-weight:750;letter-spacing:-1.8px;line-height:1.05}
-.team .runs small{font-size:15px;font-weight:400;letter-spacing:0;color:var(--muted);margin-left:8px}
-.team.other{margin-top:6px;color:var(--muted)}
-.status{margin-top:12px;font-size:14px}
-.over{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:16px;min-height:30px}
-.over .muted{font-size:13px;margin-right:4px}
-.chip{min-width:30px;height:30px;padding:0 7px;border-radius:15px;display:inline-grid;place-items:center;font-size:13px;font-weight:650;background:var(--soft)}
-.c4{background:var(--tint);color:var(--accent)}
-.c6{background:var(--accent);color:#fff}
-.cW{background:var(--red);color:#fff}
-.offline .board{opacity:.45}
-.board{transition:opacity .25s}
+.offline .pill,.syncing .pill{background:#56627f}
+.offline .pill i,.syncing .pill i{animation:none}
+.offline .card,.offline table{opacity:.6;filter:grayscale(1)}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.hero b.tm{font-size:16px}
+.score{font-size:50px;font-weight:780;letter-spacing:-2px;line-height:1.08;display:flex;align-items:baseline}
+.score span{display:inline-block}
+.score small{font-size:15px;font-weight:400;letter-spacing:0;margin-left:10px}
+.status{font-size:14px;margin-top:2px}
+.other{display:flex;justify-content:space-between;font-size:14px;margin-top:12px}
+
+/* this over: its own panel inside the card */
+.over{background:#0d1f56;border-radius:15px;padding:11px 12px 12px;margin-top:14px}
+.over p{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px}
+.over div{display:flex;gap:7px;flex-wrap:wrap}
+.over .chip{background:#ffffff26}
+.over .slot{width:32px;height:32px;border-radius:50%;border:1.5px dashed #ffffff40}
+.chip{min-width:32px;height:32px;padding:0 7px;border-radius:16px;display:inline-grid;place-items:center;font-size:14px;font-weight:700;background:var(--soft)}
+.c4,.over .c4{background:var(--four);color:var(--on4)}
+.c6,.over .c6{background:var(--six);color:var(--on6)}
+.cW,.over .cW{background:var(--wk);color:#fff}
+.chip.pop{animation:pop .45s .3s cubic-bezier(.3,1.7,.5,1) backwards}
+@keyframes pop{from{transform:scale(0)}}
+.over.fresh{animation:fresh .4s}
+@keyframes fresh{from{opacity:0;transform:translateX(24px)}}
+
+/* last ball, beside the score */
+.orb{flex:none;width:92px;text-align:center;font-size:13.5px;font-weight:650}
+.stage{position:relative;height:64px;margin-bottom:5px}
+.disc{position:absolute;left:14px;top:0;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:29px;font-weight:800;background:#ffffff26}
+.disc.sm{font-size:20px}
+.disc.c4{background:var(--four)}.disc.c6{background:var(--six)}.disc.cW{background:var(--wk)}
+.leather,.stumps{position:absolute;opacity:0;pointer-events:none}
+.leather{left:36px;top:22px;width:20px;height:20px;border-radius:50%;background:#d8343c;overflow:hidden}
+.leather:after{content:"";position:absolute;inset:0 8px;border:solid #fff;border-width:0 1.5px}
+.stumps{left:14px;top:2px;width:64px;height:60px;stroke:#ffe2a8;stroke-width:4;stroke-linecap:round;fill:none}
+.stumps *{transform-box:fill-box;transform-origin:50% 100%}
+.play .leather{animation:bowl .38s cubic-bezier(.4,0,.9,.6)}
+@keyframes bowl{0%{opacity:0;transform:translate(70px,-46px) scale(1.5) rotate(0)}15%{opacity:1}62%{transform:translate(20px,20px) scale(1) rotate(300deg)}100%{opacity:1;transform:none}}
+.play .disc,.play .lbl{animation:reveal .5s .34s cubic-bezier(.3,1.6,.5,1) backwards}
+@keyframes reveal{from{opacity:0;transform:scale(.2)}}
+.lbl{display:block}
+.play.is4 .leather{animation:bowl .38s cubic-bezier(.4,0,.9,.6),race .5s .38s ease-out}
+@keyframes race{0%{opacity:1}100%{opacity:0;transform:translate(-270px,34px) rotate(-900deg)}}
+.play.is6 .leather{animation:bowl .38s cubic-bezier(.4,0,.9,.6),fly .7s .38s ease-out}
+@keyframes fly{0%{opacity:1}55%{opacity:1;transform:translate(-120px,-85px) scale(1.9)}100%{opacity:0;transform:translate(-250px,-60px) scale(.6)}}
+.play.isW .stumps{animation:show .95s}
+@keyframes show{0%,85%{opacity:1}100%{opacity:0}}
+.play.isW .s2{animation:knock .5s .38s ease-out forwards}
+@keyframes knock{to{transform:rotate(38deg) translate(6px,-3px)}}
+.play.isW .b1{animation:bail .55s .38s ease-out forwards}
+.play.isW .b2{animation:bail2 .55s .38s ease-out forwards}
+@keyframes bail{to{transform:translate(-16px,-16px) rotate(-160deg)}}
+@keyframes bail2{to{transform:translate(18px,-14px) rotate(190deg)}}
+.play.isW .disc,.play.isW .lbl{animation-delay:.9s}
+.wash{position:absolute!important;inset:0;transform:translateX(-101%);pointer-events:none}
+.bit{position:absolute!important;width:7px;height:7px;border-radius:2px;pointer-events:none}
 table{width:100%;border-collapse:collapse;margin-top:20px;font-size:14.5px}
 th{font-size:12.5px;font-weight:500;color:var(--muted);text-align:right;padding:6px 0}
 td{text-align:right;padding:9px 0;border-top:1px solid var(--line);width:13%}
@@ -76,8 +120,20 @@ tbody+thead th{padding-top:14px}
 .ball .chip{justify-self:center}
 .ball .who{font-size:13px;color:var(--muted)}
 .ball .com{margin-top:1px;min-height:22px}
-.ball.new{animation:in .35s}
-@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.ball.new{animation:in .4s}
+.sum.new{animation:in .4s}
+@keyframes in{from{opacity:0}}
+main>section{animation:page .28s ease-out}
+@keyframes page{from{opacity:0;transform:translateY(10px)}}
+nav [aria-current] svg{animation:nudge .35s}
+@keyframes nudge{40%{transform:translateY(-4px)}}
+button:active{transform:scale(.97)}
+.bucket[aria-pressed=true]{animation:press .35s}
+@keyframes press{40%{transform:scale(1.06)}}
+.msg{animation:say .25s ease-out}
+@keyframes say{from{opacity:0;transform:translateY(10px)}}
+.banner{animation:drop .25s ease-out}
+@keyframes drop{from{opacity:0;transform:translateY(-100%)}}
 .sum{display:flex;justify-content:space-between;background:var(--soft);border-radius:10px;padding:9px 12px;font-size:13.5px;font-weight:600;margin:4px 0}
 .sum+.ball,.gap+.ball{border-top:0}
 .gap{text-align:center;font-size:13px;color:var(--muted);padding:10px 0;border-top:1px solid var(--line)}
@@ -129,6 +185,10 @@ nav [aria-current]{color:var(--accent);font-weight:650}
 .toast{position:absolute;left:16px;right:16px;top:60px;background:var(--text);color:#fff;border-radius:14px;padding:12px 16px;font-size:14px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:.25s;z-index:5}
 .toast.show{opacity:1;visibility:visible;transform:none}
 .toast b{display:block}
+.toast.wicket{top:8px;left:8px;right:8px;background:var(--wk);padding:13px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 14px;font-size:15px;box-shadow:0 10px 26px #dc1f2b59;transform:translateY(-130%)}
+.toast.wicket.show{transform:none;transition:.35s cubic-bezier(.3,1.4,.5,1)}
+.toast.wicket b{font-size:19px;line-height:1.2}
+.toast.wicket strong{grid-column:2;grid-row:1/3;font-size:24px;font-variant-numeric:tabular-nums}
 
 /* sign in */
 dialog{border:0;background:#fff;color:inherit;width:100%;max-width:400px;padding:24px 24px 28px;margin:auto auto 0;border-radius:22px 22px 0 0;max-height:94dvh;overflow:auto}
@@ -174,18 +234,22 @@ dialog[open]{animation:up .22s}
         <div class="sk" style="height:150px;margin-top:20px"></div><div class="sk" style="height:220px;margin-top:20px"></div>
       </div>
       <div id="ready" hidden>
-        <div class="board">
-          <div class="state"><i></i><b id="stateTxt">Live</b><span id="meta"></span></div>
+        <div class="card" id="card">
+          <div class="state"><span class="pill"><i></i><span id="stateTxt">Live</span></span><span class="dim" id="meta"></span></div>
           <h1 class="sr" id="title"></h1>
-          <div class="team now"><b id="batTeam"></b><div class="runs num"><span id="score"></span><small id="overs"></small></div></div>
-          <div class="team other num"><span id="bowlTeam"></span><span id="otherScore"></span></div>
-          <p class="status num" id="status"></p>
-          <div class="over" id="thisOver"></div>
+          <div class="hero">
+            <div><b class="tm" id="batTeam"></b>
+              <div class="score num"><div id="score"><span id="runs"></span>/<span id="wkts"></span></div><small class="dim" id="overs"></small></div>
+              <p class="status num" id="status"></p></div>
+            <div class="orb" id="orb" aria-hidden="true"></div>
+          </div>
+          <div class="over" id="overBox"><p><span class="dim" id="overName"></span><span class="num" id="overRuns"></span></p><div id="thisOver"></div></div>
+          <div class="other dim num"><span id="bowlTeam"></span><span id="otherScore"></span></div>
+        </div>
           <table class="num">
             <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody id="batters"></tbody>
             <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr></thead><tbody id="bowler"></tbody>
           </table>
-        </div>
         <h2>Ball by ball</h2>
         <ul id="feed"></ul>
         <button class="demo in" data-net>Demo: turn network off</button>
@@ -295,7 +359,7 @@ function bowlBall(){
   if (legal){ I.legal++; bw.legal++; }
   if (wicket){ I.wkts++; if (how!=='run out') bw.w++; if (I.next<11) I.on = I.next++; }
   if (bat%2) [I.on,I.off] = [I.off,I.on];
-  const b = {seq:++seq, kind, runs, bat, legal, wicket, how, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
+  const b = {seq:++seq, kind, runs, bat, legal, wicket, how, out:`${st.r} off ${st.b}`, batter:st.name, bowler:bw.name, score:`${I.runs}/${I.wkts}`,
              label:`${over-1}.${legal ? (I.legal-1)%6+1 : I.legal%6+1}`, commentary:null};
   I.cur.push(b); balls.push(b);
   if (legal && I.legal%6===0){
@@ -330,20 +394,54 @@ function scoreOver(key, runs){
 /* Rendering */
 let conn = 'live', tab = 'live', user = null, wanted = null, shown = null, view = null;
 const queue = [], chatQueue = [], isLive = () => conn==='live';
-function chip(b){
-  const t = b.wicket?'W':b.kind==='wd'?'wd':b.kind==='nb'?`nb${b.bat||''}`:b.bat;
-  return `<span class="chip num ${b.wicket?'cW':b.bat===6?'c6':b.bat===4?'c4':''}">${t}</span>`;
+const kindOf = b => b.wicket?'W':b.bat===6?'6':b.bat===4?'4':'';
+const short = b => b.wicket?'W':b.kind==='wd'?'wd':b.kind==='nb'?`nb${b.bat||''}`:b.bat;
+const word = b => b.wicket?'Wicket':b.kind==='wd'?'Wide':b.kind==='nb'?'No-ball':['Dot ball','1 run','2 runs','3 runs','Four','','Six'][b.bat];
+const chip = (b, cls = '') => `<span class="chip num ${kindOf(b)?'c'+kindOf(b):''} ${cls}">${short(b)}</span>`;
+
+/* Animations. The score itself always updates at once; these only decorate it. */
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const move = (el, frames, opts) => calm.matches ? null : el.animate(frames, {easing:'ease-out', ...opts});
+function setNum(el, v, animate){
+  if (el.textContent === String(v)) return;
+  el.textContent = v;
+  if (animate) move(el, [{transform:'translateY(55%)',opacity:0},{transform:'translateY(-8%)',opacity:1,offset:.7},{transform:'none'}], {duration:420,delay:340,fill:'backwards'});
 }
-function renderScore(){
+function showOrb(b, animate){
+  const k = kindOf(b), orb = $('#orb');
+  orb.className = 'orb' + (k?' is'+k:'');
+  orb.innerHTML = `<div class="stage"><div class="disc num ${k?'c'+k:''} ${String(short(b)).length>1?'sm':''}">${short(b)}</div>${k==='W'?'<svg class="stumps" viewBox="0 0 64 60"><path d="M16 58V14"/><path class="s2" d="M32 58V14"/><path d="M48 58V14"/><path class="b1" d="M17 9h12"/><path class="b2" d="M35 9h12"/></svg>':''}<i class="leather"></i></div><span class="lbl">${word(b)}</span>`;
+  if (animate) orb.classList.add('play');
+}
+function celebrate(k){
+  const card = $('#card'), w = document.createElement('i');
+  w.className = 'wash'; w.style.background = `var(--${k==='W'?'wk':k==='6'?'six':'four'})`; card.prepend(w);
+  const a = move(w, [{transform:'translateX(-101%)',opacity:.9},{transform:'none',opacity:.75,offset:.45},{transform:'none',opacity:0}], {duration:1000,delay:k==='W'?850:360,fill:'backwards'});
+  if (a) a.onfinish = () => w.remove(); else w.remove();
+  if (k==='W') move(card, [0,-7,6,-4,3,0].map(x => ({transform:`translateX(${x}px)`})), {duration:380,delay:380});
+  if (k!=='6' || calm.matches) return;
+  const o = $('#orb').getBoundingClientRect(), c = card.getBoundingClientRect(), z = c.width/card.offsetWidth;
+  for (let i=0; i<16; i++){
+    const d = document.createElement('i'), t = i/16*Math.PI*2, far = 60+Math.random()*55;
+    d.className = 'bit'; d.style.cssText = `left:${(o.left-c.left)/z+43}px;top:${(o.top-c.top)/z+29}px;background:${i%2?'#fff':'var(--six)'}`; card.append(d);
+    move(d, [{transform:'none',opacity:1},{transform:`translate(${Math.cos(t)*far}px,${Math.sin(t)*far}px) rotate(400deg)`,opacity:0}], {duration:850,delay:480,fill:'backwards'}).onfinish = () => d.remove();
+  }
+}
+function playBall(b, replay){ showOrb(b, true); if (kindOf(b) && !replay) celebrate(kindOf(b)); }
+function renderScore(fresh){
   const V = view||M, I = V.inns[V.cur], first = V.inns[0];
   $('#title').textContent = `${TEAMS[I.bat].name} against ${TEAMS[I.bowl].name}`;
   $('#meta').textContent = `T20, ${V.cur ? 'second' : 'first'} innings`;
   $('#batTeam').textContent = TEAMS[I.bat].name; $('#bowlTeam').textContent = TEAMS[I.bowl].name;
-  $('#score').textContent = `${I.runs}/${I.wkts}`; $('#overs').textContent = ov(I.legal);
+  setNum($('#runs'), I.runs, fresh); setNum($('#wkts'), I.wkts, fresh); $('#overs').textContent = `${ov(I.legal)} overs`;
   $('#otherScore').textContent = V.cur ? `${first.runs}/${first.wkts}` : 'Yet to bat';
   const rate = I.legal ? (I.runs/I.legal*6).toFixed(2) : '0.00', need = first.runs+1-I.runs, left = 120-I.legal;
   $('#status').textContent = !V.cur ? `Run rate ${rate}` : need<=0 ? `${TEAMS[I.bat].name} win` : left ? `Need ${need} from ${plural(left,'ball')}. Run rate ${rate}` : 'Innings complete';
-  $('#thisOver').innerHTML = `<span class="muted">This over</span>` + I.cur.map(chip).join('');
+  const legal = I.cur.filter(b => b.legal).length;
+  $('#overName').textContent = `Over ${Math.min(20, Math.floor(I.legal/6)+(I.done?0:1))}`;
+  $('#overRuns').textContent = plural(I.cur.reduce((a,b) => a+b.runs,0),'run');
+  $('#thisOver').innerHTML = I.cur.map((b,i) => chip(b, fresh && i===I.cur.length-1 ? 'pop' : '')).join('') + '<i class="slot"></i>'.repeat(6-legal);
+  $('#overBox').classList.toggle('fresh', !!fresh && I.cur.length===1);
   $('#batters').innerHTML = [I.on,I.off].map((i,n) => { const p = I.batters[i]; return `<tr><td${n?'':' class="strike"'}>${p.name}${n?'':'<span class="sr"> on strike</span>'}</td><td><b>${p.r}</b></td><td>${p.b}</td><td>${p.f}</td><td>${p.s}</td></tr>`; }).join('');
   const w = I.bowlers[I.bw];
   $('#bowler').innerHTML = `<tr><td>${w.name}</td><td>${ov(w.legal)}</td><td>${w.r}</td><td><b>${w.w}</b></td><td>${w.legal?(w.r/w.legal*6).toFixed(1):'0.0'}</td></tr>`;
@@ -353,8 +451,10 @@ function deliver(b, animate = true){
   const li = document.createElement('li');
   li.className = 'ball' + (animate?' new':''); li.dataset.seq = b.seq;
   li.innerHTML = `${chip(b)}<div><div class="who num">${b.label} &nbsp;${b.bowler} to ${b.batter}</div><div class="com">${b.commentary ? esc(b.commentary) : ''}</div></div>`;
-  $('#feed').prepend(li); shown = b;
+  const top = $('#feed').firstChild; $('#feed').prepend(li); shown = b;
   if (b.sum) row('sum num', `<span>End of over ${b.sum.over}</span><span>${plural(b.sum.runs,'run')}, ${b.score}</span>`);
+  if (animate && top && $('#feed').getBoundingClientRect().top > $('#main').getBoundingClientRect().top)
+    move($('#feed'), [{transform:`translateY(${$('#feed').firstChild.offsetTop-top.offsetTop}px)`},{transform:'none'}], {duration:380});
   while ($('#feed').children.length>60) $('#feed').lastChild.remove();
   if (animate && (b.wicket || b.sum || b.bat>=4)) $('#announce').textContent = `${b.wicket?'Wicket. ':b.bat>=4?b.bat+' runs. ':''}Score ${b.score.replace('/',' for ')}`;
 }
@@ -371,7 +471,9 @@ function renderPredict(){
 }
 function renderRanks(){
   if (!isLive()) return;
-  $('#lb').innerHTML = [...bots,{name:user?.name||'You',pts:myPts,me:true}].sort((a,b) => b.pts-a.pts).map((p,i) => `<li class="${p.me?'me':''}"><span class="rank">${i+1}</span><span class="grow">${esc(p.name)}${p.me?' (you)':''}</span><b>${p.pts}</b></li>`).join('');
+  const was = Object.fromEntries($$('#lb li').map(l => [l.dataset.n, l.offsetTop]));
+  $('#lb').innerHTML = [...bots,{name:user?.name||'You',pts:myPts,me:true}].sort((a,b) => b.pts-a.pts).map((p,i) => `<li data-n="${esc(p.name)}" class="${p.me?'me':''}"><span class="rank">${i+1}</span><span class="grow">${esc(p.name)}${p.me?' (you)':''}</span><b>${p.pts}</b></li>`).join('');
+  $$('#lb li').forEach(l => { const d = was[l.dataset.n]-l.offsetTop; if (d) move(l, [{transform:`translateY(${d}px)`},{transform:'none'}], {duration:450}); });
 }
 
 /* Navigation: Live is public, everything else needs sign-in */
@@ -447,7 +549,13 @@ function ask(q){ msg('#askMsgs','',q,'mine'); const li = msg('#askMsgs','','Chec
 const offlineToast = () => toast("You're offline", 'Reconnect and try again.');
 $('#composer').onsubmit = e => { e.preventDefault(); const v = $('#cin').value.trim(); if (!v) return; if (!isLive()) return offlineToast(); if (tab==='ask') ask(v); else if (sendChat(v)===false) return; $('#cin').value = ''; };
 $('#sugg').onclick = e => { if (e.target.tagName==='BUTTON') isLive() ? ask(e.target.textContent) : offlineToast(); };
-let toastT; function toast(t, b){ $('#toast').innerHTML = `<b>${esc(t)}</b>${esc(b)}`; $('#toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('show'), 2800); }
+let toastT; function toast(t, b){ $('#toast').className = 'toast'; $('#toast').innerHTML = `<b>${esc(t)}</b>${esc(b)}`; $('#toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('show'), 2800); }
+
+function wicketAlert(b){
+  const el = $('#toast'); el.className = 'toast wicket';
+  el.innerHTML = `<b>Wicket</b><span>${b.batter} ${b.how}, ${b.out}</span><strong>${b.score}</strong>`;
+  void el.offsetHeight; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 4000);
+}
 
 /* Network drop and replay */
 let session = 0, bannerT;
@@ -469,7 +577,7 @@ async function goOnline(){
   await sleep(800); if (me!==session) return;
   let done = 0, runs = 0, wk = 0; const gap = Math.max(150, Math.min(550, 6000/(queue.length||1)));
   while (queue.length){
-    const {ball, snap} = queue.shift(); view = snap; deliver(ball); renderScore(); done++; runs += ball.runs; wk += +ball.wicket;
+    const {ball, snap} = queue.shift(); view = snap; deliver(ball); renderScore(true); playBall(ball, true); done++; runs += ball.runs; wk += +ball.wicket;
     $('#syncS').textContent = `${plural(queue.length,'ball')} to go`; await sleep(gap); if (me!==session) return;
   }
   view = null; setConn('live'); row('gap', 'Back live'); renderScore(); renderPredict(); renderRanks(); chatQueue.splice(0).forEach(botChat);
@@ -481,17 +589,17 @@ $$('[data-net]').forEach(b => b.onclick = () => conn==='offline' ? goOnline() : 
 /* Start: match already in progress, one ball every 3 seconds */
 newMatch();
 for (let i=0; i<82 && !inningsOver(); i++){ const b = bowlBall(); b.commentary = commentary(b); }
-balls.slice(-24).forEach(b => deliver(b,false)); renderScore();
+balls.slice(-24).forEach(b => deliver(b,false)); renderScore(); showOrb(shown, false);
 [['ChaiAndCricket','What a game this is'],['YorkerQueen','Need a big over here'],['CoverDrive99','That last boundary was pure class']].forEach(([n,t]) => msg('#msgs',n,t));
 setTimeout(() => { $('#loading').hidden = true; $('#ready').hidden = false; }, 600);
 setInterval(() => {
   if (inningsOver()){
     const I = inn(); if (M.cur===0) startInnings(I.bowl,I.bat); else newMatch();
-    if (isLive()){ toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match is starting.'); renderScore(); if (tab==='predict') renderPredict(); }
+    if (isLive()){ toast(M.cur ? 'Innings over' : 'New match', M.cur ? `${TEAMS[I.bat].name} finish on ${I.runs}/${I.wkts}.` : 'The next match is starting.'); renderScore(); $('#orb').innerHTML = ''; if (tab==='predict') renderPredict(); }
     return;
   }
   const b = bowlBall(); setTimeout(() => fillCommentary(b), 400+Math.random()*900);
-  if (isLive()){ deliver(b); renderScore(); if (b.wicket) toast('Wicket', `${b.batter}, ${b.how}. ${b.score}`); } else { queue.push({ball:b,snap:structuredClone(M)}); behind(); }
+  if (isLive()){ deliver(b); renderScore(true); playBall(b); if (b.wicket) wicketAlert(b); } else { queue.push({ball:b,snap:structuredClone(M)}); behind(); }
   if (tab==='predict') renderPredict(); if (tab==='ranks') renderRanks();
   if (b.wicket||b.bat===6) setTimeout(() => botChat(b.wicket ? pick(['Huge wicket!','What a ball']) : pick(['Massive hit','Do that again!'])), 900);
 }, 3000);
