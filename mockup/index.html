@@ -146,15 +146,20 @@ button:active{transform:scale(.97)}
 @keyframes pulse2{50%{opacity:.5}}
 
 /* predict */
-.me-card{background:var(--tint);border-radius:18px;padding:14px 16px}
+.me-card{position:relative;overflow:hidden;background:var(--tint);border-radius:18px;padding:10px 16px 11px;transition:background .3s,color .3s}
+.me-card.w10{background:#17714a;color:#fff}.me-card.w3{background:var(--six);color:var(--on6)}.me-card.w0{background:#4a5468;color:#fff}
+.me-card[class*=" w"] small{color:inherit}
+.me-card[class*=" w"] p{font-weight:650}
+.me-card[class*=" w"] .chase{background:#ffffff40}
+.me-card[class*=" w"] .chase i{background:currentColor}
 .stats{display:flex;justify-content:space-between;align-items:flex-end}
 .stats div:last-child{text-align:right}
 .stats small{display:block;font-size:13px;color:var(--muted)}
-.stats b{font-size:32px;font-weight:780;line-height:1.1;letter-spacing:-1px;display:inline-block}
-.chase{height:8px;border-radius:8px;background:#cbd8fb;margin:10px 0 6px;overflow:hidden}
+.stats b{font-size:27px;font-weight:780;line-height:1.1;letter-spacing:-1px;display:inline-block}
+.chase{height:8px;border-radius:8px;background:#cbd8fb;margin:7px 0 5px;overflow:hidden}
 .chase i{display:block;height:100%;background:var(--accent);border-radius:8px;transition:width .7s cubic-bezier(.3,1.2,.5,1)}
 .me-card p{font-size:14px}
-.pick{border-radius:20px;overflow:hidden;margin-top:14px;border:2px solid var(--clock);transition:border-color .3s;--clock:var(--accent);--onclock:#fff}
+.pick{border-radius:20px;overflow:hidden;margin-top:12px;border:2px solid var(--clock);transition:border-color .3s;--clock:var(--accent);--onclock:#fff}
 .pick.soon{--clock:var(--six);--onclock:#3b2600}
 .pick.last{--clock:var(--wk);--onclock:#fff}
 .pick.set{--clock:#17714a;--onclock:#fff}
@@ -171,11 +176,11 @@ button:active{transform:scale(.97)}
 .drain{display:flex;gap:5px;margin-top:11px}
 .drain i{flex:1;height:7px;border-radius:7px;background:color-mix(in srgb,var(--onclock) 26%,transparent);overflow:hidden}
 .drain i:before{content:"";display:block;height:100%;width:var(--w,0%);background:var(--onclock);transition:width .25s linear}
-.ask{padding:16px 14px}
+.ask{padding:13px 14px 14px}
 .ask h1{font-size:20px}
 .form{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
 .form span{background:var(--soft);color:var(--text);font-weight:650;border-radius:8px;padding:3px 9px}
-.buckets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+.buckets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
 .bucket{position:relative;overflow:hidden;border:2px solid #cfd8ee;border-radius:16px;padding:15px 4px 13px;font-size:25px;font-weight:780;letter-spacing:-.5px;line-height:1.15;transition:.18s}
 .bucket small{display:block;font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted);margin-top:2px}
 .bucket em{display:inline-block;font-style:normal;font-size:13px;letter-spacing:0;font-weight:700;margin-top:9px;background:var(--tint);color:var(--accent);border-radius:8px;padding:3px 9px}
@@ -197,8 +202,6 @@ button:active{transform:scale(.97)}
 .zones .mine{color:#fff;font-weight:700}
 .zones .mine:before{background:var(--four)}
 .zones u{position:absolute;top:-7px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#e23640;border:3px solid #fff;transition:left .6s cubic-bezier(.3,1.3,.5,1)}
-.track.w10{background:#17714a}.track.w3{background:#8a5a00}.track.w0{background:#4a5468}
-.track.w10 .dim,.track.w3 .dim,.track.w0 .dim{color:#fff}
 .won{min-width:44px;text-align:center;border-radius:9px;padding:3px 8px;background:var(--soft)}
 .won.p10{background:var(--four);color:var(--on4)}.won.p3{background:var(--six);color:var(--on6)}
 .rows li{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
@@ -312,11 +315,10 @@ dialog[open]{animation:up .22s}
     </section>
 
     <section id="tab-predict" aria-label="Predict" hidden>
-      <div class="me-card">
+      <div class="me-card" id="me">
         <div class="stats num"><div><small>Your points</small><b id="pPts">0</b></div><div><small>Your rank</small><b id="pRank"></b></div></div>
         <div class="chase"><i id="pBar"></i></div><p id="pChase"></p>
       </div>
-      <div id="track" class="track" hidden></div>
       <div class="pick" id="pick">
         <div class="clock num"><div><strong id="cNum"></strong><div><b id="cMain"></b><span id="cSub"></span></div><span class="secs" id="cSecs"></span></div><div class="drain" id="drain" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
         <div class="ask">
@@ -330,6 +332,7 @@ dialog[open]{animation:up .22s}
           <p class="note muted" id="predNote" role="status"></p>
         </div>
       </div>
+      <div id="track" class="track" hidden></div>
       <h2>Your picks</h2>
       <ul class="rows num" id="hist"></ul>
     </section>
@@ -466,10 +469,10 @@ const chip = (b, cls = '') => `<span class="chip num ${kindOf(b)?'c'+kindOf(b):'
 /* Animations. The score itself always updates at once; these only decorate it. */
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const move = (el, frames, opts) => calm.matches ? null : el.animate(frames, {easing:'ease-out', ...opts});
-function setNum(el, v, animate){
+function setNum(el, v, animate, delay = 340){
   if (el.textContent === String(v)) return;
   el.textContent = v;
-  if (animate) move(el, [{transform:'translateY(55%)',opacity:0},{transform:'translateY(-8%)',opacity:1,offset:.7},{transform:'none'}], {duration:420,delay:340,fill:'backwards'});
+  if (animate) move(el, [{transform:'translateY(55%)',opacity:0},{transform:'translateY(-8%)',opacity:1,offset:.7},{transform:'none'}], {duration:420,delay,fill:'backwards'});
 }
 function showOrb(b, animate){
   const k = kindOf(b), orb = $('#orb');
@@ -548,11 +551,9 @@ function renderClock(){
 }
 function renderTrack(){
   const I = inn(), o = Math.floor(I.legal/6)+(started()?1:0), p = preds[`${M.cur+1}-${o}`], el = $('#track');
-  if (result && Date.now()-result.at<6000){
-    const {p:r, over} = result; el.hidden = false; el.className = `track w${r.pts}`;
-    el.innerHTML = `<div class="row"><div><b>${r.pts===10?'Spot on!':r.pts===3?'So close!':'Missed this one'}</b><div class="dim">Over ${over} went for ${r.actual}. You picked ${BUCKETS[r.bucket]}.</div></div><span class="big">+${r.pts}</span></div>`;
-    return;
-  }
+  const won = result && Date.now()-result.at<6000 ? result : null;
+  $('#me').className = 'me-card' + (won ? ' w'+won.p.pts : '');
+  if (won) $('#pChase').textContent = `${won.p.pts===10?'Spot on! +10':won.p.pts===3?'So close! +3':'No points'}. Over ${won.over} went for ${won.p.actual}.`;
   el.hidden = !p || !started(); if (el.hidden){ el.innerHTML = ''; return; }
   const runs = I.cur.reduce((a,b) => a+b.runs,0), lo = [0,6,11][p.bucket], hi = [5,10,99][p.bucket];
   const say = runs>hi ? `Gone past ${BUCKETS[p.bucket]}` : runs<lo ? `Needs ${lo-runs} more` : p.bucket===2 ? 'You have it!' : 'On track, hold on!';
@@ -565,7 +566,7 @@ function renderPredict(){
   if (!isLive()) return;
   const o = openOver(), mine = preds[`${M.cur+1}-${o}`], open = o<=20;
   const all = standings(), at = all.findIndex(x => x.me), up = all[at-1];
-  setNum($('#pPts'), myPts, true); setNum($('#pRank'), `${at+1} of ${all.length}`, true);
+  setNum($('#pPts'), myPts, true, 0); setNum($('#pRank'), `${at+1} of ${all.length}`, true, 0);
   $('#pBar').style.width = up ? `${Math.max(4,Math.min(100,myPts/(up.pts+1)*100))}%` : '100%';
   $('#pChase').textContent = up ? `${plural(up.pts-myPts+1,'point')} to pass ${up.name}` : `You're in the lead. Stay there!`;
   $('#predTitle').textContent = open ? `How many runs in over ${o}?` : 'No more overs this innings';
@@ -715,7 +716,7 @@ setInterval(() => {
   if (tab==='predict') renderPredict(); if (tab==='ranks') renderRanks();
   if (b.sum && result?.over===b.sum.over && Date.now()-result.at<500 && isLive()){
     if (tab!=='predict') { if (!b.wicket) toast(result.p.pts ? `You won ${result.p.pts} points` : 'No points this time', `Over ${b.sum.over} went for ${b.sum.runs}.`); }
-    else if (result.p.pts===10) burst($('#track'), $('#track .big'), 150);
+    else if (result.p.pts===10) burst($('#me'), $('#pPts'), 100);
   }
   if (b.wicket||b.bat===6) setTimeout(() => botChat(b.wicket ? pick(['Huge wicket!','What a ball']) : pick(['Massive hit','Do that again!'])), 900);
 }, 3000);
