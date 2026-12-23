@@ -49,7 +49,7 @@ async function server(bus: Bus = noBus) {
   };
 }
 const bowl = (ballMs: number, ...tell: ((b: SavedBall) => void)[]) =>
-  startEngine({ matchId: ID, ballMs, onBall: (b) => tell.forEach((t) => t(b)), onError: fail });
+  startEngine({ matchId: ID, ballMs, library: async () => [], onBall: (b) => tell.forEach((t) => t(b)), onError: fail });
 
 async function fan(host: string, since?: number) {
   const ws = new WebSocket(`ws://${host}/ws?matchId=${ID}${since === undefined ? '' : `&since=${since}`}`);
@@ -86,6 +86,27 @@ test('contract: matches, balls after a seq, and errors', async () => {
   assert.equal((await s.get(`/api/matches/${ID}/balls?since=abc`)).status, 400);
   assert.equal((await s.get('/api/matches/nope/balls?since=0')).status, 404);
   assert.equal((await s.get('/api/matches/nope')).status, 404);
+  await s.close();
+});
+
+test('contract: ask the match', async () => {
+  const s = await server();
+  const engine = bowl(1, (b) => s.hub.receive(b));
+  const watcher = await fan(s.host, 0);
+  await until(() => watcher.last() >= 12);
+  await engine.stop();
+  const ask = (question: unknown, id = ID) => fetch(`http://${s.host}/api/matches/${id}/ask`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }) });
+  const res = await ask('What is the score?');
+  assert.equal(res.status, 200);
+  const { answer } = await res.json() as { answer: string }, last = watcher.balls.at(-1)!;
+  assert.ok(answer.includes(`${last.totalRuns}/${last.totalWickets}`), answer);
+  assert.equal((await ask('')).status, 400);
+  assert.equal((await ask('x'.repeat(201))).status, 400);
+  assert.equal((await ask('score', 'nope')).status, 404);
+  assert.equal((await ask('Something only the AI could sort')).status, 503);   // no AI in tests
+  let limited = 0;
+  for (let i = 0; i < 20; i++) if ((await ask('score')).status === 429) limited++;
+  assert.ok(limited > 0, 'one person cannot use up the free AI limit');
   await s.close();
 });
 

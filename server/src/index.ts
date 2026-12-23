@@ -1,3 +1,4 @@
+import { createAsk, providersFromEnv } from './ai/llm.ts';
 import { buildApp } from './app.ts';
 import { noBus, redisBus } from './bus.ts';
 import { pool } from './db.ts';
@@ -8,8 +9,8 @@ import { attachWebSockets } from './ws.ts';
 
 await migrate();
 const hubs = new Map<string, Hub>();
-const app = buildApp({ logger: true, hubs });
 const onError = (err: unknown) => app.log.error(err);
+const app = buildApp({ logger: true, hubs, ask: createAsk(providersFromEnv(), onError) });
 
 const bus = process.env.REDIS_URL ? redisBus(process.env.REDIS_URL, onError) : noBus;
 const demo = new Hub('demo', bus, onError);

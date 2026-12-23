@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
+import { answer } from './ai/ask.ts';
+import { AiUnavailable, type Ask } from './ai/llm.ts';
 import { ballsAfter, loadMatch } from './balls.ts';
 import { pool } from './db.ts';
 import type { Hub } from './hub.ts';
+import { limiter } from './limit.ts';
 import { parseSince } from './ws.ts';
 
 interface MatchRow { id: string; name: string; teamA: string; teamB: string }
@@ -24,7 +27,9 @@ function scorecard(matchId: string) {
   return value;
 }
 
-export async function matchRoutes(app: FastifyInstance, { hubs }: { hubs: Map<string, Hub> }) {
+export async function matchRoutes(app: FastifyInstance, { hubs, ask }: { hubs: Map<string, Hub>; ask: Ask }) {
+  const mayAsk = limiter(15, 60_000);   // per person, so nobody can use up the free AI limit for everyone
+
   app.get('/api/matches', async () => ({ matches: await listMatches() }));
 
   app.get<{ Params: { id: string } }>('/api/matches/:id', async (req, reply) => {
@@ -39,5 +44,19 @@ export async function matchRoutes(app: FastifyInstance, { hubs }: { hubs: Map<st
     const hub = hubs.get(req.params.id);
     if (!hub) return reply.code(404).send({ error: 'Match not found' });
     return reply.type('application/json; charset=utf-8').send(`{"balls":[${hub.after(since ?? 0).join()}]}`);   // the balls are JSON already
+  });
+
+  app.post<{ Params: { id: string }; Body: { question: string } }>('/api/matches/:id/ask', {
+    schema: { body: { type: 'object', required: ['question'], properties: { question: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' } } } },
+  }, async (req, reply) => {
+    const { id } = req.params;
+    if (!hubs.has(id)) return reply.code(404).send({ error: 'Match not found' });
+    if (!mayAsk(req.ip)) return reply.code(429).send({ error: 'That is a lot of questions. Please wait a minute.' });
+    try {
+      return { answer: await answer(ask, req.body.question, () => loadMatch(pool, id)) };
+    } catch (err) {
+      if (!(err instanceof AiUnavailable)) throw err;
+      return reply.code(503).send({ error: 'Ask is busy right now. Please try again in a minute.' });
+    }
   });
 }
