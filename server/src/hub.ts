@@ -1,0 +1,103 @@
+import type { Duplex } from 'node:stream';
+import type { WebSocket } from 'ws';
+import { ballsAfter, lastBall, type SavedBall } from './balls.ts';
+import type { Bus } from './bus.ts';
+import { pool } from './db.ts';
+
+const KEEP = 20_000;         // more than the engine ever stores (about 18,000 balls), and only about 6 MB
+const BATCH = 500;           // replayed balls sent to a fan in one go
+const TOO_SLOW = 1_000_000;  // bytes waiting for one fan before we drop them. They reconnect and catch up
+const CHECK_MS = 500;
+const QUIET_MS = 3000;
+
+/** Sends every ball of one match to every fan connected to this server, in order and exactly once. */
+export class Hub {
+  readonly matchId: string;
+  #bus: Bus;
+  #onError: (err: unknown) => void;
+  #fans = new Set<WebSocket>();
+  #last = 0;                                        // seq of the newest ball sent to live fans
+  #balls: string[] = [];                            // every stored ball, already written as JSON. The newest is #last
+  #lastAt = 0;
+  #reading: Promise<void> | null = null;
+  #timer: NodeJS.Timeout | undefined;
+
+  constructor(matchId: string, bus: Bus, onError: (err: unknown) => void) {
+    this.matchId = matchId;
+    this.#bus = bus;
+    this.#onError = onError;
+  }
+
+  async start() {
+    this.#last = Math.max(0, ((await lastBall(pool, this.matchId))?.seq ?? 0) - KEEP);
+    await this.#read();   // fills #balls
+    this.#bus.subscribe(this.matchId, (ball) => this.receive(ball));
+    // Safety net: read the database when Redis is not connected, or when it has gone quiet.
+    this.#timer = setInterval(() => {
+      if (!this.#bus.ready() || Date.now() - this.#lastAt > QUIET_MS) void this.#read().catch(this.#onError);
+    }, CHECK_MS);
+  }
+
+  stop() {
+    clearInterval(this.#timer);
+    for (const fan of this.#fans) fan.close(1001, 'Server restarting');
+  }
+
+  /** A new ball from this server's engine or from Redis. It is always in the database already. */
+  receive(ball: SavedBall) {
+    if (ball.seq <= this.#last) return;                                          // already sent
+    if (ball.seq === this.#last + 1) this.#send(ball);
+    else void this.#read().catch(this.#onError);                                 // we missed some, so read them all
+  }
+
+  /** Every ball after `since`, ready to send. */
+  after(since: number): string[] {
+    const oldest = this.#last - this.#balls.length;   // seq just before the first ball we hold
+    return this.#balls.slice(Math.max(0, since - oldest));
+  }
+
+  /** Without `since`, a fan starts from the next live ball. With it, they first get every ball they missed. */
+  async join(fan: WebSocket, socket: Duplex, since: number | null) {
+    if (since !== null && since > this.#last) await this.#read();   // this server may be a moment behind
+    let sent = Math.min(since ?? this.#last, this.#last);
+    while (sent < this.#last) {
+      const end = this.#last, missed = this.after(sent), batch = missed.slice(0, BATCH);
+      const delivered = new Promise((resolve) => {
+        socket.cork();                                              // one network write for the whole batch
+        batch.forEach((json, i) => fan.send(json, i === batch.length - 1 ? resolve : undefined));
+        socket.uncork();
+      });
+      sent = end - missed.length + batch.length;
+      if (sent === end) break;                                      // caught up. No waiting from here on, so no ball can slip in between
+      await delivered;                                              // let live balls and other fans go in between
+      if (fan.readyState !== fan.OPEN) return;
+    }
+    if (fan.readyState !== fan.OPEN) return;
+    this.#fans.add(fan);
+    fan.once('close', () => this.#fans.delete(fan));
+  }
+
+  #send(ball: SavedBall) {
+    const json = JSON.stringify(ball);   // once per ball, not once per fan
+    this.#last = ball.seq;
+    this.#lastAt = Date.now();
+    this.#balls.push(json);
+    if (this.#balls.length > KEEP) this.#balls.shift();
+    for (const fan of this.#fans) {
+      if (fan.bufferedAmount > TOO_SLOW) fan.terminate();
+      else fan.send(json);
+    }
+  }
+
+  /** Reads and sends everything after the last ball we have. Calls made while it runs share the same read. */
+  #read(): Promise<void> {
+    this.#reading ??= (async () => {
+      try {
+        for (const ball of await ballsAfter(pool, this.matchId, this.#last)) if (ball.seq > this.#last) this.#send(ball);
+      } finally {
+        this.#reading = null;
+      }
+    })();
+    return this.#reading;
+  }
+}
