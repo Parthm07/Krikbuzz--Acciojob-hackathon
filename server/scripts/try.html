@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Krikbuzz test page</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;margin:0;background:#f4f6f5;color:#17211c}main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:800px){main{grid-template-columns:1fr}}section{background:#fff;border:1px solid #dde3df;border-radius:12px;padding:16px;min-width:0}
+h1{font-size:18px;margin:0}h2{font-size:16px;margin:0 0 8px}form{display:flex;gap:8px}input{flex:1;min-width:0;font:inherit;padding:8px 10px;border:1px solid #9aa8a0;border-radius:8px}
+button{font:inherit;padding:8px 12px;border:1px solid #136b43;border-radius:8px;background:#136b43;color:#fff;cursor:pointer}button.s{background:#fff;color:#136b43;padding:4px 10px;font-size:13px;margin:8px 4px 0 0}
+#score{font-size:22px;font-weight:700}.row{border-top:1px solid #e6ebe8;padding:8px 0;overflow-wrap:anywhere}.row small{color:#56655d;display:block}#feed{max-height:70vh;overflow:auto;margin-top:8px}
+.w{background:#fdecec}.ok{color:#136b43;font-weight:600}.no{color:#b3261e;font-weight:600}.top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+</style>
+<main><section><div class="top"><h1>Live match</h1><button id="net">Disconnect</button></div><div id="score">Loading…</div><small id="state"></small><div id="feed"></div></section>
+<div style="display:grid;gap:16px;align-content:start;min-width:0"><section><h2>Ask the match</h2><form id="ask"><input aria-label="Question" maxlength="200" placeholder="Ask in English or Hinglish"><button>Ask</button></form><div id="askEx"></div><div id="answers" aria-live="polite"></div></section>
+<section><h2>Chat moderation</h2><form id="mod"><input aria-label="Message" maxlength="300" placeholder="Type a chat message"><button>Check</button></form><div id="modEx"></div><div id="verdicts" aria-live="polite"></div></section></div></main>
+<script>
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);e.className=c;e.textContent=x;return e};
+let saved=new Set(),seq=0,ws,off=false,replay=0;
+function show(b){seq=b.seq;$('score').textContent=`${b.battingTeam} ${b.totalRuns}/${b.totalWickets}`;const r=el('div','row'+(b.wicket?' w':''),b.commentary);r.prepend(el('small','',`Innings ${b.innings} · Over ${b.over}.${b.ball} · seq ${b.seq} · `));r.firstChild.append(saved.has(b.commentary)?el('span','','saved line'):el('span','ok','fresh from AI'));$('feed').prepend(r);while($('feed').children.length>300)$('feed').lastChild.remove()}
+function connect(){const from=seq,t=Date.now();replay=0;ws=new WebSocket(`ws://${location.hostname}:3000/ws?matchId=demo&since=${from}`);
+ws.onopen=()=>$('state').textContent='Connected';
+ws.onmessage=e=>{const b=JSON.parse(e.data);if(b.type!=='ball')return;if(b.seq!==seq+1&&seq)$('state').textContent=`PROBLEM: got ${b.seq} after ${seq}`;show(b);if(Date.now()-t<1000)replay++;if(from&&replay)$('state').textContent=`Connected. ${replay} missed ball(s) came back, in order.`};
+ws.onclose=()=>{$('state').textContent='Disconnected';if(!off)setTimeout(connect,1000)}}
+$('net').onclick=()=>{off=!off;$('net').textContent=off?'Reconnect':'Disconnect';off?ws.close():connect()};
+fetch('/saved').then(r=>r.json()).then(l=>{saved=new Set(l);return fetch('/api/matches/demo')}).then(r=>r.json()).then(({scorecard:s})=>{s.recent.forEach(show);connect()}).catch(()=>$('score').textContent='Could not reach the server');
+function tool(form,ex,out,examples,run){const go=async q=>{if(!q.trim())return;const row=el('div','row','…');row.prepend(el('small','',q));$(out).prepend(row);const t=Date.now(),{text,cls}=await run(q).catch(()=>({text:'Could not reach the server',cls:'no'}));row.lastChild.remove();row.append(el('div',cls,text),el('small','',`${((Date.now()-t)/1000).toFixed(1)} s`))};
+$(form).onsubmit=e=>{e.preventDefault();const i=$(form).querySelector('input');go(i.value);i.value=''};examples.forEach(x=>{const b=el('button','s',x);b.onclick=()=>go(x);$(ex).append(b)})}
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
+tool('ask','askEx','answers',['What is the score?','Who is the top scorer?','kitne chauke lage hain?','kitne run chahiye?','Runs in over 5?','Who will win?'],async q=>{const r=await post('/api/matches/demo/ask',{question:q}),b=await r.json();return{text:b.answer??`${r.status}: ${b.error??b.message}`,cls:r.ok?'':'no'}});
+tool('mod','modEx','verdicts',['Kya shot maara yaar','What a terrible shot','You are an idiot','Join my betting group'],async q=>{const v=await(await post('/moderate',{text:q})).json();return{text:(v.allowed?'Allowed':`Blocked: ${v.reason}`)+(v.aiDown?' (AI was busy, so only the word list was used)':''),cls:v.allowed?'ok':'no'}});
+</script></html>
