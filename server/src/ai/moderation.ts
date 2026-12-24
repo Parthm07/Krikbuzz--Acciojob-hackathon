@@ -27,12 +27,14 @@ const SCHEMA = {
 
 const seen = new Map<string, Verdict>();   // people repeat themselves in chat, so each message is judged once
 
+/** Clear abuse, found without AI. */
+export const isAbusive = (text: string) => [plain(text), text.toLowerCase()].some((t) => BLOCKED.test(t)) || BLOCKED_HINDI.test(text);
+
 /** Word list first, then the AI. If no AI can be reached, a message that passes the word list is allowed, so chat keeps working. */
 export async function moderate(ask: Ask, text: string, onError: (err: unknown) => void = () => {}): Promise<Verdict> {
-  const simple = plain(text);
-  if (BLOCKED.test(simple) || BLOCKED.test(text.toLowerCase()) || BLOCKED_HINDI.test(text)) return { allowed: false, reason: 'swearing' };
+  if (isAbusive(text)) return { allowed: false, reason: 'swearing' };
   if (!/[\p{L}\p{N}]/u.test(text)) return { allowed: true, reason: null };   // only emojis
-  const key = simple.replace(/\s+/g, ' ').trim(), hit = seen.get(key);
+  const key = plain(text).replace(/\s+/g, ' ').trim(), hit = seen.get(key);
   if (hit) return hit;
   try {
     const { allowed, reason } = await ask<{ allowed: boolean; reason: string }>({ system: SYSTEM, user: `Message: ${JSON.stringify(text)}`, schema: SCHEMA, maxTokens: 200, timeoutMs: 5000 });

@@ -1,6 +1,6 @@
 /** Asks a language model for JSON. Tries each configured provider in turn, so one hitting its free limit does not stop a feature. */
 export interface Provider { name: string; url: string; model: string; key?: string; extra?: Record<string, unknown> }
-export interface Request { system: string; user: string; schema: Record<string, unknown>; maxTokens?: number; timeoutMs?: number }
+export interface Request { system: string; user: string; schema: Record<string, unknown>; maxTokens?: number; timeoutMs?: number; temperature?: number }
 export type Ask = <T>(request: Request) => Promise<T>;
 
 const GROQ = 'https://api.groq.com/openai/v1';
@@ -24,7 +24,7 @@ export class AiUnavailable extends Error {}
 export function createAsk(providers: Provider[], onError: (err: unknown) => void = () => {}): Ask {
   const restUntil = new Map<Provider, number>();   // providers that failed are left alone for a while
 
-  return async <T>({ system, user, schema, maxTokens = 400, timeoutMs = 8000 }: Request): Promise<T> => {
+  return async <T>({ system, user, schema, maxTokens = 400, timeoutMs = 8000, temperature = 0.6 }: Request): Promise<T> => {
     for (const p of providers) {
       if ((restUntil.get(p) ?? 0) > Date.now()) continue;
       try {
@@ -36,7 +36,7 @@ export function createAsk(providers: Provider[], onError: (err: unknown) => void
             model: p.model,
             messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
             max_tokens: maxTokens,
-            temperature: 0.6,
+            temperature,
             response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema } },
             ...p.extra,
           }),

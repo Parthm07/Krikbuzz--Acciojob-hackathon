@@ -2,7 +2,7 @@
   "name": "krikbuzz-live",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": { "node": ">=24.10" },
   "workspaces": ["server", "web"],
   "scripts": {
     "db:up": "docker compose up -d --wait",

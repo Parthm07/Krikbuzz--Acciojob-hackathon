@@ -9,7 +9,6 @@
     "typecheck": "tsc",
     "fans": "node scripts/fans.ts",
     "library": "node --env-file-if-exists=../.env scripts/library.ts",
-    "try": "node --env-file-if-exists=../.env scripts/try.ts",
     "test": "node --env-file-if-exists=../.env --test \"test/*.test.ts\""
   },
   "dependencies": {

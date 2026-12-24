@@ -2,13 +2,13 @@
 
 A real-time cricket match centre.
 
-- `server/` Fastify API and WebSocket hub (TypeScript, run directly by Node 24+)
+- `server/` Fastify API and WebSocket hub (TypeScript, run directly by Node 24.10+)
 - `web/` React app (Vite)
 - `mockup/` clickable design, open `index.html` in a browser
 
 ## Run it
 
-Needs Node 24+ and Docker.
+Needs Node 24.10+ and Docker.
 
 ```sh
 npm install
@@ -23,7 +23,6 @@ npm run dev:web      # http://localhost:5173, in a second terminal
 ```sh
 npm run typecheck
 npm test             # needs the database and Redis running
-npm run try -w server    # a test page for the feed, Ask and moderation at http://localhost:4000
 npm run fans -w server -- http://localhost:3000 50 30   # 50 fans for 30 seconds, also works on a live link
 ```
 
@@ -61,10 +60,13 @@ The library is not in Git, because it holds the results of matches that fans wil
 
 **Ask the match** (`ai/ask.ts`, `POST /api/matches/:id/ask`)
 
-- The AI only works out what is being asked, such as "top scorer" or "runs in over 5". It never sees the score and never writes the answer.
-- Code looks up the answer in the saved balls and writes the sentence, so a number cannot be invented.
-- Anything the data cannot answer gets a fixed refusal. Player names must really be in the question.
-- Common questions need no AI. Others need it once. Each person can ask 15 questions a minute.
+1. The AI is told how the tables are laid out (`ai/tables.ts`), never what is in them. It returns a query and a sentence with gaps, such as `{player} has {runs} runs`.
+2. The query runs in a process of its own (`ai/query-process.ts`) on an in-memory copy of this match only. It can only read, holds no users or keys, and is stopped after 2 seconds.
+3. Code fills the gaps from the rows. The AI never sees or writes a number.
+
+Guardrails: predictions and abuse are refused before the AI is asked. A sentence with its own numbers, a player the question did not name, or a result written into the query is rejected. The AI gets one chance to fix a mistake, then the question is refused. Mistakes are logged. Usual questions need no AI, others need it once, and each person can ask 15 a minute.
+
+"Best player" goes by points: runs, 1 per four, 2 per six, 25 per wicket and 10 per catch.
 
 **Moderation** (`ai/moderation.ts`) will be used by chat.
 

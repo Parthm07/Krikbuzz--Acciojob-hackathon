@@ -53,7 +53,7 @@ export async function matchRoutes(app: FastifyInstance, { hubs, ask }: { hubs: M
     if (!hubs.has(id)) return reply.code(404).send({ error: 'Match not found' });
     if (!mayAsk(req.ip)) return reply.code(429).send({ error: 'That is a lot of questions. Please wait a minute.' });
     try {
-      return { answer: await answer(ask, req.body.question, () => loadMatch(pool, id)) };
+      return { answer: await answer(ask, req.body.question, () => loadMatch(pool, id), (problem) => req.log.warn({ problem }, 'Ask: the AI made a mistake')) };
     } catch (err) {
       if (!(err instanceof AiUnavailable)) throw err;
       return reply.code(503).send({ error: 'Ask is busy right now. Please try again in a minute.' });
