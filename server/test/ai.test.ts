@@ -111,8 +111,19 @@ test('one result is a sentence, and several are a heading with a list', async ()
   assert.match(text, new RegExp(`^${outcomes.length} balls so far\\nInnings 1\\n• Over 1, ball 1: `));
   assert.ok(text.endsWith(`and ${outcomes.length - 12} more`));   // the count is the real one, not the 12 shown
   await assert.doesNotReject(answer(says(plan('SELECT player_out, over FROM balls', '{player_out}', 'No wickets.')), 'Everyone out?', read).then((a) => assert.equal(a, REFUSAL)));   // never a list with rows missing
-  const numbered = plan('SELECT seq, over, ball, total FROM balls WHERE total > 3 ORDER BY seq', 'x {total}', 'None.', '{count} found', '{seq}: Over {over}, ball {ball}: {total}');
-  assert.equal(await answer(says(numbered), 'Show the big hits', read), '2 found\n• Over 1, ball 1: 6\n• Over 1, ball 3: 4');   // no internal numbers
+  assert.match(planProblem(plan('SELECT seq, review FROM balls', '{review}', 'x', 'Reviews', '{seq}: {review}'), 'q')!, /seq/);   // our own ball number means nothing to a fan
+  assert.match(planProblem(plan('SELECT over FROM balls', 'Over {over}'), 'q')!, /innings/);
+  const whole = async () => saved(newMatch(2), outcomes);
+  const noAi = async () => { throw new Error('the AI was asked'); };
+  for (const [question, count] of [['What were the DRS reviews?', outcomes.filter((o) => o.review).length], ['Fall of wickets', outcomes.filter((o) => o.wicket).length]] as const) {
+    const lines = (await answer(noAi, question, whole)).split('\n');
+    if (count > 1) assert.ok(lines[0]!.startsWith(`${count} `) && lines.some((l) => /^• .+[:,] .+/.test(l)), lines.join('\n'));
+    assert.equal(lines.length > 1, count > 1);
+  }
+  for (const q of ['Which over had the most runs?', 'Who is the best player so far?', 'What is the biggest partnership?']) assert.match(await answer(noAi, q, whole), /\d/);
+  const catchers = plan('SELECT player, points FROM players WHERE points > 0', '{player}: {points}', 'None.', '{count} catches taken');
+  assert.match(await answer(says(catchers), 'Who took catches?', whole), /^Catches taken\n/);   // rows here are players, so their number is not shown
+  assert.match(planProblem(plan('SELECT innings, runs FROM balls WHERE runs = 4 AND extras = 0', '{runs}'), 'List the fours')!, /no-ball/);
   const lazy = { ...plan('SELECT over, ball, total, innings FROM balls WHERE total > 3 ORDER BY seq', 'unused'), answer: '', item: 'Over {over} of innings {innings}: {total}\nOver {over}: {total}' };
   assert.equal(await answer(says(lazy), 'Which were fours or more?', read), '2 found\n• Over 1: 6\n• Over 1: 4');
   assert.match(planProblem(plan('SELECT runs FROM innings', '{runs}', 'x', '{runs} runs'), 'q')!, /heading/);

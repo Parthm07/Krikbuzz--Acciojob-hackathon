@@ -23,7 +23,7 @@ Teams: ${TEAMS.map((t) => `${t.name} (${t.players.join(', ')})`).join('; ')}.
 Return:
 - can_answer: false for predictions, the future, opinions, other matches, records, real cricketers, weather, anything not in the tables, and anything that is not a question about this match. Then leave the rest empty.
 - sql: one SELECT. Search the whole match, both innings, unless the question says "this innings" or "now" (current = 1), or a certain innings. Never add an innings filter just because a player or team is named. Find a player with player LIKE '%Rao%'.
-  Return every column the answer uses, always with the player, team or innings it is about, and with the names used in the gaps. For the best or most, keep ties: WHERE x = (SELECT max(x) ...). An over is one innings and over: group by both and also return the innings and bowler. For the last few balls use ORDER BY seq DESC LIMIT and return the commentary. List events in the order they happened, ORDER BY seq, except the last few. Never put your own text or made up numbers in the results. Filter on what the question asks and nothing more: every DRS review is review IS NOT NULL. Never join a table to itself. If the tables do not hold the answer directly, can_answer is false.
+  Return every column the answer uses, always with the player, team or innings it is about, and with the names used in the gaps. For the best or most, keep ties: WHERE x = (SELECT max(x) ...). Whenever you return over, also return innings, because both innings have the same over numbers. An over is one innings and over: group by both and also return the innings and bowler. For the last few balls use ORDER BY seq DESC LIMIT and return the commentary. List events in the order they happened, ORDER BY seq, except the last few. Never put your own text or made up numbers in the results. Filter on what the question asks and nothing more: every DRS review is review IS NOT NULL. A four is runs = 4 and a six is runs = 6, also off a no-ball, so never filter fours or sixes on extras. Never join a table to itself. If the tables do not hold the answer directly, can_answer is false.
 Always fill in answer, heading, item and empty, all four, because you do not know how many rows there are. Braces belong only in answer, heading and item, never in sql.
 - answer: used when one row is found. One short, friendly sentence with column names in braces, such as "{player} has {runs} runs off {balls} balls." Include useful extra facts. Every fact must be a gap: write no numbers, player names or team names yourself unless the question has them. Give every column a clear name with AS. Write "over {over} of innings {innings}", never "{over}th". For "best player" say it is by points: "{player} is the best player by points, with {points}: {runs} runs, {wickets} wickets and {catches} catches."
 - heading and item: used when several rows are found. They are shown as a list, grouped by innings if the rows have an innings column.
@@ -47,12 +47,19 @@ const runRate = plan(`SELECT team, run_rate ${NOW}`, '{team} are scoring at {run
 const sixes = plan('SELECT team, sixes, fours FROM innings ORDER BY innings', '{team}: {sixes} sixes and {fours} fours', undefined, 'Boundaries');
 const lastWicket = plan('SELECT player_out, wicket, bowler, team_runs, team_wickets FROM balls WHERE wicket IS NOT NULL ORDER BY seq DESC LIMIT 1', 'The last wicket was {player_out}, {wicket}, with {bowler} bowling. The score was {team_runs}/{team_wickets}.', 'No wicket has fallen yet.');
 const chase = plan(`SELECT team, runs_needed, balls_left, target ${NOW} AND target IS NOT NULL`, '{team} need {runs_needed} runs from {balls_left} balls. The target is {target}.', 'There is no target yet. It is still the first innings.');
+const reviews = plan('SELECT innings, over, ball, batter, bowler, review FROM balls WHERE review IS NOT NULL ORDER BY seq', 'One DRS review so far: over {over}, ball {ball} of innings {innings}, {batter} against {bowler}, {review}.', 'There has been no DRS review yet.', '{count} DRS reviews so far', 'Over {over}, ball {ball}: {batter} against {bowler}, {review}');
+const wickets = plan('SELECT innings, over, ball, player_out, wicket, team_runs, team_wickets FROM balls WHERE wicket IS NOT NULL ORDER BY seq', 'One wicket so far: {player_out}, {wicket}, in over {over} of innings {innings}. The score was {team_runs}/{team_wickets}.', 'No wicket has fallen yet.', '{count} wickets so far', '{team_runs}/{team_wickets}: {player_out}, {wicket}, over {over}');
+const bigOver = plan('SELECT innings, over, bowler, sum(total) AS runs FROM balls GROUP BY innings, over HAVING sum(total) = (SELECT max(r) FROM (SELECT sum(total) AS r FROM balls GROUP BY innings, over))', 'The biggest over was over {over} of innings {innings}: {runs} runs off {bowler}.', undefined, '{count} overs share the most runs', 'Over {over}: {runs} runs off {bowler}');
+const bestPlayer = plan('SELECT player, points, runs, wickets, catches FROM players WHERE points = (SELECT max(points) FROM players)', '{player} is the best player by points, with {points}: {runs} runs, {wickets} wickets and {catches} catches.', undefined, '{count} players share the most points', '{player}: {points} points');
+const partnership = plan('SELECT innings, batter_1, batter_2, runs, balls FROM partnerships WHERE runs = (SELECT max(runs) FROM partnerships)', 'The biggest partnership is {runs} runs off {balls} balls, by {batter_1} and {batter_2} in innings {innings}.', undefined, '{count} partnerships share the most runs', '{batter_1} and {batter_2}: {runs} off {balls} balls');
 
 /** A plan does not change with the score, so each question needs the AI only once. The usual ones need no AI at all. */
 const known = new Map<string, Plan | null>([
   ['what is the score', score], ['score', score], ['who is the top scorer', topScorer], ['who has the most wickets', bestBowler], ['who is the best bowler', bestBowler],
   ['what is the run rate', runRate], ['how many sixes', sixes], ['how many sixes have been hit', sixes], ['how was the last wicket taken', lastWicket], ['who got out last', lastWicket],
-  ['how many runs are needed', chase],
+  ['how many runs are needed', chase], ['what were the drs reviews', reviews], ['what are the drs reviews', reviews], ['show the drs reviews', reviews], ['drs reviews', reviews], ['drs', reviews],
+  ['which over had the most runs', bigOver], ['most expensive over', bigOver], ['who is the best player so far', bestPlayer], ['who is the best player', bestPlayer], ['best player', bestPlayer], ['what is the biggest partnership', partnership],
+  ['how did the wickets fall', wickets], ['fall of wickets', wickets], ['show all wickets', wickets], ['wickets', wickets],
 ]);
 const normal = (q: string) => q.toLowerCase().replace(/[^\p{L}\p{M}\p{N}. ]/gu, '').replace(/what's|whats/g, 'what is').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
 
@@ -62,6 +69,9 @@ const hasGap = (text: string) => /\{\w+\}/.test(text);
 export function planProblem({ sql, answer, heading, item, empty }: Plan, question: string): string | null {
   const asked = question.toLowerCase(), own = `${`${answer} ${heading} ${item}`.replace(/\{\w+\}/g, ' ')} ${empty}`;
   if (!hasGap(answer) && !hasGap(item)) return 'answer and item are empty. Fill in both, with gaps such as {player}: {runs} runs';
+  if (/\{seq\}/.test(answer + item)) return 'fans do not know seq. Return innings, over, ball, batter and bowler, and say "Over {over}, ball {ball}: {batter} against {bowler}"';
+  if (/\{over\}/.test(answer + item) && !/innings/i.test(sql)) return 'both innings have the same over numbers. Also return the innings column';
+  if (/\bruns\s*=\s*[46]\b/i.test(sql) && /\bextras\s*=\s*0|\bextra_type\s+is\s+null/i.test(sql) && !/no.?ball/i.test(question)) return 'a four or six off a no-ball counts too. Do not filter on extras';
   if (/\{(?!count\})/.test(heading)) return 'heading may only use the gap {count}';
   for (const [n] of own.matchAll(/\d+(\.\d+)?/g)) if (!asked.includes(n)) return `answer may not contain the number ${n}. Use a gap`;
   for (const [n] of own.matchAll(NUMBER_WORD)) if (!asked.includes(n.toLowerCase()) && !empty.includes(n)) return `answer may not contain "${n}". Use a gap`;
@@ -77,13 +87,10 @@ function madeUp(rows: Row[], sql: string, data: Table[]): boolean {
 }
 
 const singular = (text: string) => text.replace(/(?<![\d.])1 (?:(run|wicket|ball|four|wkt|over)s|(six|catch)es)\b/g, (_, a, b) => `1 ${a ?? b}`);
-const noSeq = (text: string) => text.replace(/(\bseq )?\{seq\}[:,.]?\s*/gi, '');
 const SHOWN = 12;   // longer lists end with "and 5 more"
 
 /** One row becomes a sentence. Several become a heading and a list, one line each, grouped by innings. */
-function write(plan: Plan, rows: Row[]): string | null {
-  // seq is our own ball number and means nothing to a fan
-  const { answer, heading, item } = { ...plan, answer: noSeq(plan.answer), item: noSeq(plan.item) };
+function write({ answer, heading, item }: Plan, rows: Row[]): string | null {
   // The AI often writes only the one it expects to need, so each can stand in for the other. The list adds the innings itself.
   const text = rows.length > 1 ? (hasGap(item) ? item : answer).replace(/(,? ?\b(of|in) )?\binnings \{innings\}[:,]?\s*/i, (part, joined) => (joined ? (/[:,]\s*$/.test(part) ? ': ' : ' ') : '')).replace(/\s+([:,.])/g, '$1') : hasGap(answer) ? answer : item;
   const fill = (row: Row) => singular(text.trim().split('\n')[0]!.replace(/\{(\w+)\}/g, (_, name: string) => {
@@ -128,6 +135,8 @@ export async function answer(ask: Ask, question: string, read: () => Promise<{ m
     });
     const remember = (value: Plan | null) => { if (known.size < 5000) known.set(key, value); };
     if (reply.can_answer !== true) { remember(null); return REFUSAL; }
+    // {count} counts rows. That is only the right number when each row is one ball: 5 rows of catchers can be 7 catches.
+    if (!/\bfrom balls\b/i.test(reply.sql) || /\b(group by|distinct|join)\b/i.test(reply.sql)) reply.heading = reply.heading.replace(/\{count\}\s*/g, '').replace(/^./, (c) => c.toUpperCase());
     problem = planProblem(reply, question) ?? '';
     if (!problem) {
       try {
