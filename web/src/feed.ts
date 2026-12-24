@@ -1,0 +1,170 @@
+import { matchOver, newMatch, play, type Ball, type Match } from '../../server/src/scorer.ts';   // the same scoring rules as the server
+
+export type LiveBall = Ball & { type: 'ball'; seq: number; at: string; commentary: string };
+export type Status = 'loading' | 'error' | 'live' | 'offline' | 'connecting' | 'syncing';
+export interface State {
+  status: Status;
+  match: Match | null;
+  balls: LiveBall[];               // newest first
+  arrived: 'live' | 'replay' | null;   // how the newest ball came, which decides its animation
+  reviewing: boolean;              // a DRS decision is being held back for a moment
+  marks: Record<number, string>;   // notes in the feed, shown above the ball with this seq
+  missed: { balls: LiveBall[]; long: boolean } | null;   // what came back after the last disconnect
+  updatedAt: number;
+}
+
+const ID = 'demo';
+const BALL_MS = 2500;       // how often the server bowls
+const REVIEW_MS = 1400;     // shorter than BALL_MS, so the next ball is never late
+const COLLECT_MS = 400;     // missed balls all arrive at once. This is long enough to have them all
+const SILENT_MS = 10_000;   // no ball for this long means the connection is dead, even if it looks open
+const KEEP = 400;
+/* After a disconnect the server sends every missed ball at once, in order. Only the screen is paced:
+   - fewer than 3 overs missed: they play back quickly, reaching live in about 15 seconds
+   - 3 overs or more: the feed fills at once and a summary is shown
+   New balls keep joining the queue, so to clear n balls in CATCH_UP ms each one gets this long: */
+const CATCH_UP = 15_000, SLOWEST = 1500, SUMMARY_FROM = 18;   // 18 legal balls = 3 overs
+const paceFor = (n: number) => Math.min(SLOWEST, CATCH_UP * BALL_MS / (n * BALL_MS + CATCH_UP));
+
+/** Keeps the live match on this phone. It loads the scorecard once, then applies each ball as it arrives. */
+export class Feed {
+  state: State = { status: 'loading', match: null, balls: [], arrived: null, reviewing: false, marks: {}, missed: null, updatedAt: 0 };
+  #listeners = new Set<() => void>();
+  #ws: WebSocket | null = null;
+  #queue: LiveBall[] = [];
+  #lastQueued = 0;
+  #running = false;
+  #session = 0;          // goes up on every disconnect, so work from an old connection stops
+  #off = false;          // the fan turned the connection off
+  #tries = 0;
+  #heard = 0;
+  #retry: number | undefined;
+  #timer: number | undefined;
+  #wake = () => {};
+  #hurry = false;
+
+  subscribe = (listener: () => void) => { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; };
+  get = () => this.state;
+  #set(change: Partial<State>) {
+    this.state = { ...this.state, ...change };
+    this.#listeners.forEach((l) => l());
+  }
+
+  start() {
+    void this.load();
+    this.#timer = window.setInterval(() => {
+      if (this.#ws?.readyState === WebSocket.OPEN && Date.now() - this.#heard > SILENT_MS) this.#lost();
+    }, 2000);
+    window.addEventListener('offline', this.#lost);
+    window.addEventListener('online', this.#online);
+  }
+  stop() {
+    clearInterval(this.#timer);
+    this.#close();
+    window.removeEventListener('offline', this.#lost);
+    window.removeEventListener('online', this.#online);
+  }
+
+  /** The scorecard as it is now. Live balls carry on from its seq, so none is missed in between. */
+  load = async () => {
+    this.#close();
+    const session = this.#session;
+    if (!this.state.match) this.#set({ status: 'loading' });
+    try {
+      const res = await fetch(`/api/matches/${ID}`, { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) throw new Error(String(res.status));
+      const { scorecard: s } = await res.json() as { scorecard: { seq: number; run: number; innings: Match['innings']; recent: LiveBall[] } };
+      if (session !== this.#session) return;
+      this.#set({ match: { run: s.run, innings: s.innings }, balls: s.recent.reverse(), arrived: null, updatedAt: Date.now() });
+      this.#connect(false);
+    } catch {
+      if (session === this.#session) this.#set({ status: 'error' });
+    }
+  };
+
+  #connect(again: boolean) {
+    const session = this.#session, since = this.state.balls[0]?.seq ?? 0;
+    this.#queue = [];
+    this.#lastQueued = since;
+    const ws = this.#ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?matchId=${ID}&since=${since}`);
+    ws.onopen = () => {
+      this.#heard = Date.now();
+      this.#tries = 0;
+      if (!again) { this.#set({ status: 'live' }); void this.#run(); return; }
+      setTimeout(() => { if (session === this.#session) { this.#set({ status: 'syncing' }); void this.#run(); } }, COLLECT_MS);
+    };
+    ws.onmessage = (e) => {
+      this.#heard = Date.now();
+      const ball = JSON.parse(String(e.data)) as LiveBall;
+      if (ball.type !== 'ball' || ball.seq <= this.#lastQueued) return;   // never show a ball twice
+      this.#lastQueued = ball.seq;
+      this.#queue.push(ball);
+      if (this.state.status === 'live') void this.#run();
+    };
+    ws.onclose = () => { if (session === this.#session) this.#lost(); };
+  }
+
+  /** Shows the waiting balls one at a time. */
+  async #run() {
+    if (this.#running) return;
+    this.#running = true;
+    const session = this.#session, back = this.state.status === 'syncing', missed: LiveBall[] = [];
+    const long = this.#queue.filter((b) => !b.extra).length >= SUMMARY_FROM, pace = paceFor(this.#queue.length);
+    this.#hurry = long;
+    while (this.#queue.length) {
+      const ball = this.#queue[0]!;
+      if (back) missed.push(ball);
+      else if (ball.review) { this.#set({ reviewing: true }); await this.#wait(REVIEW_MS); }
+      if (session !== this.#session) break;
+      this.#queue.shift();
+      if (!this.#apply(ball, back ? (this.#hurry ? null : 'replay') : 'live')) break;
+      if (back && !this.#hurry) await this.#wait(pace);
+      if (session !== this.#session) break;
+    }
+    if (session !== this.#session) return;   // a newer connection has taken over
+    this.#running = false;
+    if (back) this.#set({ status: 'live', missed: { balls: missed, long }, marks: missed.length ? { ...this.state.marks, [missed.at(-1)!.seq]: 'Back live' } : this.state.marks });
+    if (this.#queue.length) void this.#run();
+  }
+
+  /** Works out the new scorecard. If it ever differs from the server's own total, the scorecard is loaded again. */
+  #apply(ball: LiveBall, arrived: State['arrived']): boolean {
+    const before = this.state.match!, from = ball.run === before.run ? before : newMatch(ball.run);
+    const match = matchOver(from) ? null : play(from, ball).match;
+    if (match?.innings.at(-1)!.runs !== ball.totalRuns) { void this.load(); return false; }
+    this.#set({ match, balls: [ball, ...this.state.balls].slice(0, KEEP), arrived, reviewing: false, updatedAt: Date.now() });
+    return true;
+  }
+
+  #wait(ms: number) { return new Promise<void>((resolve) => { this.#wake = resolve; setTimeout(resolve, ms); }); }
+  skip = () => { this.#hurry = true; this.#wake(); };
+
+  #close() {
+    this.#session++;
+    this.#running = false;
+    clearTimeout(this.#retry);
+    const ws = this.#ws;
+    this.#ws = null;
+    ws?.close();
+    this.#wake();
+  }
+  #lost = () => {
+    if (!this.state.match || this.state.status === 'error') return;
+    this.#close();
+    const last = this.state.balls[0], { marks } = this.state;
+    this.#set({ status: 'offline', reviewing: false, missed: null, marks: last ? { ...marks, [last.seq]: `Connection lost at ${last.over - 1}.${last.ball}` } : marks });
+    if (!this.#off) this.#retry = window.setTimeout(this.reconnect, Math.min(10_000, 1000 * 2 ** this.#tries++));
+  };
+  #online = () => { if (!this.#off && this.state.status === 'offline') this.reconnect(); };
+
+  /** The wifi button, for showing what happens when a phone loses its connection. */
+  disconnect = () => { this.#off = true; this.#lost(); };
+  reconnect = () => {
+    this.#off = false;
+    clearTimeout(this.#retry);
+    if (this.state.status !== 'offline') return;
+    this.#set({ status: 'connecting' });
+    this.#connect(true);
+  };
+  clearMissed = () => this.#set({ missed: null });
+}
