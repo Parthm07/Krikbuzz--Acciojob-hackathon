@@ -23,6 +23,7 @@ npm run dev:web      # http://localhost:5173, in a second terminal
 ```sh
 npm run typecheck
 npm test             # needs the database and Redis running
+npm run try -w server    # a test page for the feed, Ask and moderation at http://localhost:4000
 npm run fans -w server -- http://localhost:3000 50 30   # 50 fans for 30 seconds, also works on a live link
 ```
 
@@ -38,7 +39,7 @@ The `demo` match never stops. Every 2.5 seconds the server:
 
 - **Restarts:** the server scores the saved balls of the current match again and carries on.
 - **Several servers:** a Postgres advisory lock lets one of them bowl. Another takes over if it stops.
-- **Library:** matches are played and commentated in advance, then bowled live one ball at a time. After the last one they start again as new matches, with new `seq` numbers. Without a library the server makes up each ball as it goes.
+- **Library:** matches are played in advance with backup commentary, then bowled live one ball at a time. After the last one they start again as new matches, with new `seq` numbers. Without a library the server makes up each ball as it goes.
 - **History:** balls older than 74 matches (about 12 hours) are deleted, so `since=0` returns about the last 12 hours.
 - **DRS:** a reviewed ball is saved with its final decision. The app holds the result back for a moment. Play never pauses.
 
@@ -46,7 +47,7 @@ The `demo` match never stops. Every 2.5 seconds the server:
 
 All three features use `server/src/ai/llm.ts`, which tries Groq (fastest), then Gemini, then a model on this computer if one is set up. If one is over its free limit, the next one is used.
 
-**Commentary** (`ai/commentary.ts`) is written before a ball is bowled and saved with it, so it can never delay the feed.
+**Commentary** (`ai/commentary.ts`, `ai/live.ts`) is written during the match, while someone is watching. The engine decides balls about two minutes ahead and AI writes 30 lines per request, so it can never delay the feed. If a line is not ready, or the free limit is used up, the ball uses the line saved in the library.
 
 - The AI is given only a plain description of the ball: bowler, speed, length, shot, position, fielder and result.
 - Every line is then checked by code. A wrong number, player, position, shot or result means the line is rejected and asked for again, up to 4 times. After that the plain description is used.

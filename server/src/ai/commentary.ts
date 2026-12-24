@@ -131,7 +131,7 @@ Return one line per ball, in the same order.`;
 const clean = (s: string) => s.replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/[\u2018\u2019]/g, "'").replace(/[\u2010\u2011]/g, '-').replace(/\s+/g, ' ').trim();
 
 /** AI lines for a few balls. A line that says anything wrong is asked for again. Null means none passed. */
-export async function writeCommentary(ask: Ask, items: { ball: Ball; after: Match }[], tries = 4, onReject?: (why: string, text: string) => void): Promise<(string | null)[]> {
+export async function writeCommentary(ask: Ask, items: { ball: Ball; after: Match }[], tries = 4, onReject?: (why: string, text: string) => void, timeoutMs = 90_000): Promise<(string | null)[]> {
   const all = items.map(({ ball, after }) => ({ ball, truth: describe(ball, after), line: null as string | null }));
   for (let i = 0; i < tries; i++) {
     const todo = all.filter((x) => !x.line);
@@ -141,7 +141,7 @@ export async function writeCommentary(ask: Ask, items: { ball: Ball; after: Matc
       user: todo.map((x, k) => `${k + 1}. ${x.truth}`).join('\n'),
       schema: { type: 'object', additionalProperties: false, required: ['lines'], properties: { lines: { type: 'array', items: { type: 'string' }, minItems: todo.length, maxItems: todo.length } } },
       maxTokens: 100 * todo.length + 100,
-      timeoutMs: 90_000,
+      timeoutMs,
     });
     todo.forEach((x, k) => {
       const line = clean(lines[k] ?? '').replace(/^\d+\. /, ''), why = problemWith(line, x.ball, x.truth);

@@ -19,6 +19,7 @@ export class Hub {
   #last = 0;                                        // seq of the newest ball sent to live fans
   #balls: string[] = [];                            // every stored ball, already written as JSON. The newest is #last
   #lastAt = 0;
+  #readAt = 0;
   #reading: Promise<void> | null = null;
   #timer: NodeJS.Timeout | undefined;
 
@@ -50,8 +51,14 @@ export class Hub {
     else void this.#read().catch(this.#onError);                                 // we missed some, so read them all
   }
 
+  /** Is anyone following on this server, over WebSocket or by reading the API in the last minute? */
+  watched(): boolean {
+    return this.#fans.size > 0 || Date.now() - this.#readAt < 60_000;
+  }
+
   /** Every ball after `since`, ready to send. */
   after(since: number): string[] {
+    this.#readAt = Date.now();
     const oldest = this.#last - this.#balls.length;   // seq just before the first ball we hold
     return this.#balls.slice(Math.max(0, since - oldest));
   }

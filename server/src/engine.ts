@@ -4,55 +4,65 @@ import type { PoolClient } from 'pg';
 import { describe } from './ai/commentary.ts';
 import { loadMatch, saveBall, type SavedBall } from './balls.ts';
 import { pool } from './db.ts';
-import { savedLibrary, type Library } from './library.ts';
-import { matchOver, newMatch, play } from './scorer.ts';
+import { savedLibrary, type Library, type LibraryBall } from './library.ts';
+import { matchOver, newMatch, play, type Ball, type Match } from './scorer.ts';
 import { randomOutcome } from './simulator.ts';
+
+/** A ball that is decided but not bowled yet. Its commentary may still be replaced. */
+export interface Planned { ball: Ball; after: Match; commentary: string | null }
 
 interface Options {
   matchId: string;
   onBall: (ball: SavedBall) => void;      // called only after the ball is saved
   onError: (err: unknown) => void;
+  onUpcoming?: (balls: Planned[]) => unknown;   // called after each ball with the balls still to come. Never waited for
   ballMs?: number;        // the brief asks for at least one ball every 3 seconds
   library?: Library;      // where to get matches written in advance
   keepRuns?: number;      // older matches to keep. 74 is about 12 hours
 }
 
 const LOCK = 727002;
+const LOOK_AHEAD = 60;  // balls decided in advance, so AI has time to write about them
 const RETRY_MS = 250;   // a standby server must take over inside the 3 second limit
 
 /**
  * Keeps one match going forever. Run it on every server: a database lock lets only one of them bowl,
  * and another takes over when that one stops.
  *
- * Matches come from the library, where AI has already written the commentary, so commentary can never delay a ball.
+ * Balls are decided a little before they are bowled, so AI can write fresh commentary for them without ever delaying one.
+ * Matches come from the library, whose saved AI lines are used when a fresh one is not ready.
  * After the last one it starts again from the first, as new matches with new seq and run numbers.
  */
-export function startEngine({ matchId, onBall, onError, ballMs = 2500, library = savedLibrary, keepRuns = 74 }: Options) {
+export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 2500, library = savedLibrary, keepRuns = 74 }: Options) {
   const stop = new AbortController();
   const wait = (ms: number) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {});
 
   async function bowl(client: PoolClient) {
     // Pick up where the saved balls end.
-    let { match, seq, balls: saved } = await loadMatch(client, matchId);
-    let script = await library(client, match.run);
+    const { match, seq: lastSeq, balls: saved } = await loadMatch(client, matchId);
+    let seq = lastSeq, run = match.run;
+    const plan: Planned[] = [];
+    const add = (from: Match, script: LibraryBall[]) => {
+      for (let m = from, i = 0; !matchOver(m); i++) {
+        const next = play(m, script[i] ?? randomOutcome(m));
+        m = next.match;
+        plan.push({ ball: next.ball, after: m, commentary: script[i]?.commentary ?? null });
+      }
+    };
     // Finish the match we were in, unless the library has changed since it started.
+    const script = await library(client, run);
     const same = saved.every((ball, i) => isDeepStrictEqual(script[i]?.detail, ball.detail));
-    script = same ? script.slice(saved.length) : [];
+    add(match, same ? script.slice(saved.length) : []);
 
     while (!stop.signal.aborted) {
       const started = Date.now();
-      if (matchOver(match)) {
-        match = newMatch(match.run + 1);
-        script = await library(client, match.run);
-        await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, match.run - keepRuns]);
-      }
-      const scripted = script.shift();
-      const next = play(match, scripted ?? randomOutcome(match));
-      const ball: SavedBall = { type: 'ball', seq: seq + 1, at: new Date().toISOString(), commentary: scripted?.commentary ?? describe(next.ball, next.match), ...next.ball };
+      while (plan.length < LOOK_AHEAD) add(newMatch(++run), await library(client, run));
+      const next = plan.shift()!;
+      const ball: SavedBall = { type: 'ball', seq: seq + 1, at: new Date().toISOString(), commentary: next.commentary ?? describe(next.ball, next.after), ...next.ball };
+      if (ball.innings === 1 && ball.over === 1) await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, ball.run - keepRuns]);
       await saveBall(client, matchId, ball);
-      match = next.match;
       seq = ball.seq;
-      try { onBall(ball); } catch (err) { onError(err); }   // a listener must not stop the match
+      try { onBall(ball); void Promise.resolve(onUpcoming?.(plan)).catch(onError); } catch (err) { onError(err); }   // a listener must not stop the match
       await wait(ballMs - (Date.now() - started));
     }
   }

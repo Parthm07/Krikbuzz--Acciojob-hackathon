@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { liveCommentary } from '../src/ai/live.ts';
+import { AiUnavailable, type Ask, type Request } from '../src/ai/llm.ts';
 import { type SavedBall } from '../src/balls.ts';
 import { pool } from '../src/db.ts';
-import { startEngine } from '../src/engine.ts';
+import { startEngine, type Planned } from '../src/engine.ts';
 import { savedLibrary, type Library, type LibraryBall } from '../src/library.ts';
 import { migrate } from '../src/migrate.ts';
 import { matchOver, newMatch, play } from '../src/scorer.ts';
@@ -35,7 +37,7 @@ const matches = [1, 2].map((id) => {
 const inTurn = (list: LibraryBall[][]): Library => async (_, run) => [...list[(run - 1) % 2]!];
 const library = inTurn(matches);
 const none: Library = async () => [];
-const run = (ballMs: number, options: { library?: Library; keepRuns?: number } = { library: none }) => {
+const run = (ballMs: number, options: { library?: Library; keepRuns?: number; onUpcoming?: (balls: Planned[]) => unknown } = { library: none }) => {
   const balls: SavedBall[] = [], errors: unknown[] = [];
   const engine = startEngine({ matchId: ID, ballMs, ...options, onBall: (b) => balls.push(b), onError: (e) => errors.push(e) });
   return { balls, errors, stop: engine.stop };
@@ -131,6 +133,42 @@ test('a restart finishes the same library match, unless the library has changed'
   await c.stop();
   assert.ok(c.balls.every((x) => !x.commentary.startsWith('Line ')));   // described from its own data instead
   checkSequence(await saved());
+});
+
+/** Gives back the true description of each ball with a word added, which passes the fact checks. */
+const fakeAi = () => {
+  const ask = Object.assign(async <T>({ user }: Request) => {
+    ask.calls++;
+    return { lines: user.split('\n').map((line) => `Now ${line.replace(/^\d+\. /, '')}`) } as T;
+  }, { calls: 0 });
+  return ask;
+};
+
+test('AI writes fresh lines for coming balls, also across the end of a match', async () => {
+  const errors: unknown[] = [], ai = fakeAi();
+  const a = run(1, { library, onUpcoming: liveCommentary(ai, () => true, (e) => errors.push(e)) });
+  await until(() => (a.balls.at(-1)?.run ?? 0) >= 2 && a.balls.at(-1)!.over >= 2);
+  await a.stop();
+  assert.deepEqual([...errors, ...a.errors], []);
+  const later = a.balls.slice(60);
+  assert.ok(later.filter((b) => b.commentary.startsWith('Now ')).length > later.length * 0.9);
+  assert.ok(ai.calls < a.balls.length / 15);   // free limits count requests
+  checkSequence(await saved());
+});
+
+test('the match never waits for AI: slow, failing or not needed, it uses the saved lines', async () => {
+  const errors: unknown[] = [], ai = fakeAi();
+  const never: Ask = () => new Promise(() => {}), down: Ask = async () => { throw new AiUnavailable(); };
+  const cases: [Ask, boolean][] = [[never, true], [down, true], [ai, false]];
+  for (const [ask, watched] of cases) {
+    await clear();
+    const a = run(1, { library, onUpcoming: liveCommentary(ask, () => watched, (e) => errors.push(e)) });
+    await until(() => a.balls.length >= 60);
+    await a.stop();
+    assert.deepEqual(a.balls.map((b) => b.commentary), matches[0]!.slice(0, a.balls.length).map((b) => b.commentary));
+  }
+  assert.equal(errors.length, 1);   // it failed once, then paused instead of asking after every ball
+  assert.equal(ai.calls, 0);        // nobody watching, nothing asked
 });
 
 test('library matches come from the database in turn, and an odd one out is not used', async () => {
