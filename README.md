@@ -62,7 +62,7 @@ The library is not in Git, because it holds the results of matches that fans wil
 
 1. The AI is told how the tables are laid out (`ai/tables.ts`), never what is in them. It returns a query and a sentence with gaps, such as `{player} has {runs} runs`.
 2. The query runs in a process of its own (`ai/query-process.ts`) on an in-memory copy of this match only. It can only read, holds no users or keys, and is stopped after 2 seconds.
-3. Code fills the gaps from the rows. The AI never sees or writes a number.
+3. Code fills the gaps from the rows. The AI never sees or writes a number. One row becomes a sentence. Several become a heading and a list, grouped by innings.
 
 Guardrails: predictions and abuse are refused before the AI is asked. A sentence with its own numbers, a player the question did not name, or a result written into the query is rejected. The AI gets one chance to fix a mistake, then the question is refused. Mistakes are logged. Usual questions need no AI, others need it once, and each person can ask 15 a minute.
 

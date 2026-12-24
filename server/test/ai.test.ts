@@ -76,13 +76,13 @@ const saved = (match: Match, outcomes: Outcome[]) => {
   return { match, balls };
 };
 const hit = (runsBat: number, more: Partial<Outcome> = {}): Outcome => ({ runsBat, extra: null, wicket: null, review: null, detail, ...more });
-const plan = (sql: string, text: string, empty = 'Nothing yet.') => ({ can_answer: true, sql, answer: text, empty });
+const plan = (sql: string, text: string, empty = 'Nothing yet.', heading = '{count} found', item = text) => ({ can_answer: true, sql, answer: text, heading, item, empty });
 const start = saved(newMatch(1), [hit(6), hit(1), hit(4), hit(0, { wicket: 'caught' }), hit(0, { extra: 'wide' }), hit(2)]);
 const read = async () => start;
 
 test('common questions are answered from the stored balls without AI', async () => {
   const say = (q: string) => answer(noAi, q, read);
-  assert.equal(await say("What's the score?"), 'Mumbai Monsoons: 14/1 in 0.5 overs.');
+  assert.equal(await say("What's the score?"), 'Mumbai Monsoons: 14/1 in 0.5 overs');
   assert.equal(await say('Who is the top scorer?'), 'A. Mehra of Mumbai Monsoons is the top scorer, with 7 off 2 balls.');
   assert.equal(await say('How was the last wicket taken?'), 'The last wicket was K. Rao, caught, with K. Bala bowling. The score was 11/1.');
   assert.match(await say('How many runs are needed?'), /no target yet/);
@@ -91,6 +91,7 @@ test('common questions are answered from the stored balls without AI', async () 
 
 test('the AI writes the query, our data fills the gaps, and the AI is asked only once', async () => {
   const best = plan('SELECT player, points, runs FROM players WHERE points = (SELECT max(points) FROM players)', '{player} is the best player by points, with {points}: {runs} runs.');
+  assert.equal(await answer(says(plan('SELECT wickets, runs FROM innings', '{wickets} wickets, {runs} runs')), 'Wickets down?', read), '1 wicket, 14 runs');
   const ask = says(best);
   assert.equal(await answer(ask, 'Best player of the innings?', read), 'K. Bala is the best player by points, with 25: 0 runs.');
   const later = saved(start.match, [1, 2, 3, 4, 5, 6].map(() => hit(6)));
@@ -98,6 +99,21 @@ test('the AI writes the query, our data fills the gaps, and the AI is asked only
   assert.match(await answer(ask, 'best player of the innings', async () => now), /^A. Mehra is the best player/);
   assert.equal(ask.calls, 1);
   assert.equal(await answer(says(plan("SELECT player FROM batting WHERE sixes > 4", '{player} did.', 'Nobody has.')), 'Anyone with more than 4 sixes?', read), 'Nobody has.');
+});
+
+test('one result is a sentence, and several are a heading with a list', async () => {
+  const many = plan('SELECT over, ball, total, innings FROM balls ORDER BY seq', '{total} off that ball.', 'None.', '{count} balls so far', 'Over {over}, ball {ball}: {total}');
+  assert.equal(await answer(says(many), 'List every ball', read), ['6 balls so far', '• Over 1, ball 1: 6', '• Over 1, ball 2: 1', '• Over 1, ball 3: 4', '• Over 1, ball 4: 0', '• Over 1, ball 5: 1', '• Over 1, ball 5: 2'].join('\n'));
+  let match = newMatch(2);
+  const outcomes: Outcome[] = [];
+  while (!matchOver(match)) { const o = randomOutcome(match); outcomes.push(o); match = play(match, o).match; }
+  const text = await answer(says(many), 'List all of the balls', async () => saved(newMatch(2), outcomes));
+  assert.match(text, new RegExp(`^${outcomes.length} balls so far\\nInnings 1\\n• Over 1, ball 1: `));
+  assert.ok(text.endsWith(`and ${outcomes.length - 12} more`));   // the count is the real one, not the 12 shown
+  await assert.doesNotReject(answer(says(plan('SELECT player_out, over FROM balls', '{player_out}', 'No wickets.')), 'Everyone out?', read).then((a) => assert.equal(a, REFUSAL)));   // never a list with rows missing
+  const lazy = { ...plan('SELECT over, ball, total, innings FROM balls WHERE total > 3 ORDER BY seq', 'unused'), answer: '', item: 'Over {over} of innings {innings}: {total}\nOver {over}: {total}' };
+  assert.equal(await answer(says(lazy), 'Which were fours or more?', read), '2 found\n• Over 1: 6\n• Over 1: 4');
+  assert.match(planProblem(plan('SELECT runs FROM innings', '{runs}', 'x', '{runs} runs'), 'q')!, /heading/);
 });
 
 test('the tables add up at every stage of a match', () => {
@@ -136,7 +152,7 @@ test('the AI cannot make up numbers, names or results', async () => {
 test('it refuses predictions, abuse and anything not in the data', async () => {
   assert.equal(await answer(noAi, 'Who will win this match?', read), REFUSAL);
   assert.equal(await answer(noAi, 'fuck off', read), REFUSAL);
-  assert.equal(await answer(says({ can_answer: false, sql: '', answer: '', empty: '' }), 'Who won in 2011?', read), REFUSAL);
+  assert.equal(await answer(says({ can_answer: false, sql: '', answer: '', heading: '', item: '', empty: '' }), 'Who won in 2011?', read), REFUSAL);
 });
 
 test('a query can only read the match, and a slow one is stopped', async () => {

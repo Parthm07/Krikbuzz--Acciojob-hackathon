@@ -21,6 +21,13 @@ export function useAsk(offline: boolean) {
   return { messages, ask };
 }
 
+/** A reply is one sentence, or a heading, group names and lines that start with a bullet. */
+function Reply({ text }: { text: string }) {
+  const lines = text.split('\n');
+  if (lines.length === 1) return text;
+  return lines.map((line, i) => (line.startsWith('• ') ? <p key={i} className="li">{line.slice(2)}</p> : <p key={i} className={i ? 'group' : 'top'}>{line}</p>));
+}
+
 export function Ask({ messages, ask }: ReturnType<typeof useAsk>) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: 'end' }); }, [messages]);
@@ -29,7 +36,7 @@ export function Ask({ messages, ask }: ReturnType<typeof useAsk>) {
       <h1>Ask the match</h1><p className="lead">Answers come only from this match's data.</p>
       <div className="sugg">{IDEAS.map((q) => <button key={q} onClick={() => ask(q)}>{q}</button>)}</div>
       <ul className="msgs" aria-live="polite">
-        {messages.map((m) => <li key={m.id} className={`msg ${m.mine ? 'mine' : ''} ${m.failed ? 'blocked' : ''}`}><div className="bub">{m.text}</div></li>)}
+        {messages.map((m) => <li key={m.id} className={`msg ${m.mine ? 'mine' : ''} ${m.failed ? 'blocked' : ''}`}><div className="bub">{m.mine ? m.text : <Reply text={m.text} />}</div></li>)}
       </ul>
       <div ref={end} />
     </>

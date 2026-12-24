@@ -312,3 +312,6 @@ dialog[open]{animation:up .22s}
 .fx{position:absolute!important;inset:0;pointer-events:none}
 .soon{margin-top:40px;text-align:center;color:var(--muted)}
 .soon h1{color:var(--text)}
+.msg .top{font-weight:700;margin-bottom:4px}
+.msg .group{font-size:13px;color:var(--muted);margin-top:8px}
+.msg .li{padding:5px 0;border-top:1px solid var(--line)}

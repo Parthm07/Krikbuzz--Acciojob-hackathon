@@ -18,7 +18,7 @@ process.on('message', ({ tables, sql }: { tables: Table[]; sql: string }) => {
     // From here on the database can only be read.
     db.setAuthorizer((action) => ([SQLITE_SELECT, SQLITE_READ, SQLITE_FUNCTION].includes(action) ? SQLITE_OK : SQLITE_DENY));
     const rows = [];
-    for (const row of db.prepare(sql).iterate()) if (rows.push(row) === 12) break;
+    for (const row of db.prepare(sql).iterate()) if (rows.push(row) === 300) break;   // a match has about 240 balls
     process.send!({ rows });
   } catch (err) {
     process.send!({ error: String((err as Error).message) });
