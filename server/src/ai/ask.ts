@@ -77,10 +77,13 @@ function madeUp(rows: Row[], sql: string, data: Table[]): boolean {
 }
 
 const singular = (text: string) => text.replace(/(?<![\d.])1 (?:(run|wicket|ball|four|wkt|over)s|(six|catch)es)\b/g, (_, a, b) => `1 ${a ?? b}`);
+const noSeq = (text: string) => text.replace(/(\bseq )?\{seq\}[:,.]?\s*/gi, '');
 const SHOWN = 12;   // longer lists end with "and 5 more"
 
 /** One row becomes a sentence. Several become a heading and a list, one line each, grouped by innings. */
-function write({ answer, heading, item }: Plan, rows: Row[]): string | null {
+function write(plan: Plan, rows: Row[]): string | null {
+  // seq is our own ball number and means nothing to a fan
+  const { answer, heading, item } = { ...plan, answer: noSeq(plan.answer), item: noSeq(plan.item) };
   // The AI often writes only the one it expects to need, so each can stand in for the other. The list adds the innings itself.
   const text = rows.length > 1 ? (hasGap(item) ? item : answer).replace(/(,? ?\b(of|in) )?\binnings \{innings\}[:,]?\s*/i, (part, joined) => (joined ? (/[:,]\s*$/.test(part) ? ': ' : ' ') : '')).replace(/\s+([:,.])/g, '$1') : hasGap(answer) ? answer : item;
   const fill = (row: Row) => singular(text.trim().split('\n')[0]!.replace(/\{(\w+)\}/g, (_, name: string) => {

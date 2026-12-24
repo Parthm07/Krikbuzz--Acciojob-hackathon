@@ -111,6 +111,8 @@ test('one result is a sentence, and several are a heading with a list', async ()
   assert.match(text, new RegExp(`^${outcomes.length} balls so far\\nInnings 1\\n• Over 1, ball 1: `));
   assert.ok(text.endsWith(`and ${outcomes.length - 12} more`));   // the count is the real one, not the 12 shown
   await assert.doesNotReject(answer(says(plan('SELECT player_out, over FROM balls', '{player_out}', 'No wickets.')), 'Everyone out?', read).then((a) => assert.equal(a, REFUSAL)));   // never a list with rows missing
+  const numbered = plan('SELECT seq, over, ball, total FROM balls WHERE total > 3 ORDER BY seq', 'x {total}', 'None.', '{count} found', '{seq}: Over {over}, ball {ball}: {total}');
+  assert.equal(await answer(says(numbered), 'Show the big hits', read), '2 found\n• Over 1, ball 1: 6\n• Over 1, ball 3: 4');   // no internal numbers
   const lazy = { ...plan('SELECT over, ball, total, innings FROM balls WHERE total > 3 ORDER BY seq', 'unused'), answer: '', item: 'Over {over} of innings {innings}: {total}\nOver {over}: {total}' };
   assert.equal(await answer(says(lazy), 'Which were fours or more?', read), '2 found\n• Over 1: 6\n• Over 1: 4');
   assert.match(planProblem(plan('SELECT runs FROM innings', '{runs}', 'x', '{runs} runs'), 'q')!, /heading/);
