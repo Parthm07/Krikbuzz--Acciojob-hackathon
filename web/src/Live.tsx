@@ -7,7 +7,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export const Chip = ({ ball, pop }: { ball: LiveBall; pop?: boolean }) => <span className={`chip num ${kind(ball) && `c${kind(ball)}`} ${pop ? 'pop' : ''}`}>{short(ball)}</span>;
 export const Stumps = () => <svg className="stumps" viewBox="0 0 64 60" aria-hidden="true"><path d="M16 58V14" /><path className="s2" d="M32 58V14" /><path d="M48 58V14" /><path className="b1" d="M17 9h12" /><path className="b2" d="M35 9h12" /></svg>;
-const Bat = () => <svg className="bat" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><rect x="10.7" y="-2" width="2.6" height="9" rx="1.3" fill="#1b3a8f" /><path d="M8.5 9.5Q8.5 7 12 6.5Q15.5 7 15.5 9.5V23Q15.5 25.5 12 25.5Q8.5 25.5 8.5 23Z" fill="#d9973f" /></g></svg>;
+export const Bat = () => <svg className="bat" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><rect x="10.7" y="-2" width="2.6" height="9" rx="1.3" fill="#1b3a8f" /><path d="M8.5 9.5Q8.5 7 12 6.5Q15.5 7 15.5 9.5V23Q15.5 25.5 12 25.5Q8.5 25.5 8.5 23Z" fill="#d9973f" /></g></svg>;
 /** A number that slides in when it changes. The new key makes React draw it again. */
 const Num = ({ value, move }: { value: number; move: boolean }) => <span key={value} className={move ? 'bump' : ''}>{value}</span>;
 
@@ -98,7 +98,7 @@ function FeedList({ balls, marks, arrived, intro, lastWrap, version }: Pick<Stat
   );
 }
 
-export function Live({ state, retry, onCardGone }: { state: State; retry: () => void; onCardGone: (gone: boolean) => void }) {
+export function Live({ state, retry, onCardGone, openCard }: { state: State; retry: () => void; onCardGone: (gone: boolean) => void; openCard: () => void }) {
   const { match, balls, arrived, reviewing, status } = state, [version, setVersion] = useVersion();
   const card = useRef<HTMLDivElement>(null), fx = useRef<HTMLDivElement>(null);
   const last = balls[0], move = arrived !== null;
@@ -156,6 +156,7 @@ export function Live({ state, retry, onCardGone }: { state: State; retry: () => 
         <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
         <tbody>{bowler && <tr><td>{bowler.name}</td><td>{overs(bowler.balls)}</td><td>{bowler.runs}</td><td><b>{bowler.wickets}</b></td><td>{bowler.balls ? (bowler.runs / bowler.balls * 6).toFixed(1) : '0.0'}</td></tr>}</tbody>
       </table>
+      <button className="btn line more" onClick={openCard}>Full scorecard</button>
       <div className="feedhead">
         <h2>Ball by ball</h2>
         <div className="seg" role="group" aria-label="Commentary">

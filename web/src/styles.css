@@ -341,3 +341,25 @@ dialog[open]{animation:up .22s}
 .wrap small{font-size:13px;font-weight:400;color:var(--muted)}
 .wrap .tale{margin:10px 0 12px}
 .wrap .star{display:grid;border-top:1px solid #cfdcff;padding-top:10px}
+/* full scorecard */
+.more{margin-top:16px;color:var(--accent)}
+.back{display:flex;align-items:center;gap:10px}
+.back button{display:flex;align-items:center;gap:2px;min-height:44px;margin-left:-6px;padding-right:8px;color:var(--accent);font-weight:600}
+.back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sides{margin-top:8px}
+.sides button{flex:1;min-height:44px;font-size:15px}
+.sides+h2{margin-top:20px}
+.full{margin-top:8px;table-layout:fixed}
+.muted+.full,.tally+.full{margin-top:24px}
+.full td{vertical-align:top}
+.full th{width:10%}
+.full th:last-child{width:13%}
+.full th:first-child{width:auto}
+.full .nm{white-space:nowrap}
+.full td small{display:block;font-size:13px;font-weight:400;color:var(--muted);line-height:1.35}
+.full .in td:first-child{font-weight:650}
+.tally{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:10px 0}
+.tally small{font-size:13px;font-weight:400;color:var(--muted);margin-left:6px}
+.total{font-weight:700;background:var(--soft);border:0;border-radius:10px;padding:10px 12px;margin:0 -12px}
+.falls li{display:grid;grid-template-columns:62px 1fr auto;padding:9px 0;border-top:1px solid var(--line)}
+.falls li:first-child{border-top:0}

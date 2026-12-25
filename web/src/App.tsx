@@ -4,6 +4,7 @@ import { Ask, Composer, useAsk } from './Ask';
 import { Feed, type LiveBall, type State } from './feed';
 import { overs, plural, shortTeam, sum } from './format';
 import { Chip, Live } from './Live';
+import { Scorecard } from './Scorecard';
 
 const TABS = {
   live: ['Live', <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M12 5v14M6.5 12h2M15.5 12h2" /></>],
@@ -74,12 +75,20 @@ const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () 
   </button>
 );
 
+/** The full scorecard is part of Live, with its own address so the phone's back button closes it. */
+function useScorecard() {
+  const at = () => location.hash === '#scorecard', [shown, setShown] = useState(at);
+  useEffect(() => { const change = () => setShown(at()); window.addEventListener('popstate', change); return () => window.removeEventListener('popstate', change); }, []);
+  return [shown, () => { history.pushState(null, '', '#scorecard'); setShown(true); }, () => { if (at()) history.replaceState(null, '', location.pathname); setShown(false); }] as const;
+}
+
 export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
-  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false);
+  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false), [full, openCard, closeCard] = useScorecard();
   useEffect(() => { feed.start(); return () => feed.stop(); }, []);
-  useEffect(() => { main.current?.scrollTo(0, 0); }, [tab]);
+  useEffect(() => { main.current?.scrollTo(0, 0); }, [tab, full]);
   const now = match?.innings.at(-1);
+  const card = tab === 'live' && full && status !== 'error' && match, go = (to: Tab) => { closeCard(); setTab(to); };
   return (
     <div style={{ display: 'contents' }} className={away ? 'offline' : status === 'syncing' ? 'syncing' : ''}>
       <header>
@@ -89,13 +98,14 @@ export function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.7 12.700a9.300 9.300 0 0 1 12.600 0M8.900 16.300a4.700 4.700 0 0 1 6.200 0" /><circle cx="12" cy="19.6" r="1.3" /><path className="cut" d="M4 3l16 18" /></svg>
           </button>
         </div>
-        {tab !== 'live' && now && <Mini now={now} balls={balls} open={() => setTab('live')} />}
+        {(tab !== 'live' || card) && now && <Mini now={now} balls={balls} open={() => go('live')} />}
       </header>
       <Banner state={state} />
       {tab === 'live' && gone && now && <div className="peek"><div><Mini now={now} balls={balls} open={() => main.current?.scrollTo(0, 0)} /></div></div>}
       <main ref={main}>
-        <section key={tab} aria-label={TABS[tab][0]}>
-          {tab === 'live' ? <Live state={state} retry={feed.load} onCardGone={setGone} />
+        <section key={card ? 'card' : tab} aria-label={card ? 'Scorecard' : TABS[tab][0]}>
+          {card ? <Scorecard key={card.run} match={card} close={closeCard} />
+            : tab === 'live' ? <Live state={state} retry={feed.load} onCardGone={setGone} openCard={openCard} />
             : tab === 'ask' ? <Ask {...asking} />
             : <div className="soon"><h1>{TABS[tab][0]}</h1><p className="lead">This opens once sign in is ready.</p></div>}
         </section>
@@ -103,7 +113,7 @@ export function App() {
       {tab === 'live' && <Alerts state={state} />}
       {tab === 'ask' && <Composer placeholder="Ask a question" send={asking.ask} />}
       <nav aria-label="Main">
-        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => setTab(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
+        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => go(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
       </nav>
       {state.missed?.long && <Away balls={state.missed.balls} />}
     </div>
