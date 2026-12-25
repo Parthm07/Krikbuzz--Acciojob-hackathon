@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { describe, describeConditions, shout } from './ai/commentary.ts';
+import { tellStory, type Story } from './ai/story.ts';
 import { pickStyle, type Style } from './ai/styles.ts';
 import { loadMatch, saveBall, type SavedBall } from './balls.ts';
 import { conditionsOf, type Conditions } from './conditions.ts';
@@ -15,7 +16,8 @@ export interface Planned {
   ball: Ball;
   after: Match;
   style: Style;                 // how the AI should tell it
-  commentary: string | null;
+  story: Story;                 // what the ball means for the match
+  commentary: string;
   iconic: string | null;        // the short version
   intro: Conditions & { text: string | null } | null;   // only on the first ball of a match
 }
@@ -51,12 +53,19 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
     const { match, seq: lastSeq, balls: saved } = await loadMatch(client, matchId);
     let seq = lastSeq, run = match.run;
     const plan: Planned[] = [];
+    let earlier: Ball[] = saved;   // of the match being planned
     const add = (from: Match, script: LibraryBall[], isNew = true) => {
       for (let m = from, i = 0; !matchOver(m); i++) {
         const next = play(m, script[i] ?? randomOutcome(m));
         m = next.match;
+        if (earlier.at(-1)?.run !== m.run) earlier = [];
+        const story = tellStory(next.ball, m, earlier);
+        earlier = [...earlier, next.ball];
+        // Lines saved before stories existed get the match facts added.
+        const old = script[i], line = old?.commentary ?? describe(next.ball, m);
+        const commentary = old?.iconic ? line : `${line} ${story.facts}`.trim();
         plan.push({
-          ball: next.ball, after: m, style: pickStyle(next.ball, m, plan.at(-1)?.style), commentary: script[i]?.commentary ?? null, iconic: script[i]?.iconic ?? null,
+          ball: next.ball, after: m, style: pickStyle(next.ball, m, plan.at(-1)?.style), story, commentary, iconic: old?.iconic || null,
           intro: isNew && i === 0 ? { ...conditionsOf(m.run), text: null } : null,
         });
       }
@@ -72,7 +81,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
       const next = plan.shift()!;
       const ball: SavedBall = {
         type: 'ball', seq: seq + 1, at: new Date().toISOString(), ...next.ball,
-        commentary: next.commentary ?? describe(next.ball, next.after), iconic: next.iconic ?? shout(next.ball),
+        commentary: next.commentary, iconic: next.iconic ?? shout(next.ball, next.story),
         intro: next.intro && { ...next.intro, text: next.intro.text ?? describeConditions(next.intro) },
       };
       if (ball.innings === 1 && ball.over === 1) await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, ball.run - keepRuns]);

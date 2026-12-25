@@ -12,8 +12,8 @@ export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): Provider
     for (const model of ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']) list.push({ name: `groq ${model}`, url: GROQ, model, key: env.GROQ_API_KEY, extra: { reasoning_effort: 'low' } });
   }
   if (env.GEMINI_API_KEY) {
-    // Google is sometimes too busy for one model but not the other.
-    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) list.push({ name: model, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model, key: env.GEMINI_API_KEY });
+    // Google is sometimes too busy for one model but not the other. 3.1 is first because its commentary sounds more alive.
+    for (const model of ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']) list.push({ name: model, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model, key: env.GEMINI_API_KEY });
   }
   if (env.OLLAMA_MODEL) list.push({ name: 'ollama', url: `${env.OLLAMA_URL || 'http://127.0.0.1:11434'}/v1`, model: env.OLLAMA_MODEL, extra: { reasoning_effort: 'none' } });
   return list;

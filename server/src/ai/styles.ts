@@ -5,12 +5,12 @@ export const STYLES = {
   roar: 'loud and joyful, full of excitement',
   heartbreak: 'feel for the batter who is out',
   suspense: 'build up the wait for the DRS decision, then reveal it',
-  punch: 'three or four very short sentences',
-  analyst: 'calmly explain why the ball or the shot worked',
+  punch: 'quick, short sentences, like a fast bowler running in',
+  analyst: 'explain why the ball or the shot worked, like a former player',
   question: 'open with a question, then answer it',
   voices: 'two commentators talking, written exactly as "A: ... B: ..."',
   humour: 'a light, kind joke about the ball, never an insult to a person',
-  situation: 'say what happened, then what it means for the match, using the score you are given',
+  situation: 'say what happened, then what it means for the match',
 } as const;
 export type Style = keyof typeof STYLES;
 
@@ -30,15 +30,4 @@ export function suitable(ball: Ball, after: Match): Style[] {
 export function pickStyle(ball: Ball, after: Match, previous?: Style): Style {
   const all = suitable(ball, after), fresh = all.filter((s) => s !== previous), from = fresh.length ? fresh : all;
   return from[Math.floor(Math.random() * from.length)]!;
-}
-
-/** Extra true facts for the situation style. */
-export function situation(ball: Ball, after: Match): string {
-  const now = after.innings.at(-1)!, team = ball.battingTeam, s = [];
-  if (inningsOver(after)) s.push('That is the end of the innings.');
-  else if (!ball.extra && ball.ball === 6) s.push(`That is the end of over ${ball.over}.`);
-  s.push(`${team} are ${ball.totalRuns}/${ball.totalWickets}.`);
-  const need = after.innings.length === 2 ? after.innings[0]!.runs + 1 - now.runs : 0, left = 120 - now.legalBalls;
-  if (need > 0 && !inningsOver(after)) s.push(`They need ${need} more to win from ${left} ${left === 1 ? 'ball' : 'balls'}.`);
-  return s.join(' ');
 }

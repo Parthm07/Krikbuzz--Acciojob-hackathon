@@ -6,8 +6,9 @@
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { writeCommentary } from '../src/ai/commentary.ts';
-import { pickStyle, type Style } from '../src/ai/styles.ts';
+import { writeCommentary, type Item } from '../src/ai/commentary.ts';
+import { tellStory } from '../src/ai/story.ts';
+import { pickStyle } from '../src/ai/styles.ts';
 import { AiUnavailable, createAsk, providersFromEnv } from '../src/ai/llm.ts';
 import { pool } from '../src/db.ts';
 import type { LibraryBall } from '../src/library.ts';
@@ -55,9 +56,9 @@ for (let id = 1; id <= wanted; id++) {
       balls.push({ ...outcome, commentary: null });
     }
   }
-  const items: { ball: Ball; after: Match; style: Style }[] = [];
+  const items: Item[] = [];
   let match = newMatch(id);
-  for (const outcome of balls) { const next = play(match, outcome); match = next.match; items.push({ ball: next.ball, after: match, style: pickStyle(next.ball, match, items.at(-1)?.style) }); }
+  for (const outcome of balls) { const next = play(match, outcome); match = next.match; items.push({ ball: next.ball, after: match, style: pickStyle(next.ball, match, items.at(-1)?.style), story: tellStory(next.ball, match, items.map((x) => x.ball)) }); }
 
   const started = Date.now(), tries = new Map<number, number>();
   // Rejected lines go to the back of the queue and join a later request, because free limits count requests.

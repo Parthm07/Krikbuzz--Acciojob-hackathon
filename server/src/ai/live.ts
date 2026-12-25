@@ -2,7 +2,7 @@ import type { Planned } from '../engine.ts';
 import { writeCommentary, writeOpening } from './commentary.ts';
 import type { Ask } from './llm.ts';
 
-const SOON = 3;        // balls about to be bowled. The AI could not answer in time
+const SOON = 4;        // balls about to be bowled. The AI could not answer in time
 const AHEAD = 48;      // two minutes of play
 const BATCH = 30;      // one request writes this many lines, because free limits count requests
 const TRIES = 3;
@@ -29,7 +29,7 @@ export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: 
         opener.intro!.text = await writeOpening(ask, opener.intro!);
         return;   // the lines are written after the next ball
       }
-      const lines = await writeCommentary(ask, todo, 1, undefined, 20_000);
+      const lines = await writeCommentary(ask, todo, 1, undefined, 30_000);
       todo.forEach((ball, i) => {
         tries.set(ball, (tries.get(ball) ?? 0) + 1);   // a rejected line is asked for again with the next batch
         if (!lines[i]) return;
