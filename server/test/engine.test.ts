@@ -42,7 +42,7 @@ const none: Library = async () => [];
 const run = (ballMs: number, options: { library?: Library; keepRuns?: number; onUpcoming?: (balls: Planned[]) => unknown } = { library: none }) => {
   const balls: SavedBall[] = [], errors: unknown[] = [];
   const engine = startEngine({ matchId: ID, ballMs, ...options, onBall: (b) => balls.push(b), onError: (e) => errors.push(e) });
-  return { balls, errors, stop: engine.stop };
+  return { balls, errors, stop: engine.stop, bowlNow: engine.bowlNow };
 };
 async function until(done: () => boolean | Promise<boolean>, ms = 20_000) {
   const end = Date.now() + ms;
@@ -64,6 +64,20 @@ function checkSequence(rows: Row[]) {
     if (prev || row.seq === 1) assert.equal(row.total_runs, carried + row.runs_bat + row.extras);
   });
 }
+
+test('an admin can have balls bowled right away, and then play goes on as usual', async () => {
+  const a = run(60_000);
+  assert.equal(a.bowlNow(1), false);   // this server is not bowling yet
+  await until(() => a.balls.length === 1);
+  assert.equal(a.bowlNow(3), true);
+  await until(() => a.balls.length === 4, 5000);
+  await sleep(500);
+  assert.equal(a.balls.length, 4);
+  a.bowlNow(1);
+  await until(() => a.balls.length === 5, 5000);
+  await a.stop();
+  checkSequence(await saved());
+});
 
 test('every announced ball is already saved, in order', async () => {
   const a = run(1);
