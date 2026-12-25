@@ -30,8 +30,8 @@ export function describe(ball: Ball, after: Match): string {
   else if (ball.wicket === 'caught') s.push(`${batter} plays a ${d.shot} in the air and ${fielder} takes the catch ${at}.`);
   else if (ball.wicket === 'run out') s.push(`${batter} plays a ${d.shot} and tries a quick single, but ${fielder} throws from ${d.position} and hits the stumps.`);
   else if (ball.extra === 'wide') s.push(`${batter} leaves it. It is a wide.`);
-  else if (ball.runsBat === 6) s.push(`${batter} plays a ${d.shot} and the ball flies over the rope ${at} for six.`);
-  else if (ball.runsBat === 4) s.push(`${batter} plays a ${d.shot} and the ball runs to the rope ${at} for four.`);
+  else if (ball.runsBat === 6) s.push(`${batter} plays a ${d.shot} and ${choose(ball, ['the ball flies over the rope', 'the ball goes all the way', 'the ball sails high and far', 'it is a huge hit'])} ${at} for six.`);
+  else if (ball.runsBat === 4) s.push(`${batter} plays a ${d.shot} and ${choose(ball, ['the ball runs to the rope', 'the ball races away', 'the ball beats the field', 'nobody can stop it'])} ${at} for four.`);
   else if (ball.runsBat) s.push(`${batter} plays a ${d.shot}, ${fielder} fields ${at}, and they take ${plural(ball.runsBat, 'run')}.`);
   else if (d.shot === 'defensive push') s.push(`${batter} defends it back to ${bowler}. No run.`);
   else if (d.shot) s.push(`${batter} plays a ${d.shot} straight to ${fielder} ${at}. No run.`);
@@ -47,15 +47,46 @@ export function describe(ball: Ball, after: Match): string {
   return s.join(' ');
 }
 
-/** The headline when no AI one passes the checks. */
-export function shout(ball: Ball): string {
-  const batter = surname(ball.striker), start = ball.extra === 'no_ball' ? 'No-ball, and ' : '';
-  if (ball.review === 'not_out') return 'Not out! The review saves him.';
-  if (ball.wicket) return { bowled: 'Bowled! The stumps are hit!', lbw: 'Trapped in front! Out lbw!', caught: 'In the air, and caught!', 'caught behind': 'Edged, and caught behind!', 'run out': 'Run out by the throw!' }[ball.wicket] ?? `${batter} is out!`;
-  if (ball.runsBat === 6) return start ? `${start}it goes for six!` : `Six! ${batter} clears the rope!`;
-  if (ball.runsBat === 4) return start ? `${start}it goes for four!` : `Four! ${batter} finds the rope!`;
-  if (ball.extra) return ball.extra === 'wide' ? 'Too far away, wide' : ball.runsBat ? `${start}they run ${ball.runsBat}` : 'No-ball';
-  return ball.runsBat ? ['A quick single', 'Two runs, well run', 'Three runs, great running'][ball.runsBat - 1] ?? `They run ${ball.runsBat}` : 'No run';
+/** The same ball always gets the same choice, but the next one gets another. */
+const choose = <T>(ball: Ball, from: readonly T[]): T => from[(ball.over * 31 + ball.ball * 7 + ball.totalRuns * 3 + ball.innings) % from.length]!;
+
+function shouts(ball: Ball): string[] {
+  const batter = surname(ball.striker), bowler = surname(ball.bowler);
+  if (ball.review === 'not_out') return ['Not out! The review saves him.', `Not out! ${batter} survives!`, 'DRS says not out!', 'Missing the stumps, not out!', `${batter} breathes again, not out!`];
+  if (ball.wicket) return ({
+    bowled: ['Bowled! The stumps are hit!', `Timber! ${batter} is bowled!`, `Right through ${batter}, bowled!`, 'Bowled him! What a ball!'],
+    lbw: ['Trapped in front! Out lbw!', `Plumb! ${batter} is out lbw!`, 'On the pad, and out lbw!'],
+    caught: ['In the air, and caught!', `Safe hands, and ${batter} is out!`, `Caught! ${batter} has to go!`, `${batter} finds the fielder, caught!`],
+    'caught behind': ['Edged, and caught behind!', 'A thin edge, and caught behind!', `Caught behind! ${batter} has to go!`],
+    'run out': ['Run out by the throw!', 'Run out! What a throw!', `Too slow! ${batter} is run out!`],
+  } as Record<string, string[]>)[ball.wicket] ?? [`${batter} is out!`];
+  if (ball.extra === 'no_ball') return ball.runsBat === 6 ? ['No-ball, and it goes for six!', 'A no-ball, and six on top of it!'] : ball.runsBat === 4 ? ['No-ball, and it goes for four!', 'A no-ball, and four on top of it!']
+    : ball.runsBat ? [`No-ball, and they run ${ball.runsBat}`] : ['No-ball', `${bowler} oversteps, no-ball`, 'No-ball, a free run'];
+  if (ball.extra) return ['Too far away, wide', 'Wide, and a free run', `${bowler} loses his line, wide`, 'That one strays wide', 'A gift for the batters, wide', `Wide, and ${batter} lets it go`];
+  return {
+    6: [`Six! ${batter} goes big!`, `${batter} sends it into orbit!`, `That is huge from ${batter}!`, 'Six all the way!', 'Up, up and over!', `${batter} flexes the muscles!`, `Maximum from ${batter}!`, 'That is a monster six!', `${bowler} can only look up!`, `Fetch that, says ${batter}!`, `${batter} lets it rip!`, `Six! ${batter} clears the rope!`],
+    4: [`${batter} threads it for four!`, 'Four all the way!', `Pure timing from ${batter}!`, 'No stopping that one!', `${batter} cashes in!`, 'The fielders can only watch!', `${bowler} is made to pay!`, `Take a bow, ${batter}!`, 'Too good for the field!', `${batter} means business!`, 'That is a cracking four!', `Four! ${batter} finds the rope!`],
+    3: ['Three runs, great running', 'They come back for three', `Three to ${batter}, hard work`],
+    2: ['Two runs, well run', 'They hurry back for two', 'Good running, two runs', `${batter} comes back for two`, `Two to ${batter}`],
+    1: ['A quick single', 'Just the one', 'An easy single', `${batter} keeps it moving`, `One to ${batter}`, 'They jog a single', `${batter} swaps ends`, 'A single, no fuss'],
+    0: ['No run', 'Nothing doing', `${bowler} gives nothing away`, `${batter} has to wait`, 'All quiet', `${bowler} keeps it tight`, 'No run there', `Tight from ${bowler}`, `Good ball from ${bowler}`],
+  }[ball.runsBat] ?? [`They run ${ball.runsBat}`];
+}
+
+/** The headline when no AI one passes the checks. It is not one of the recent headlines, unless all have been used. */
+export function shout(ball: Ball, recent: Iterable<string> = []): string {
+  const old = new Set([...recent].map((s) => s.toLowerCase())), all = shouts(ball), fresh = all.filter((s) => !old.has(s.toLowerCase()));
+  return choose(ball, fresh.length ? fresh : all);
+}
+
+/** Nearly every saved four "races to the rope" and every six "flies over the rope". This puts it in other words, three times out of four. */
+export function reword(line: string, ball: Ball): string {
+  if (ball.runsBat < 4 || !/\b(four|six)\b/i.test(line) || ball.ball % 4 === 0) return line;
+  return ball.runsBat === 4
+    ? line.replace(/\b(?:races|runs|speeds|rushes|travels|goes|rolls)(?: away| off| quickly)?(?: all the way)? to the rope\b/, choose(ball, ['races away', 'beats the field', 'speeds away', 'beats everyone', 'leaves the fielders behind']))
+      .replace(/\b(racing|running|speeding)(?: away)?(?: all the way)? to the rope\b/, '$1 away')
+    : line.replace(/\b(?:flies|sails|soars|goes)(?: high| away)?(?: all the way)? over the rope\b|\bclears the rope\b/, choose(ball, ['goes all the way', 'sails into the distance', 'soars away', 'goes a long way']))
+      .replace(/\b(flying|sailing|soaring)(?: high)?(?: all the way)? over the rope\b/, '$1 away');
 }
 
 /** Shortens a saved line to its first sentences. Leaving out the end of a true line keeps it true. */
@@ -181,6 +212,7 @@ Rules:
 - Runs belong to the batter, never to the fielder. Keep numbers in digits and together as given, such as "31 off 22". A fast or medium pace bowler does not spin the ball.
 - Give the chase numbers only when they are given to you. The last match sentence is only a hint of the feeling: say it in a fresh way or leave it out.
 - Never give the speed of the ball. The app shows it.
+- Keep your words fresh. Never write a headline about the rope, such as "finds the rope" or "clears the rope", and use the word rope in at most one text out of four. Fours and sixes happen all the time, so tell each one in its own way.
 - Do not use the words crowd, start, next ball or off the mark.
 - Say that the over ends only when you are told so. Only the text of the voices style has "A:" and "B:", never a headline.
 - No emojis, no style or mood names, no asterisks.
@@ -224,16 +256,17 @@ export async function writeCommentary(ask: Ask, items: Item[], tries = 4, onReje
       maxTokens: 110 * todo.length + 100,
       timeoutMs,
     });
-    const used = new Set(all.map((x) => x.lines?.headline.toLowerCase()));
+    const used = new Set(all.flatMap((x) => (x.lines ? [x.lines.headline.toLowerCase()] : [])));
     todo.forEach((x, k) => {
       const headline = clean(balls[k]?.headline ?? '').replace(/(?<!\.)\.$/, ''), text = clean(balls[k]?.text ?? '');
       const words = (s: string) => s.split(' ').length;
       const check = (head: string) => problemWith(`${head}${/[.!?]$/.test(head) ? '' : '.'} ${text}`, x.ball, x.truth, x.story.words);
       const badText = words(text) < 6 || words(text) > 36 ? `length ${words(text)}` : /^A: .+ B: ./.test(text) !== (x.style === 'voices') ? 'voices' : null;
-      const badHeadline = !/[a-z]/i.test(headline) || /\b[AB]: /.test(headline) || words(headline) > 10 ? 'headline length' : used.has(headline.toLowerCase()) ? 'headline used twice' : check(headline);
+      const badHeadline = !/[a-z]/i.test(headline) || /\b[AB]: /.test(headline) || words(headline) > 10 ? 'headline length' : /\bropes?\b/i.test(headline) ? 'worn out headline' : used.has(headline.toLowerCase()) ? 'headline used twice' : check(headline);
       if (!badText && !badHeadline) { x.lines = { headline, text }; used.add(headline.toLowerCase()); return; }
       onReject?.(badText ?? badHeadline!, `${headline} | ${text}`);
-      if (!badText && !check(shout(x.ball))) x.lines = { headline: shout(x.ball), text };   // a good line is not thrown away for a bad headline
+      const spare = shout(x.ball, used);
+      if (!badText && !check(spare)) { x.lines = { headline: spare, text }; used.add(spare.toLowerCase()); }   // a good line is not thrown away for a bad headline
     });
   }
   return all.map((x) => x.lines);

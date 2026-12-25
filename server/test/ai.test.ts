@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { answer, planProblem, REFUSAL } from '../src/ai/ask.ts';
-import { brief, describe, describeConditions, openingProblem, problemWith, shout, withoutSpeed, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
+import { brief, describe, describeConditions, openingProblem, problemWith, reword, shout, withoutSpeed, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
 import { AiUnavailable, createAsk, type Ask } from '../src/ai/llm.ts';
 import { moderate } from '../src/ai/moderation.ts';
 import { runQuery } from '../src/ai/query.ts';
@@ -42,6 +42,7 @@ test('a plain description and the story of the match always pass the fact checks
     assert.equal(problemWith(text, next.ball, text), null, text);
     assert.equal(problemWith(`${shout(next.ball)} ${text}`, next.ball, text), null, `${shout(next.ball)} | ${text}`);
     assert.ok(text.startsWith(brief(text)) && brief(text).split(' ').length <= 32);
+    assert.equal(problemWith(reword(text, next.ball), next.ball, text), null, reword(text, next.ball));
     const story = tellStory(next.ball, match, earlier), more = [text, story.facts, story.meaning].filter(Boolean).join(' ');
     assert.equal(problemWith(more, next.ball, more, story.words), null, more);
     moods.add(story.mood);
@@ -107,6 +108,17 @@ test('a saved line loses its speed, or is not used', () => {
   assert.equal(withoutSpeed('Short ball at 141 km/h, Mehra pulls it.'), 'Short ball, Mehra pulls it.');
   assert.equal(withoutSpeed('Bala sends down a fast 141 km/h full ball.'), 'Bala sends down a fast full ball.');
   assert.equal(withoutSpeed('Bala is fast, 141 km/h, and Mehra misses.'), null);
+});
+
+test('fours and sixes are not all told in the same words', () => {
+  for (const runsBat of [4, 6]) {
+    const { ball } = one({ runsBat }), used: string[] = [];
+    for (let i = 0; i < 10; i++) used.push(shout(ball, used));
+    assert.equal(new Set(used).size, 10);
+    assert.ok(used.filter((s) => s.includes('rope')).length <= 1);
+  }
+  assert.ok(!reword('Mehra pulls it and the ball races away to the rope for four.', one({ runsBat: 4 }).ball).includes('rope'));
+  assert.ok(!reword('Mehra pulls it and it flies over the rope for six.', one({ runsBat: 6 }).ball).includes('rope'));
 });
 
 test('a saved line is shortened to its first sentences', () => {
