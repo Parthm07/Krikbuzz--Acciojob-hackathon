@@ -52,6 +52,7 @@ All three features use `server/src/ai/llm.ts`, which tries Groq (fastest), then 
 - **Match story** (`ai/story.ts`): code counts true facts from the balls so far, such as runs still needed, dots in a row, back-to-back boundaries or a partnership, and picks one of nine moods (powerplay, building, pressure, charge, death, tense, desperate, cruising, last over). So a single in the last over sounds different from one in over 9, and the AI never has to work out the state of the match.
 - **Nine styles** (`ai/styles.ts`): code picks one at random from those that suit the ball, so a wicket never gets a joke and two balls in a row rarely sound the same.
 - **Opening:** the ground, pitch, weather and toss are saved with ball 1 (`conditions.ts`). AI turns them into the opening, and Ask can answer about them.
+- **Match wrap** (`ai/wrap.ts`): code counts the result, both scores, the best batter and bowler of each innings, the winner's biggest over and the player of the match (the same points as Ask). AI tells it as a story, which is sent with the last ball. The next match starts on time, and the wrap stays in the feed below it.
 - **Checks:** the AI is given only a plain description of the ball and its story, and code compares every line with it. A wrong number, player, shot, position or result, or something we do not know, such as crowd noise, is rejected and asked for again.
 
 

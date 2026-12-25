@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { answer } from './ai/ask.ts';
 import { AiUnavailable, type Ask } from './ai/llm.ts';
-import { ballsAfter, loadMatch } from './balls.ts';
+import { ballsAfter, loadMatch, wrapOfRun } from './balls.ts';
 import { pool } from './db.ts';
 import type { Hub } from './hub.ts';
 import { limiter } from './limit.ts';
@@ -13,7 +13,8 @@ const listMatches = async () => (await pool.query<MatchRow>('SELECT id, name, te
 /** The full scorecard at one moment. A fan opens on this, then connects with since=seq, so no ball is missed in between. */
 async function readScorecard(matchId: string) {
   const { match, seq, balls } = await loadMatch(pool, matchId);
-  return { seq, run: match.run, innings: match.innings, intro: balls[0]?.intro ?? null, recent: await ballsAfter(pool, matchId, Math.max(0, seq - 24), 24) };
+  const [recent, lastWrap] = await Promise.all([ballsAfter(pool, matchId, Math.max(0, seq - 24), 24), wrapOfRun(pool, matchId, match.run - 1)]);
+  return { seq, run: match.run, innings: match.innings, intro: balls[0]?.intro ?? null, lastWrap, recent };
 }
 
 /** Many fans open the page at once, so they share one read per second. A slightly old scorecard is fine, since the live feed carries on from its seq. */

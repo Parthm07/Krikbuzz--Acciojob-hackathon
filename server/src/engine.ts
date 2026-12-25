@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { describe, describeConditions, shout } from './ai/commentary.ts';
 import { tellStory, type Story } from './ai/story.ts';
+import { describeWrap, wrapOf, type WrapFacts } from './ai/wrap.ts';
 import { pickStyle, type Style } from './ai/styles.ts';
 import { loadMatch, saveBall, type SavedBall } from './balls.ts';
 import { conditionsOf, type Conditions } from './conditions.ts';
@@ -20,6 +21,7 @@ export interface Planned {
   commentary: string;
   iconic: string | null;        // the short version
   intro: Conditions & { text: string | null } | null;   // only on the first ball of a match
+  wrap: WrapFacts & { text: string | null } | null;     // only on the last
 }
 
 interface Options {
@@ -67,6 +69,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
         plan.push({
           ball: next.ball, after: m, style: pickStyle(next.ball, m, plan.at(-1)?.style), story, commentary, iconic: old?.iconic || null,
           intro: isNew && i === 0 ? { ...conditionsOf(m.run), text: null } : null,
+          wrap: matchOver(m) ? { ...wrapOf(m, earlier), text: null } : null,
         });
       }
     };
@@ -83,6 +86,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
         type: 'ball', seq: seq + 1, at: new Date().toISOString(), ...next.ball,
         commentary: next.commentary, iconic: next.iconic ?? shout(next.ball, next.story),
         intro: next.intro && { ...next.intro, text: next.intro.text ?? describeConditions(next.intro) },
+        wrap: next.wrap && { ...next.wrap, text: next.wrap.text ?? describeWrap(next.wrap) },
       };
       if (ball.innings === 1 && ball.over === 1) await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, ball.run - keepRuns]);
       await saveBall(client, matchId, ball);

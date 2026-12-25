@@ -9,7 +9,7 @@ export const surname = (name: string) => name.split(' ').at(-1)!;
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** Which side of the pitch, as seen by the batter. */
 const sideOf = (position: string) => (/off|cover|point|third man/.test(position) ? 'off side' : 'leg side');
-const PLAYERS = TEAMS.flatMap((t) => t.players.map(surname));
+export const PLAYERS = TEAMS.flatMap((t) => t.players.map(surname));
 
 /**
  * What happened, in plain true sentences. This is all the AI is told about a ball,
@@ -184,8 +184,8 @@ iconic: Oh, Raman has picked out the man! Caught, and Chennai are wobbling.
 
 Return one item per ball, in the same order.`;
 
-const clean = (s: string) => s.replace(/\bfor ([46]) more\b(?! (?:runs|from|off))/g, 'for $1').replace(/\bfor ([46])(?=[ ,.!?]|$)(?! (?:runs|off|from|more|wickets))/g, (_, n) => `for ${n === '4' ? 'four' : 'six'}`).replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/\u2026/g, '...').replace(/\s+/g, ' ').replace(/^\d+\. |^\[[^\]]+\] /, '').trim();
-const strings = (...names: string[]) => ({ type: 'object', additionalProperties: false, required: names, properties: Object.fromEntries(names.map((n) => [n, { type: 'string' }])) });
+export const clean = (s: string) => s.replace(/\bfor ([46]) more\b(?! (?:runs|from|off))/g, 'for $1').replace(/\bfor ([46])(?=[ ,.!?]|$)(?! (?:runs|off|from|more|wickets))/g, (_, n) => `for ${n === '4' ? 'four' : 'six'}`).replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/\u2026/g, '...').replace(/\s+/g, ' ').replace(/^\d+\. |^\[[^\]]+\] /, '').trim();
+export const strings = (...names: string[]) => ({ type: 'object', additionalProperties: false, required: names, properties: Object.fromEntries(names.map((n) => [n, { type: 'string' }])) });
 
 export interface Lines { detailed: string; iconic: string }
 

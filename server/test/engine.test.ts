@@ -142,6 +142,7 @@ test('a restart finishes the same library match, unless the library has changed'
 const fakeAi = () => {
   const ask = Object.assign(async <T>({ user }: Request) => {
     ask.calls++;
+    if (/player of the match/.test(user)) return { text: `${user} Enjoy the wrap.` } as T;
     if (!/^1\. \[/.test(user)) return { text: `${user} Enjoy the match.` } as T;   // the opening
     return { balls: user.split('\n').map((line) => {
       const [, style, truth] = /^\d+\. \[(\w+), [^\]]+\] (.*)$/.exec(line)!;
@@ -164,6 +165,10 @@ test('AI writes fresh lines for coming balls, also across the end of a match', a
   assert.equal(intros.length, a.balls.at(-1)!.run);
   assert.ok(intros.every((x) => x.innings === 1 && x.over === 1 && x.ball === 1 && x.text.startsWith('Welcome to ')));
   assert.ok(!intros[0]!.text.endsWith('Enjoy the match.') && intros[1]!.text.endsWith('Enjoy the match.'));
+  // Every finished match has a wrap on its last ball.
+  const ends = a.balls.filter((b, i) => a.balls[i + 1] && a.balls[i + 1]!.run !== b.run);
+  assert.ok(ends.length && ends.every((b) => b.wrap?.text.endsWith('Enjoy the wrap.')));
+  assert.equal(a.balls.filter((b) => b.wrap).length, ends.length);
   assert.ok(ai.calls < a.balls.length / 15);   // free limits count requests
   checkSequence(await saved());
 });

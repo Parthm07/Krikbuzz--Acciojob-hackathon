@@ -7,6 +7,7 @@ import { describe, describeConditions, openingProblem, problemWith, shout, write
 import { AiUnavailable, createAsk, type Ask } from '../src/ai/llm.ts';
 import { moderate } from '../src/ai/moderation.ts';
 import { runQuery } from '../src/ai/query.ts';
+import { describeWrap, wrapOf, wrapProblem, writeWrap, type WrapFacts } from '../src/ai/wrap.ts';
 import { MOODS, tellStory } from '../src/ai/story.ts';
 import { pickStyle, STYLES, suitable, type Style } from '../src/ai/styles.ts';
 import { tables } from '../src/ai/tables.ts';
@@ -155,13 +156,39 @@ test('the opening tells only the saved conditions', async () => {
   assert.equal(await writeOpening(says({ text }), c), text);
 });
 
+test('the match wrap is counted from the balls, and a wrong story is not used', async () => {
+  let match = newMatch(1), balls: Ball[] = [];
+  for (let n = 0; n < 40; n++) {
+    match = newMatch(n + 1);
+    balls = [];
+    while (!matchOver(match)) { const next = play(match, randomOutcome(match)); match = next.match; balls.push(next.ball); }
+    const w = wrapOf(match, balls), text = describeWrap(w), [a, b] = match.innings;
+    assert.equal(wrapProblem(text, w), null, text);
+    assert.equal(w.winner, a!.runs === b!.runs ? null : a!.runs > b!.runs ? a!.battingTeam : b!.battingTeam);
+    // Ask names the same player.
+    const said = await answer(noAi, 'Who is the best player?', async () => ({ match, balls: balls.map((x, i) => ({ type: 'ball', seq: i + 1, at: '', commentary: '', iconic: '', intro: null, wrap: null, ...x })) }));
+    assert.ok(said.includes(w.best.name), `${w.best.name} | ${said}`);
+  }
+  const side = { wickets: 6, overs: '20.0', batter: { name: 'A. Mehra', runs: 54, balls: 33 }, bowler: { name: 'S. Naik', wickets: 3, runs: 21 } };
+  const w: WrapFacts = { winner: 'Chennai Comets', result: 'Chennai Comets win by 4 wickets with 5 balls left', turn: 'The big moment was over 14 of the chase, when Chennai Comets hit 21 runs', best: { name: 'S. Naik', did: '3 wickets' },
+    innings: [{ ...side, team: 'Mumbai Monsoons', runs: 160 }, { ...side, team: 'Chennai Comets', runs: 161, overs: '19.1', batter: { name: 'K. Iyer', runs: 61, balls: 40 }, bowler: { name: 'H. Pawar', wickets: 2, runs: 30 } }] };
+  const good = 'Chennai Comets win by 4 wickets, and what a chase it was. Mumbai Monsoons put 160 on the board, with Mehra making 54 off 33 balls. Naik kept them in check with 3 wickets. Iyer then led the Comets reply with 61 off 40 balls. Over 14 changed everything, as Chennai hit 21 runs. Naik is the player of the match.';
+  assert.equal(wrapProblem(good, w), null);
+  for (const [from, to, why] of [
+    ['4 wickets', '3 wickets', /margin/], ['Chennai Comets win', 'Mumbai Monsoons win', /winner/], ['54 off', '58 off', /number/], ['Mehra making 54 off 33', 'Mehra making 61 off 40', /batter/],
+    ['Naik kept them in check with 3', 'Pawar kept them in check with 3', /bowler/], ['Naik is the player', 'Iyer is the player', /player of/], ['what a chase', 'what a crowd', /crowd/],
+  ] as const) assert.match(wrapProblem(good.replace(from, to), w) ?? 'passed', why, to);
+  assert.equal(await writeWrap(says({ text: 'What a match!' }), w), null);
+  assert.equal(await writeWrap(says({ text: good }), w), good);
+});
+
 // ---- Ask the match
 const saved = (match: Match, outcomes: Outcome[]) => {
   const balls: SavedBall[] = [];
   for (const o of outcomes) {
     const next = play(match, o);
     match = next.match;
-    balls.push({ type: 'ball', seq: balls.length + 1, at: '', commentary: 'A ball.', iconic: 'Ball.', intro: balls.length ? null : { ...conditionsOf(match.run), text: 'Welcome.' }, ...next.ball });
+    balls.push({ type: 'ball', seq: balls.length + 1, at: '', commentary: 'A ball.', iconic: 'Ball.', intro: balls.length ? null : { ...conditionsOf(match.run), text: 'Welcome.' }, wrap: null, ...next.ball });
   }
   return { match, balls };
 };
