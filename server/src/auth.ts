@@ -17,13 +17,16 @@ async function startSession(user: User) {
   return { token, user };
 }
 
-/** Lets a request through only with a valid token. The role is read from the database every time, never from the phone. */
-export async function requireUser(req: FastifyRequest, reply: FastifyReply) {
+/** Who sent this, or null without a valid token. The role is read from the database every time, never from the phone. */
+export async function userOf(req: FastifyRequest): Promise<User | null> {
   const token = tokenOf(req);
-  if (token) {
-    const { rows } = await pool.query<User>('SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()', [hashToken(token)]);
-    req.user = rows[0] ?? null;
-  }
+  if (!token) return null;
+  const { rows } = await pool.query<User>('SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()', [hashToken(token)]);
+  return rows[0] ?? null;
+}
+/** Lets a request through only with a valid token. */
+export async function requireUser(req: FastifyRequest, reply: FastifyReply) {
+  req.user = await userOf(req);
   if (!req.user) return reply.code(401).send({ error: 'Please sign in first.' });
 }
 export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {

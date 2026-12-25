@@ -1,8 +1,9 @@
 import type { Duplex } from 'node:stream';
 import type { WebSocket } from 'ws';
 import { ballsAfter, lastBall, type SavedBall } from './balls.ts';
-import type { Bus } from './bus.ts';
+import type { Bus, Message } from './bus.ts';
 import { pool } from './db.ts';
+import { forgetTable, type TableNews } from './predictions.ts';
 
 const KEEP = 20_000;         // more than the engine ever stores (about 18,000 balls), and only about 6 MB
 const BATCH = 500;           // replayed balls sent to a fan in one go
@@ -13,6 +14,7 @@ const QUIET_MS = 3000;
 /** Sends every ball of one match to every fan connected to this server, in order and exactly once. */
 export class Hub {
   readonly matchId: string;
+  newest: SavedBall | null = null;
   #bus: Bus;
   #onError: (err: unknown) => void;
   #fans = new Set<WebSocket>();
@@ -32,7 +34,7 @@ export class Hub {
   async start() {
     this.#last = Math.max(0, ((await lastBall(pool, this.matchId))?.seq ?? 0) - KEEP);
     await this.#read();   // fills #balls
-    this.#bus.subscribe(this.matchId, (ball) => this.receive(ball));
+    this.#bus.subscribe(this.matchId, (message: Message) => (message.type === 'ball' ? this.receive(message) : this.tell(message)));
     // Safety net: read the database when Redis is not connected, or when it has gone quiet.
     this.#timer = setInterval(() => {
       if (!this.#bus.ready() || Date.now() - this.#lastAt > QUIET_MS) void this.#read().catch(this.#onError);
@@ -49,6 +51,13 @@ export class Hub {
     if (ball.seq <= this.#last) return;                                          // already sent
     if (ball.seq === this.#last + 1) this.#send(ball);
     else void this.#read().catch(this.#onError);                                 // we missed some, so read them all
+  }
+
+  /** Anything that is not a ball. It has no seq and is not replayed: a fan who was away asks the API. */
+  tell(news: TableNews) {
+    forgetTable(this.matchId);
+    const json = JSON.stringify(news);
+    for (const fan of this.#fans) if (fan.bufferedAmount <= TOO_SLOW) fan.send(json);
   }
 
   /** Is anyone following on this server, over WebSocket or by reading the API in the last minute? */
@@ -87,6 +96,7 @@ export class Hub {
   #send(ball: SavedBall) {
     const json = JSON.stringify(ball);   // once per ball, not once per fan
     this.#last = ball.seq;
+    this.newest = ball;
     this.#lastAt = Date.now();
     this.#balls.push(json);
     if (this.#balls.length > KEEP) this.#balls.shift();

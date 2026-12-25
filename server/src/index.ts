@@ -6,6 +6,8 @@ import { pool } from './db.ts';
 import { startEngine } from './engine.ts';
 import { Hub } from './hub.ts';
 import { migrate } from './migrate.ts';
+import { overEnds } from './over-rules.ts';
+import { scorePredictions, tableNews } from './predictions.ts';
 import { attachWebSockets } from './ws.ts';
 
 await migrate();
@@ -24,11 +26,20 @@ await app.listen({ port: Number(process.env.PORT ?? 3000), host: '0.0.0.0' });
 // Groq's small daily limit is kept for fans' questions and chat. Commentary uses the others.
 const writer = createAsk(providers.filter((p) => !p.name.startsWith('groq')), onError);
 
+/** Scores the over that has just ended and shows everyone the new table. The match does not wait for it. */
+async function endOver(run: number) {
+  if (!await scorePredictions('demo', run)) return;
+  const news = await tableNews('demo');
+  demo.tell(news);
+  bus.publish('demo', news);
+}
+
 const engine = startEngine({
   matchId: demo.matchId,
   onBall: (ball) => {
     demo.receive(ball);            // fans on this server
     bus.publish('demo', ball);     // fans on the others
+    if (overEnds(ball)) endOver(ball.run).catch(onError);
   },
   onUpcoming: liveCommentary(writer, () => demo.watched(), onError, (lines, balls) => app.log.info(`AI wrote ${lines} of ${balls} commentary lines`)),
   onError,

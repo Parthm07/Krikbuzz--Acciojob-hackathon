@@ -7,6 +7,7 @@ import { createAsk, type Ask } from './ai/llm.ts';
 import { authRoutes } from './auth.ts';
 import type { Hub } from './hub.ts';
 import { matchRoutes } from './matches.ts';
+import { predictionRoutes } from './predictions.ts';
 
 const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
@@ -32,6 +33,7 @@ export function buildApp(opts: Options = {}) {
   app.register(async (api) => {
     api.get('/api/health', async () => ({ status: 'ok' }));
     await api.register(authRoutes);
+    await api.register(predictionRoutes, { hubs: opts.hubs ?? new Map() });
     await api.register(matchRoutes, { hubs: opts.hubs ?? new Map(), ask: opts.ask ?? createAsk([]), bowlNow: opts.bowlNow ?? (() => false) });
   });
 

@@ -1,11 +1,15 @@
 import { createClient } from 'redis';
 import type { SavedBall } from './balls.ts';
+import type { TableNews } from './predictions.ts';
 
-/** Tells the other servers about each new ball. */
+/** What fans are told over WebSocket. */
+export type Message = SavedBall | TableNews;
+
+/** Tells the other servers about each new ball and leaderboard. */
 export interface Bus {
   ready: () => boolean;
-  publish: (matchId: string, ball: SavedBall) => void;
-  subscribe: (matchId: string, onBall: (ball: SavedBall) => void) => void;
+  publish: (matchId: string, message: Message) => void;
+  subscribe: (matchId: string, onMessage: (message: Message) => void) => void;
   close: () => void;
 }
 
@@ -23,8 +27,8 @@ export function redisBus(url: string, onError: (err: unknown) => void): Bus {
   const channel = (matchId: string) => `balls:${matchId}`;
   return {
     ready: () => sub.isReady,
-    publish: (matchId, ball) => { pub.publish(channel(matchId), JSON.stringify(ball)).catch(onError); },
-    subscribe: (matchId, onBall) => { sub.subscribe(channel(matchId), (message) => onBall(JSON.parse(message) as SavedBall)).catch(onError); },
+    publish: (matchId, message) => { pub.publish(channel(matchId), JSON.stringify(message)).catch(onError); },
+    subscribe: (matchId, onMessage) => { sub.subscribe(channel(matchId), (text) => onMessage(JSON.parse(text) as Message)).catch(onError); },
     close: () => { pub.destroy(); sub.destroy(); },
   };
 }
