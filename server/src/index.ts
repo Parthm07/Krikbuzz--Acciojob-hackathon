@@ -12,7 +12,7 @@ await migrate();
 const hubs = new Map<string, Hub>();
 const onError = (err: unknown) => app.log.error(err);
 const providers = providersFromEnv();
-const app = buildApp({ logger: true, hubs, ask: createAsk(providers, onError) });
+const app = buildApp({ logger: true, hubs, ask: createAsk(providers, onError), bowlNow: (_, balls) => engine.bowlNow(balls) });
 
 const bus = process.env.REDIS_URL ? redisBus(process.env.REDIS_URL, onError) : noBus;
 const demo = new Hub('demo', bus, onError);

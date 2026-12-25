@@ -36,6 +36,7 @@ interface Options {
 
 const LOCK = 727002;
 const LOOK_AHEAD = 60;  // balls decided in advance, so AI has time to write about them
+const HURRY_MS = 300;   // between balls an admin asked for
 const RETRY_MS = 250;   // a standby server must take over inside the 3 second limit
 
 /**
@@ -48,7 +49,15 @@ const RETRY_MS = 250;   // a standby server must take over inside the 3 second l
  */
 export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 2500, library = savedLibrary, keepRuns = 74 }: Options) {
   const stop = new AbortController();
-  const wait = (ms: number) => sleep(ms, undefined, { signal: stop.signal }).catch(() => {});
+  const wait = (ms: number, also?: AbortSignal) => sleep(ms, undefined, { signal: also ? AbortSignal.any([stop.signal, also]) : stop.signal }).catch(() => {});
+  let bowling = false, hurried = 0, hurry = new AbortController();   // balls an admin asked for right away
+  /** Bowls the next balls without the usual wait. False if another server has this match. */
+  const bowlNow = (balls: number) => {
+    if (!bowling) return false;
+    hurried = Math.min(6, hurried + balls);
+    hurry.abort();
+    return true;
+  };
 
   async function bowl(client: PoolClient) {
     // Pick up where the saved balls end.
@@ -92,7 +101,10 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
       await saveBall(client, matchId, ball);
       seq = ball.seq;
       try { onBall(ball); void Promise.resolve(onUpcoming?.(plan)).catch(onError); } catch (err) { onError(err); }   // a listener must not stop the match
-      await wait(ballMs - (Date.now() - started));
+      if (hurried) { hurried--; await wait(HURRY_MS); continue; }
+      hurry = new AbortController();
+      await wait(ballMs - (Date.now() - started), hurry.signal);
+      if (hurry.signal.aborted) hurried--;   // the ball that comes now is the first one asked for
     }
   }
 
@@ -105,7 +117,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
         // The lock belongs to this connection, so it is freed if this server dies.
         const lock = async () => (await client!.query<{ ok: boolean }>('SELECT pg_try_advisory_lock($1, hashtext($2)) AS ok', [LOCK, matchId])).rows[0]!.ok;
         while (!stop.signal.aborted) {
-          if (await lock()) await bowl(client);
+          if (await lock()) { bowling = true; try { await bowl(client); } finally { bowling = false; } }
           else await wait(RETRY_MS);
         }
       } catch (err) {
@@ -117,5 +129,5 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
     }
   })();
 
-  return { stop: () => { stop.abort(); return finished; } };
+  return { bowlNow, stop: () => { stop.abort(); return finished; } };
 }

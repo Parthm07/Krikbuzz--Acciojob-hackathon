@@ -1,7 +1,7 @@
-/** Allows `max` actions per key in any `ms` milliseconds. */
+/** Allows `max` actions per key in any `ms` milliseconds. `forget` starts a key again from zero. */
 export function limiter(max: number, ms: number) {
   const times = new Map<string, number[]>();
-  return (key: string, now = Date.now()): boolean => {
+  const allow = (key: string, now = Date.now()): boolean => {
     const recent = (times.get(key) ?? []).filter((t) => now - t < ms);
     if (recent.length >= max) return false;
     recent.push(now);
@@ -10,4 +10,5 @@ export function limiter(max: number, ms: number) {
     for (const [old, list] of times) { if (now - list.at(-1)! < ms) break; times.delete(old); }
     return true;
   };
+  return Object.assign(allow, { forget: (key: string) => { times.delete(key); } });
 }

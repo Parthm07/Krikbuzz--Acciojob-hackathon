@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { answer } from './ai/ask.ts';
 import { AiUnavailable, type Ask } from './ai/llm.ts';
+import { requireAdmin } from './auth.ts';
 import { ballsAfter, loadMatch, wrapOfRun } from './balls.ts';
 import { pool } from './db.ts';
 import type { Hub } from './hub.ts';
@@ -28,7 +29,7 @@ function scorecard(matchId: string) {
   return value;
 }
 
-export async function matchRoutes(app: FastifyInstance, { hubs, ask }: { hubs: Map<string, Hub>; ask: Ask }) {
+export async function matchRoutes(app: FastifyInstance, { hubs, ask, bowlNow }: { hubs: Map<string, Hub>; ask: Ask; bowlNow: (matchId: string, balls: number) => boolean }) {
   const mayAsk = limiter(15, 60_000);   // per person, so nobody can use up the free AI limit for everyone
 
   app.get('/api/matches', async () => ({ matches: await listMatches() }));
@@ -45,6 +46,17 @@ export async function matchRoutes(app: FastifyInstance, { hubs, ask }: { hubs: M
     const hub = hubs.get(req.params.id);
     if (!hub) return reply.code(404).send({ error: 'Match not found' });
     return reply.type('application/json; charset=utf-8').send(`{"balls":[${hub.after(since ?? 0).join()}]}`);   // the balls are JSON already
+  });
+
+  // The match runs by itself. An admin can hurry it along by up to an over at a time.
+  app.post<{ Params: { id: string }; Body: { balls?: number } | null }>('/api/matches/:id/simulate', {
+    preHandler: requireAdmin,
+    schema: { body: { type: ['object', 'null'], properties: { balls: { type: 'integer', minimum: 1, maximum: 6 } } } },
+  }, async (req, reply) => {
+    if (!hubs.has(req.params.id)) return reply.code(404).send({ error: 'Match not found' });
+    const balls = req.body?.balls ?? 1;
+    if (!bowlNow(req.params.id, balls)) return reply.code(503).send({ error: 'Another server is bowling this match. Please try again.' });
+    return { simulating: true, balls };
   });
 
   app.post<{ Params: { id: string }; Body: { question: string } }>('/api/matches/:id/ask', {

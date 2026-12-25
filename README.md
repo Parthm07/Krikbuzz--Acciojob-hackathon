@@ -79,6 +79,23 @@ Guardrails: predictions and abuse are refused before the AI is asked. A sentence
 - The AI judges the rest. Only the message is sent, never the name.
 - If no AI can be reached, the word list decides alone, so chat keeps working.
 
+## Accounts
+
+| Route | Does |
+|---|---|
+| `POST /api/auth/signup` `{email, password, name}` | makes a fan and gives `{token, user}` |
+| `POST /api/auth/login` `{email, password}` | gives `{token, user}` |
+| `GET /api/auth/me` | the user the token belongs to |
+| `POST /api/auth/logout` | ends the token |
+| `POST /api/matches/:id/simulate` `{balls}` | admin only: bowls the next 1 to 6 balls right away |
+
+Send the token as `Authorization: Bearer <token>`.
+
+- **Passwords** are hashed with argon2id (`password.ts`), on another thread so a ball is never late.
+- **Tokens** are 32 random bytes that last 30 days. The database holds only their hash, and signing out ends one at once.
+- **Roles** are read from the database on every request (`auth.ts`). Sign up always makes a fan. Someone with the database makes an admin: `npm run admin -w server -- name@example.com`
+- **Guessing:** 10 wrong passwords for one account from one address, then a 15 minute wait. A wrong password and an unknown email give the same answer.
+
 ## Live updates
 
 | Route | Gives |
@@ -95,6 +112,6 @@ Guardrails: predictions and abuse are refused before the AI is asked. A sentence
 
 ## Status
 
-Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation.
-Next: accounts, predictions, chat, the web app and deployment.
+Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles.
+Next: predictions, chat, Google sign in and deployment.
 The mockup plays one match from the real engine in the browser. It does not use the server yet.
