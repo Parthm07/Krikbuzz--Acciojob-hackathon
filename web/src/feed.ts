@@ -1,19 +1,23 @@
+import type { Style } from '../../server/src/ai/styles.ts';
 import type { Intro } from '../../server/src/conditions.ts';
+import type { TableNews } from '../../server/src/predictions.ts';
 import type { Wrap } from '../../server/src/wrap.ts';
 import { matchOver, newMatch, play, type Ball, type Match } from '../../server/src/scorer.ts';   // the same scoring rules as the server
 
-export type LiveBall = Ball & { type: 'ball'; seq: number; at: string; commentary: string; iconic: string; intro: Intro | null; wrap: Wrap | null };
+export type LiveBall = Ball & { type: 'ball'; seq: number; at: string; commentary: string; headline: string; style: Style; intro: Intro | null; wrap: Wrap | null };
 export type Status = 'loading' | 'error' | 'live' | 'offline' | 'connecting' | 'syncing';
 export interface State {
   status: Status;
   match: Match | null;
   intro: Intro | null;             // the ground, pitch, weather and toss of this match
   lastWrap: Wrap | null;           // how the match before this one ended, for someone who was not here
-  balls: LiveBall[];               // newest first
+  balls: LiveBall[];               // of this match only, newest first
   arrived: 'live' | 'replay' | null;   // how the newest ball came, which decides its animation
   reviewing: boolean;              // a DRS decision is being held back for a moment
   marks: Record<number, string>;   // notes in the feed, shown above the ball with this seq
+  away: [number, number][];        // the first and last seq of each time the phone was away
   missed: { balls: LiveBall[]; long: boolean } | null;   // what came back after the last disconnect
+  news: TableNews | null;          // the newest leaderboard the server sent
   updatedAt: number;
 }
 
@@ -22,7 +26,6 @@ const BALL_MS = 2500;       // how often the server bowls
 const REVIEW_MS = 1400;     // shorter than BALL_MS, so the next ball is never late
 const COLLECT_MS = 400;     // missed balls all arrive at once. This is long enough to have them all
 const SILENT_MS = 10_000;   // no ball for this long means the connection is dead, even if it looks open
-const KEEP = 400;
 /* After a disconnect the server sends every missed ball at once, in order. Only the screen is paced:
    - fewer than 3 overs missed: they play back quickly, reaching live in about 15 seconds
    - 3 overs or more: the feed fills at once and a summary is shown
@@ -32,7 +35,7 @@ const paceFor = (n: number) => Math.min(SLOWEST, CATCH_UP * BALL_MS / (n * BALL_
 
 /** Keeps the live match on this phone. It loads the scorecard once, then applies each ball as it arrives. */
 export class Feed {
-  state: State = { status: 'loading', match: null, intro: null, lastWrap: null, balls: [], arrived: null, reviewing: false, marks: {}, missed: null, updatedAt: 0 };
+  state: State = { status: 'loading', match: null, intro: null, lastWrap: null, balls: [], arrived: null, reviewing: false, marks: {}, away: [], missed: null, news: null, updatedAt: 0 };
   #listeners = new Set<() => void>();
   #ws: WebSocket | null = null;
   #queue: LiveBall[] = [];
@@ -77,14 +80,27 @@ export class Feed {
     try {
       const res = await fetch(`/api/matches/${ID}`, { signal: AbortSignal.timeout(10_000) });
       if (!res.ok) throw new Error(String(res.status));
-      const { scorecard: s } = await res.json() as { scorecard: { seq: number; run: number; innings: Match['innings']; intro: Intro | null; lastWrap: Wrap | null; recent: LiveBall[] } };
+      const { scorecard: s } = await res.json() as { scorecard: { firstSeq: number; run: number; innings: Match['innings']; intro: Intro | null; lastWrap: Wrap | null; recent: LiveBall[] } };
       if (session !== this.#session) return;
       this.#set({ match: { run: s.run, innings: s.innings }, intro: s.intro, lastWrap: s.lastWrap, balls: s.recent.reverse(), arrived: null, updatedAt: Date.now() });
       this.#connect(false);
+      void this.#earlier(s.run, s.firstSeq);
     } catch {
       if (session === this.#session) this.#set({ status: 'error' });
     }
   };
+
+  /** The overs before the ones the page opened with, so their commentary can be read too. */
+  async #earlier(run: number, firstSeq: number) {
+    const oldest = this.state.balls.at(-1)?.seq ?? 0;
+    if (oldest <= firstSeq) return;
+    try {
+      const res = await fetch(`/api/matches/${ID}/balls?since=${firstSeq - 1}`, { signal: AbortSignal.timeout(20_000) });
+      const { balls } = await res.json() as { balls: LiveBall[] };
+      const { state } = this;
+      if (state.match?.run === run && state.balls.at(-1)?.seq === oldest) this.#set({ balls: [...state.balls, ...balls.filter((b) => b.run === run && b.seq < oldest).reverse()] });
+    } catch { /* the live feed works without them */ }
+  }
 
   #connect(again: boolean) {
     const session = this.#session, since = this.state.balls[0]?.seq ?? 0;
@@ -99,7 +115,8 @@ export class Feed {
     };
     ws.onmessage = (e) => {
       this.#heard = Date.now();
-      const ball = JSON.parse(String(e.data)) as LiveBall;
+      const ball = JSON.parse(String(e.data)) as LiveBall | TableNews;
+      if (ball.type === 'leaderboard') { this.#set({ news: ball }); return; }
       if (ball.type !== 'ball' || ball.seq <= this.#lastQueued) return;   // never show a ball twice
       this.#lastQueued = ball.seq;
       this.#queue.push(ball);
@@ -127,7 +144,8 @@ export class Feed {
     }
     if (session !== this.#session) return;   // a newer connection has taken over
     this.#running = false;
-    if (back) this.#set({ status: 'live', missed: { balls: missed, long }, marks: missed.length ? { ...this.state.marks, [missed.at(-1)!.seq]: 'Back live' } : this.state.marks });
+    const here = missed.filter((b) => b.run === this.state.match?.run);
+    if (back) this.#set({ status: 'live', missed: { balls: missed, long }, away: here.length ? [...this.state.away, [here[0]!.seq, here.at(-1)!.seq]] : this.state.away, marks: missed.length ? { ...this.state.marks, [missed.at(-1)!.seq]: 'Back live' } : this.state.marks });
     if (this.#queue.length) void this.#run();
   }
 
@@ -136,7 +154,10 @@ export class Feed {
     const before = this.state.match!, from = ball.run === before.run ? before : newMatch(ball.run);
     const match = matchOver(from) ? null : play(from, ball).match;
     if (match?.innings.at(-1)!.runs !== ball.totalRuns) { void this.load(); return false; }
-    this.#set({ match, intro: ball.run === before.run ? this.state.intro ?? ball.intro : ball.intro, balls: [ball, ...this.state.balls].slice(0, KEEP), arrived, reviewing: false, updatedAt: Date.now() });
+    const { state } = this;
+    // A new match starts with an empty feed. Only the wrap of the last one stays, below it.
+    const feed = ball.run === before.run ? { intro: state.intro ?? ball.intro, balls: [ball, ...state.balls] } : { intro: ball.intro, lastWrap: state.balls[0]?.wrap ?? null, balls: [ball], marks: {}, away: [] };
+    this.#set({ ...feed, match, arrived, reviewing: false, updatedAt: Date.now() });
     return true;
   }
 

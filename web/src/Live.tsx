@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useRef } from 'react';
 import type { Wrap } from '../../server/src/wrap.ts';
 import type { LiveBall, State } from './feed';
-import { kind, label, overs, plural, sameOver, short, sum, word } from './format';
+import { byOver, kind, label, overs, plural, sameOver, short, sum, word } from './format';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -41,19 +41,23 @@ function celebrate(card: HTMLElement, fx: HTMLElement, k: string) {
   }
 }
 
-type Version = 'detailed' | 'iconic';
-const KEY = 'commentary';
-/** Detailed or iconic commentary. The choice is remembered on this phone. */
-function useVersion() {
-  const [version, setVersion] = useState<Version>(() => { try { return localStorage.getItem(KEY) === 'iconic' ? 'iconic' : 'detailed'; } catch { return 'detailed'; } });
-  return [version, (v: Version) => { setVersion(v); try { localStorage.setItem(KEY, v); } catch { /* private mode: it lasts until the page is closed */ } }] as const;
+/** The facts worth a second look: figures that belong together, then the result. At most two, or nothing would stand out. */
+const HOT = [/\bback-to-back boundaries/i, /\bneeds? \d+(?: more)?(?: runs?)?(?: to win)?(?: (?:from|off) (?:just |only |the last )?\d+(?: balls?)?)?/i, /\b\d+ (?:off|from) (?:just |only )?\d+(?: balls?)?/i, /\b\d+\/\d+/, /\b\w+ (?:dot balls|boundaries|wickets)(?: in a row)?/i, /\b(?:fifty|hundred)\b/i,
+  /\b(?:not out|run out|caught|bowled|lbw|four|six)\b/i, /\b\d+ km\/h/, /\b(?:single|two runs|three runs|no-ball|wide|no run|dot ball)\b/i];
+function Hot({ text }: { text: string }) {
+  const found = HOT.flatMap((re) => { const m = re.exec(text); return m ? [{ from: m.index, to: m.index + m[0].length }] : []; });
+  const kept: typeof found = [];
+  for (const f of found) if (kept.length < 2 && kept.every((k) => f.to < k.from || f.from > k.to)) kept.push(f);
+  let at = 0;
+  return <>{kept.sort((x, y) => x.from - y.from).map((k) => { const plain = text.slice(at, k.from); at = k.to; return <Fragment key={k.from}>{plain}<b>{text.slice(k.from, k.to)}</b></Fragment>; })}{text.slice(at)}</>;
 }
 
-/** Two commentators ("A: ... B: ...") get a line each. */
-function Words({ ball, version }: { ball: LiveBall; version: Version }) {
-  if (version === 'iconic' && ball.iconic) return <div className="com iconic">{ball.iconic}</div>;
-  if (!/^A: .+ B: /.test(ball.commentary)) return <div className="com">{ball.commentary}</div>;
-  return <div className="com">{ball.commentary.split(/ (?=[AB]: )/).map((said, i) => <p key={i} className="said">{said.slice(3)}</p>)}</div>;
+/** Each style has its own look (styles.css). Two commentators ("A: ... B: ...") get a line each, and a joke or a DRS verdict comes last. */
+function Words({ ball }: { ball: LiveBall }) {
+  const { commentary, headline, style } = ball, head = headline && <strong className="hl">{headline}{style === 'punch' && !/[.!?]$/.test(headline) && '.'}</strong>;
+  const body = /^A: .+ B: /.test(commentary) ? commentary.split(/ (?=[AB]: )/).map((said, i) => <p key={i} className="said"><Hot text={said.slice(3)} /></p>) : <p><Hot text={commentary} /></p>;
+  const last = style === 'humour' || style === 'suspense';
+  return <div className={`com t-${style} ${kind(ball) && `k${kind(ball)}`}`}>{!last && head}{body}{last && head}</div>;
 }
 
 const Opening = ({ text }: { text: string }) => <li className="opening"><b>Before the first ball</b><p>{text}</p></li>;
@@ -69,37 +73,55 @@ const MatchWrap = ({ wrap }: { wrap: Wrap }) => (
   </li>
 );
 
-function FeedList({ balls, marks, arrived, intro, lastWrap, version }: Pick<State, 'balls' | 'marks' | 'arrived' | 'intro' | 'lastWrap'> & { version: Version }) {
-  const oldest = balls.at(-1);
+const Row = ({ ball: b, fresh }: { ball: LiveBall; fresh: boolean }) => (
+  <li className={`ball ${fresh ? 'new' : ''}`}>
+    <Chip ball={b} />
+    <div>
+      <div className="who num">{label(b)} &nbsp;{b.bowler} to {b.striker}{b.review && <> &nbsp;<b>DRS: {b.review === 'out' ? 'out' : 'not out'}</b></>}</div>
+      <Words ball={b} />
+    </div>
+  </li>
+);
+
+interface OverProps { balls: LiveBall[]; open: boolean; ended: boolean; missed: boolean; fresh: boolean; marks: State['marks'] }
+/** One over. The two newest always show every ball. The ones before them are one line each, and open with a tap. */
+const Over = memo(function Over({ balls, open, ended, missed, fresh, marks }: OverProps) {
+  const b = balls[0]!, wickets = balls.filter((x) => x.wicket).length, runs = plural(sum(balls), 'run');
+  const rows = balls.map((x, i) => <Fragment key={x.seq}>{marks[x.seq] && <li className="gap num">{marks[x.seq]}</li>}{x.wrap && <MatchWrap wrap={x.wrap} />}<Row ball={x} fresh={fresh && i === 0} /></Fragment>);
+  if (open) return <>{ended && <li className="sum num"><span>End of over {b.over}</span><span>{runs}, {b.totalRuns}/{b.totalWickets}</span></li>}{rows}</>;
+  return (
+    <li className="past">
+      <details>
+        <summary className="num"><span><b>Over {b.over}</b><small>{runs}{wickets > 0 && `, ${plural(wickets, 'wicket')}`}{missed && <em>Missed</em>}</small></span><b>{b.totalRuns}/{b.totalWickets}</b></summary>
+        <ul>{rows}</ul>
+      </details>
+    </li>
+  );
+}, (a, b) => a.balls.length === b.balls.length && a.balls[0] === b.balls[0] && a.open === b.open && a.ended === b.ended && a.missed === b.missed && a.fresh === b.fresh && a.marks === b.marks);
+
+const ALWAYS_OPEN = 2;
+function FeedList({ balls, marks, away, arrived, intro, lastWrap }: Pick<State, 'balls' | 'marks' | 'away' | 'arrived' | 'intro' | 'lastWrap'>) {
+  const overs = byOver(balls), oldest = balls.at(-1)!;
+  if (overs.length > ALWAYS_OPEN && (oldest.ball > 1)) overs.pop();   // we do not hold all of it yet
   return (
     <ul id="feed">
-      {balls.flatMap((b, i) => {
-        const newer = balls[i - 1], rows = [];
-        const ended = newer ? !sameOver(newer, b) : b.ball === 6 && !b.extra;
-        const whole = oldest && (!sameOver(oldest, b) || (oldest.ball === 1 && oldest.over === b.over));   // we may not hold all of the oldest over
-        if (marks[b.seq]) rows.push(<li key={`m${b.seq}`} className="gap num">{marks[b.seq]}</li>);
-        if (b.wrap) rows.push(<MatchWrap key={`w${b.seq}`} wrap={b.wrap} />);
-        if (ended && whole) rows.push(<li key={`s${b.seq}`} className="sum num"><span>End of over {b.over}</span><span>{plural(sum(balls.filter((x) => sameOver(x, b))), 'run')}, {b.totalRuns}/{b.totalWickets}</span></li>);
-        rows.push(
-          <li key={b.seq} className={`ball ${i === 0 && arrived ? 'new' : ''}`}>
-            <Chip ball={b} />
-            <div>
-              <div className="who num">{label(b)} &nbsp;{b.bowler} to {b.striker}{b.review && <> &nbsp;<b>DRS: {b.review === 'out' ? 'out' : 'not out'}</b></>}</div>
-              <Words ball={b} version={version} />
-            </div>
-          </li>);
-        if (b.intro && version === 'detailed') rows.push(<Opening key={`o${b.seq}`} text={b.intro.text} />);
-        return rows;
+      {overs.map((over, i) => {
+        const b = over[0]!, before = overs[i - 1]?.[0];
+        return (
+          <Fragment key={`${b.innings}-${b.over}`}>
+            {before && before.innings !== b.innings && <li className="sum num side"><span>{b.battingTeam}</span><span>{b.totalRuns}/{b.totalWickets}</span></li>}
+            <Over balls={over} open={i < ALWAYS_OPEN} ended={i > 0 || (b.ball === 6 && !b.extra)} missed={away.some(([from, to]) => from <= b.seq && over.at(-1)!.seq <= to)} fresh={i === 0 && arrived !== null} marks={marks} />
+          </Fragment>
+        );
       })}
-      {/* Someone who joined late does not have ball 1, so the opening closes their feed. */}
-      {intro && version === 'detailed' && !balls.some((b) => b.intro) && <Opening text={intro.text} />}
-      {lastWrap && !balls.some((b) => b.wrap) && <MatchWrap wrap={lastWrap} />}
+      {intro && <Opening text={intro.text} />}
+      {lastWrap && <><li className="gap">The match before this one</li><MatchWrap wrap={lastWrap} /></>}
     </ul>
   );
 }
 
 export function Live({ state, retry, onCardGone, openCard }: { state: State; retry: () => void; onCardGone: (gone: boolean) => void; openCard: () => void }) {
-  const { match, balls, arrived, reviewing, status } = state, [version, setVersion] = useVersion();
+  const { match, balls, arrived, reviewing, status } = state;
   const card = useRef<HTMLDivElement>(null), fx = useRef<HTMLDivElement>(null);
   const last = balls[0], move = arrived !== null;
   useEffect(() => {
@@ -122,7 +144,8 @@ export function Live({ state, retry, onCardGone, openCard }: { state: State; ret
   const thisOver = last ? balls.filter((b) => sameOver(b, last)).reverse() : [];
   const bowler = now.bowlers.find((b) => b.name === last?.bowler);
   const rate = now.legalBalls ? (now.runs / now.legalBalls * 6).toFixed(2) : '0.00', need = first.runs + 1 - now.runs, left = 120 - now.legalBalls;
-  const standing = !second ? `Run rate ${rate}` : need <= 0 ? `${now.battingTeam} win` : left && now.wickets < 10 ? `Need ${need} from ${plural(left, 'ball')}. Run rate ${rate}` : need === 1 ? 'Match tied' : `${first.battingTeam} win`;
+  const chasing = second && need > 0 && left > 0 && now.wickets < 10;
+  const standing = !second || chasing ? '' : need <= 0 ? `${now.battingTeam} win` : need === 1 ? 'Match tied' : `${first.battingTeam} win`;
   return (
     <>
       <div className="card" ref={card}>
@@ -133,7 +156,7 @@ export function Live({ state, retry, onCardGone, openCard }: { state: State; ret
           <div>
             <b className="tm">{now.battingTeam}</b>
             <div className="score num"><div><Num value={now.runs} move={move} />/<Num value={now.wickets} move={move} /></div><small className="dim">{overs(now.legalBalls)} overs</small></div>
-            <p className="status num">{standing}</p>
+            <p className="status num">{chasing && <b>Need {need} off {left}</b>}{standing ? <b>{standing}</b> : <span className="dim"><abbr title="Run rate">R.R.</abbr> {rate}</span>}</p>
           </div>
           <Orb ball={last} reviewing={reviewing} move={move} />
         </div>
@@ -157,13 +180,8 @@ export function Live({ state, retry, onCardGone, openCard }: { state: State; ret
         <tbody>{bowler && <tr><td>{bowler.name}</td><td>{overs(bowler.balls)}</td><td>{bowler.runs}</td><td><b>{bowler.wickets}</b></td><td>{bowler.balls ? (bowler.runs / bowler.balls * 6).toFixed(1) : '0.0'}</td></tr>}</tbody>
       </table>
       <button className="btn line more" onClick={openCard}>Full scorecard</button>
-      <div className="feedhead">
-        <h2>Ball by ball</h2>
-        <div className="seg" role="group" aria-label="Commentary">
-          {(['detailed', 'iconic'] as const).map((v) => <button key={v} aria-pressed={v === version} onClick={() => setVersion(v)}>{v === 'detailed' ? 'Detailed' : 'Iconic'}</button>)}
-        </div>
-      </div>
-      {balls.length ? <FeedList balls={balls} marks={state.marks} arrived={arrived} intro={state.intro} lastWrap={state.lastWrap} version={version} /> : <p className="empty">The first ball is on its way.</p>}
+      <h2>Ball by ball</h2>
+      {balls.length ? <FeedList {...state} /> : <p className="empty">The first ball is on its way.</p>}
     </>
   );
 }
