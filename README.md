@@ -48,10 +48,11 @@ All three features use `server/src/ai/llm.ts`, which tries Groq (fastest), then 
 
 **Commentary** (`ai/commentary.ts`, `ai/live.ts`) is written during the match, while someone is watching. The engine decides balls about two minutes ahead and AI writes 30 balls per request, so it can never delay the feed. If a line is not ready, or the free limit is used up, the ball uses the line saved in the library.
 
-- **Two versions of every ball:** detailed and iconic (2 to 9 words), from the same request.
+- **Two versions of every ball**, from the same request. Detailed is radio: you cannot see the ball, so it must tell the speed, the shot, where it went and what it means. Iconic is live TV: one short line that enjoys the moment.
+- **Match story** (`ai/story.ts`): code counts true facts from the balls so far, such as runs still needed, dots in a row, back-to-back boundaries or a partnership, and picks one of nine moods (powerplay, building, pressure, charge, death, tense, desperate, cruising, last over). So a single in the last over sounds different from one in over 9, and the AI never has to work out the state of the match.
 - **Nine styles** (`ai/styles.ts`): code picks one at random from those that suit the ball, so a wicket never gets a joke and two balls in a row rarely sound the same.
 - **Opening:** the ground, pitch, weather and toss are saved with ball 1 (`conditions.ts`). AI turns them into the opening, and Ask can answer about them.
-- **Checks:** the AI is given only a plain description of the ball, and code compares every line with it. A wrong number, player, shot, position or result, or something we do not know, such as crowd noise, is rejected and asked for again.
+- **Checks:** the AI is given only a plain description of the ball and its story, and code compares every line with it. A wrong number, player, shot, position or result, or something we do not know, such as crowd noise, is rejected and asked for again.
 
 
 ```
