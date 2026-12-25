@@ -3,13 +3,13 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { answer, planProblem, REFUSAL } from '../src/ai/ask.ts';
-import { describe, describeConditions, openingProblem, problemWith, shout, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
+import { brief, describe, describeConditions, openingProblem, problemWith, shout, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
 import { AiUnavailable, createAsk, type Ask } from '../src/ai/llm.ts';
 import { moderate } from '../src/ai/moderation.ts';
 import { runQuery } from '../src/ai/query.ts';
 import { describeWrap, wrapOf, wrapProblem, writeWrap, type WrapFacts } from '../src/ai/wrap.ts';
 import { MOODS, tellStory } from '../src/ai/story.ts';
-import { pickStyle, STYLES, suitable, type Style } from '../src/ai/styles.ts';
+import { pickStyle, STYLES, type Style } from '../src/ai/styles.ts';
 import { tables } from '../src/ai/tables.ts';
 import type { SavedBall } from '../src/balls.ts';
 import { conditionsOf } from '../src/conditions.ts';
@@ -40,10 +40,10 @@ test('a plain description and the story of the match always pass the fact checks
     match = next.match;
     const text = describe(next.ball, match);
     assert.equal(problemWith(text, next.ball, text), null, text);
-    assert.equal(problemWith(shout(next.ball), next.ball, text, true), null, `${shout(next.ball)} | ${text}`);
+    assert.equal(problemWith(`${shout(next.ball)} ${text}`, next.ball, text), null, `${shout(next.ball)} | ${text}`);
+    assert.ok(text.startsWith(brief(text)) && brief(text).split(' ').length <= 32);
     const story = tellStory(next.ball, match, earlier), more = [text, story.facts, story.meaning].filter(Boolean).join(' ');
-    assert.equal(problemWith(shout(next.ball, story), next.ball, more, true, story.words), null, `${shout(next.ball, story)} | ${more}`);
-    assert.equal(problemWith(more, next.ball, more, false, story.words), null, more);
+    assert.equal(problemWith(more, next.ball, more, story.words), null, more);
     moods.add(story.mood);
     earlier = [...earlier, next.ball].slice(-300);
   }
@@ -68,54 +68,64 @@ test('true AI lines pass and invented facts do not', () => {
   const beaten = one({}, { shot: '', position: '', fielder: 'G. Raman', event: 'beaten' });
   assert.equal(wrong(beaten, 'Quick and short from Bala at 141 km/h. It zips past the edge and Mehra can only smile.'), null);
   assert.match(wrong(beaten, 'Mehra gets a thin edge on it and it runs along the ground.') ?? 'passed', /edg/);
-  // Radio needs the speed and the place, in sentences people can follow. TV does not.
-  assert.match(wrong(four, 'Short from Bala at 141 km/h and Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.')!, /long sentence/);
-  assert.match(wrong(four, 'Short from Bala and Mehra pulls it hard, and it races away to deep mid-wicket for four.')!, /speed/);
-  assert.match(wrong(four, 'Short from Bala at 141 km/h and Mehra pulls it hard, and it races away to the rope for four.')!, /position/);
+  // The text may leave out the speed and the place, but not what happened.
+  assert.equal(wrong(four, 'Bala drops short. Mehra pulls it hard for four.'), null);
+  assert.match(wrong(four, 'Bala drops short. Mehra pulls it hard.')!, /four/);
   const plain = describe(four.ball, four.after), told = `${plain} It is the last over, so every run counts. Mumbai Monsoons need 12 more to win from 5 balls.`;
-  assert.match(problemWith('Four, and what a time for it, in the last over!', four.ball, plain, true)!, /last over/);
-  assert.equal(problemWith('Four, and what a time for it, in the last over!', four.ball, told, true), null);
-  assert.equal(problemWith('Four! 12 more needed from 5 now!', four.ball, told, true), null);
-  assert.match(problemWith('Four! 5 more needed from 12 now!', four.ball, told, true)!, /numbers/);
+  assert.match(problemWith('Four, and what a time for it, in the last over!', four.ball, plain)!, /last over/);
+  assert.equal(problemWith('Four, and what a time for it, in the last over!', four.ball, told), null);
+  assert.equal(problemWith('Four! 12 more needed from 5 now!', four.ball, told), null);
+  assert.match(problemWith('Four! 5 more needed from 12 now!', four.ball, told)!, /numbers/);
   // Hoping for a boundary or a win is not claiming one.
   const dot = one({}, {}), hope = describe(dot.ball, dot.after);
-  assert.equal(problemWith('No run, they need a boundary now!', dot.ball, hope, true), null);
-  assert.match(problemWith('That is a boundary!', dot.ball, hope, true)!, /boundary/);
-  assert.match(problemWith('No run, and they win it!', dot.ball, `${hope} They need 5 more to win from 9 balls.`, true)!, /win/);
+  assert.equal(problemWith('No run, they need a boundary now!', dot.ball, hope), null);
+  assert.match(problemWith('No run, and that ends the over.', dot.ball, hope)!, /not ended/);
+  assert.match(problemWith('That is a boundary!', dot.ball, hope)!, /boundary/);
+  assert.match(problemWith('No run, and they win it!', dot.ball, `${hope} They need 5 more to win from 9 balls.`)!, /win/);
   const caught = one({ wicket: 'caught' });
   assert.equal(wrong(caught, 'Short from Bala at 141 km/h, Mehra pulls it in the air, and Pillai takes the catch at deep mid-wicket. Mehra is out, caught.'), null);
   assert.match(wrong(caught, 'Short from Bala, Mehra pulls it in the air towards deep mid-wicket, and Pillai fields it well there.') ?? '', /wicket missing/);
 });
 
 test('a line that fails is asked for again, and none is used if it keeps failing', async () => {
-  const x = { ...one({ runsBat: 4 }, { fielder: null }), style: 'roar' as Style, story: { mood: 'powerplay', facts: '', meaning: '', words: 'powerplay' } as const }, good = 'Short from Bala at 141 km/h. Mehra pulls it hard, and it races away to deep mid-wicket for four.';
-  const reply = (detailed: string, iconic = 'That is four!') => ({ balls: [{ detailed, iconic }] });
-  const ask = says(reply('Bala is hit for six by Mehra.'), reply(good));
-  assert.deepEqual(await writeCommentary(ask, [x]), [{ detailed: good, iconic: 'That is four!' }]);
+  const x = { ...one({ runsBat: 4 }, { fielder: null }), style: 'roar' as Style, story: { mood: 'powerplay', facts: '', meaning: '', words: 'powerplay' } as const }, text = 'Short from Bala at 141 km/h, and Mehra pulls it hard past deep mid-wicket for four.';
+  const reply = (line: string, headline = 'Mehra lets it fly!') => ({ balls: [{ headline, text: line }] }), good = [{ headline: 'Mehra lets it fly!', text }];
+  const ask = says(reply('Bala is hit for six by Mehra, what a shot.'), reply(text));
+  assert.deepEqual(await writeCommentary(ask, [x]), good);
   assert.equal(ask.calls, 2);
   assert.deepEqual(await writeCommentary(says(reply('Nonsense')), [x]), [null]);
-  assert.deepEqual(await writeCommentary(says(reply(good, 'What a huge six!')), [x]), [{ detailed: good, iconic: shout(x.ball) }]);   // only the short one was wrong
-  assert.match(problemWith('End of over 1.', x.ball, describe(x.ball, x.after), true)!, /what happened/);
-  assert.deepEqual(await writeCommentary(says(reply(good)), [{ ...x, style: 'voices' }]), [null]);   // two voices were asked for
-  assert.equal((await writeCommentary(says(reply(`A: ${good} B: What a shot from Mehra.`)), [{ ...x, style: 'voices' }]))[0]?.iconic, 'That is four!');
+  assert.equal((await writeCommentary(says(reply(text, 'A: Four! B: Yes!')), [x]))[0]!.headline, shout(x.ball));
+  assert.deepEqual(await writeCommentary(says(reply(`${text} ${text} ${text}`)), [x]), [null]);   // too much to read
+  assert.deepEqual(await writeCommentary(says(reply(text, 'What a huge six!')), [x]), [{ headline: shout(x.ball), text }]);   // only the headline was wrong
+  assert.deepEqual(await writeCommentary(says({ balls: [...reply(text).balls, ...reply(text).balls] }), [x, x], 1), [good[0], { headline: shout(x.ball), text }]);   // the same headline twice
+  assert.deepEqual(await writeCommentary(says(reply(text)), [{ ...x, style: 'voices' }]), [null]);   // two voices were asked for
+  assert.equal((await writeCommentary(says(reply(`A: ${text} B: What a shot from Mehra.`)), [{ ...x, style: 'voices' }]))[0]?.headline, 'Mehra lets it fly!');
 });
 
-test('all nine styles are used, each only where it suits, and never twice in a row by choice', () => {
+test('a saved line is shortened to its first sentences', () => {
+  assert.equal(brief('One two three. Four five six. Seven eight.', 6), 'One two three. Four five six.');
+  assert.equal(brief('A: One two. B: Three four.'), 'One two. Three four.');
+  assert.equal(brief('Only one long sentence here.', 2), 'Only one long sentence here.');
+});
+
+test('all nine styles are used, each only where it suits, and no two alike in an ordinary over', () => {
   const seen = new Set<Style>();
-  let previous: Style | undefined;
-  for (let match = newMatch(1), n = 0; n < 5000; n++) {
+  let used: Style[] = [], over = '', plain = true;
+  for (let match = newMatch(1), n = 0; n < 8000; n++) {
     if (matchOver(match)) match = newMatch(match.run + 1);
-    const next = play(match, randomOutcome(match));
-    match = next.match;
-    const style = pickStyle(next.ball, match, previous);
-    assert.ok(suitable(next.ball, match).includes(style));
-    if (style === previous) assert.equal(suitable(next.ball, match).length, 1);
-    if (style === 'heartbreak') assert.ok(next.ball.wicket);
-    if (style === 'suspense') assert.ok(next.ball.review);
-    if (style === 'roar') assert.ok(next.ball.runsBat >= 4);
-    if (style === 'humour') assert.ok(!next.ball.wicket && next.ball.runsBat < 4);
+    const { ball, match: next } = play(match, randomOutcome(match)), key = `${ball.run} ${ball.innings} ${ball.over}`;
+    match = next;
+    if (key !== over) { over = key; used = []; plain = true; }
+    const style = pickStyle(ball, match, used);
+    assert.notEqual(style, used.at(-1));
+    if (ball.wicket || ball.review || ball.runsBat >= 4) plain = false;
+    if (plain && used.length < 5) assert.ok(!used.includes(style), `${used} ${style}`);
+    if (style === 'heartbreak') assert.ok(ball.wicket);
+    if (style === 'suspense') assert.ok(ball.review);
+    if (style === 'roar') assert.ok(ball.runsBat >= 4);
+    if (style === 'humour') assert.ok(!ball.wicket && ball.runsBat < 4);
+    used.push(style);
     seen.add(style);
-    previous = style;
   }
   assert.equal(seen.size, Object.keys(STYLES).length);
 });
@@ -166,7 +176,7 @@ test('the match wrap is counted from the balls, and a wrong story is not used', 
     assert.equal(wrapProblem(text, w), null, text);
     assert.equal(w.winner, a!.runs === b!.runs ? null : a!.runs > b!.runs ? a!.battingTeam : b!.battingTeam);
     // Ask names the same player.
-    const said = await answer(noAi, 'Who is the best player?', async () => ({ match, balls: balls.map((x, i) => ({ type: 'ball', seq: i + 1, at: '', commentary: '', iconic: '', intro: null, wrap: null, ...x })) }));
+    const said = await answer(noAi, 'Who is the best player?', async () => ({ match, balls: balls.map((x, i) => ({ type: 'ball', seq: i + 1, at: '', commentary: '', headline: '', style: 'punch' as const, intro: null, wrap: null, ...x })) }));
     assert.ok(said.includes(w.best.name), `${w.best.name} | ${said}`);
   }
   const side = { wickets: 6, overs: '20.0', batter: { name: 'A. Mehra', runs: 54, balls: 33 }, bowler: { name: 'S. Naik', wickets: 3, runs: 21 } };
@@ -188,7 +198,7 @@ const saved = (match: Match, outcomes: Outcome[]) => {
   for (const o of outcomes) {
     const next = play(match, o);
     match = next.match;
-    balls.push({ type: 'ball', seq: balls.length + 1, at: '', commentary: 'A ball.', iconic: 'Ball.', intro: balls.length ? null : { ...conditionsOf(match.run), text: 'Welcome.' }, wrap: null, ...next.ball });
+    balls.push({ type: 'ball', seq: balls.length + 1, at: '', commentary: 'A ball.', headline: 'Ball.', style: 'punch', intro: balls.length ? null : { ...conditionsOf(match.run), text: 'Welcome.' }, wrap: null, ...next.ball });
   }
   return { match, balls };
 };

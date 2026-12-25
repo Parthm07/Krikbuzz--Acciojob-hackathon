@@ -47,17 +47,26 @@ export function describe(ball: Ball, after: Match): string {
   return s.join(' ');
 }
 
-/** The short version when no AI one passes the checks. */
-export function shout(ball: Ball, story?: Story): string {
-  // The big moments also say what they mean.
-  if (story?.meaning && (ball.over === 20 || ball.wicket || ball.runsBat >= 4)) return `${shout(ball)} ${story.meaning}`;
+/** The headline when no AI one passes the checks. */
+export function shout(ball: Ball): string {
   const batter = surname(ball.striker), start = ball.extra === 'no_ball' ? 'No-ball, and ' : '';
   if (ball.review === 'not_out') return 'Not out! The review saves him.';
   if (ball.wicket) return { bowled: 'Bowled! The stumps are hit!', lbw: 'Trapped in front! Out lbw!', caught: 'In the air, and caught!', 'caught behind': 'Edged, and caught behind!', 'run out': 'Run out by the throw!' }[ball.wicket] ?? `${batter} is out!`;
   if (ball.runsBat === 6) return start ? `${start}it goes for six!` : `Six! ${batter} clears the rope!`;
   if (ball.runsBat === 4) return start ? `${start}it goes for four!` : `Four! ${batter} finds the rope!`;
-  if (ball.extra) return ball.extra === 'wide' ? 'Too far from the bat. Wide.' : ball.runsBat ? `${start}they run ${ball.runsBat}.` : 'No-ball.';
-  return ball.runsBat ? ['A quick single.', 'Two runs, well run.', 'Three runs, great running.'][ball.runsBat - 1] ?? `They run ${ball.runsBat}.` : 'No run.';
+  if (ball.extra) return ball.extra === 'wide' ? 'Too far away, wide' : ball.runsBat ? `${start}they run ${ball.runsBat}` : 'No-ball';
+  return ball.runsBat ? ['A quick single', 'Two runs, well run', 'Three runs, great running'][ball.runsBat - 1] ?? `They run ${ball.runsBat}` : 'No run';
+}
+
+/** Shortens a saved line to its first sentences. Leaving out the end of a true line keeps it true. */
+export function brief(line: string, words = 32): string {
+  const [first, ...rest] = line.replace(/\b[AB]: /g, '').split(/(?<=[.!?]) (?=[A-Z\d])/);
+  let said = first!;
+  for (const next of rest) {
+    if (`${said} ${next}`.split(' ').length > words) break;
+    said += ` ${next}`;
+  }
+  return said;
 }
 
 const POSITIONS = ['deep mid-wicket', 'deep square leg', 'deep cover', 'deep point', 'mid-wicket', 'square leg', 'fine leg', 'third man', 'long-off', 'long-on', 'mid-off', 'mid-on', 'cover', 'point', 'slip', 'gully'];
@@ -66,20 +75,17 @@ const BATTING = 'plays?|hits?|smash\\w*|driv\\w*|pull\\w*|cuts?|flick\\w*|glanc\
 const BOWLING = 'bowls?|deliver\\w*|pitch\\w*|sends? down|spins?|fires? in|hurls?|beats?';
 const FIELDING = 'fields?|catch\\w*|takes? the catch|throws?|holds? on|collects?|gathers?|stops?';
 // Things small models add that nobody told them.
-const UNKNOWN = /\b(crowd|fans?|stadium|weather|dew|sun|swing(?:s|ing)?|seam\w*|googly|doosra|slower|inswing\w*|outswing\w*|bouncer|full toss|hat-?trick|helmet|gloves?|debut|captain|umpire|career|season|partnership|partner|slips?|over the bowler|(?:next|last|final) over|power ?play|death overs|in a row|crease|another|consecutive|back-to-back|target|required|unbeaten|series|appeal\w*|roar\w*|silen\w*|histor\w*|(?:the|this) (?:pitch|surface|track|wicket)|toss|first ball|opening|movement|venue|free hit|waist|knee|dances?|repeats?|(?:right|left)[- ]hand\w*|off the mark|begins?|start(?:s|ed)?|(?:first|second|third|fourth|fifth) (?:review|six|four|wicket|ball|time|boundary))\b/gi;
+const UNKNOWN = /\b(crowd|fans?|stadium|weather|dew|sun|swing(?:s|ing)?|seam\w*|googly|doosra|slower|inswing\w*|outswing\w*|bouncer|full toss|hat-?trick|helmet|gloves?|debut|captain|umpire|career|season|partnership|partner|slips?|over the bowler|(?:next|last|final) over|power ?play|death overs|in a row|crease|another|consecutive|back-to-back|target|required|unbeaten|series|appeal\w*|roar\w*|silen\w*|histor\w*|(?:the|this) (?:pitch|surface|track|wicket)|toss|first ball|opening|movement|venue|free hit|next (?:ball|delivery)|waist|knee|dances?|repeats?|(?:right|left)[- ]hand\w*|off the mark|begins?|start(?:s|ed)?|(?:first|second|third|fourth|fifth) (?:review|six|four|wicket|ball|time|boundary))\b/gi;
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 
-/** What is wrong with a line, or null when it only says what the description says. The short version may leave out names and small facts, but not say anything untrue. */
-export function problemWith(line: string, ball: Ball, truth: string, short = false, words = ''): string | null {
+/** What is wrong with a line (the headline and the text together), or null when it only says what the description says. It may leave out small facts, but not say anything untrue. */
+export function problemWith(line: string, ball: Ball, truth: string, words = ''): string | null {
   // Harmless words that look like a shot, a length or the wickets.
   let text = line.replace(/\bcuts? (it|this|that|the ball) off\b/gi, 'stops it').replace(/\b(down the pitch|out of this world|closing out|close this out|out of the deal|at this point|every single (?=ball|delivery|run)|(?:push\w*|runs?) hard (?=for)|out there|(?:time|overs|balls) (?:is |are )?run(?:s|ning)? out|driver's seat|pushing(?= (?:Mumbai|Chennai|the score)))\b/gi, '').replace(/\bfull (advantage|face|control|power)\b/gi, '$1').replace(/\bswings (and|but) misses\b/gi, 'misses');
   if (ball.runsBat < 4) text = text.replace(/\b(needs?|wants?|find|finding|looking for) (a|the|that|another) boundary\b/gi, '$1 more');   // wishing for one is not claiming one
   if (truth.includes('beats the bat') || truth.includes('misses it')) text = text.replace(/\b(past|beats) (the|his|\w+'s) (outside |inside )?edge\b/gi, '$1');
   if (truth.includes('wicketkeeper')) text = text.replace(/\bbehind the stumps\b/gi, 'behind');
-  const count = text.trim().split(/\s+/).length;
-  if (short ? count > 18 || !/[a-z]/i.test(text) : count < 12 || count > 80) return `length ${count}`;
   if (/[^\x20-\x7e]/.test(text)) return 'odd characters';
-  if (short && /\bend of|\bends? (the|over)\b/i.test(text) && !/\b(dot|no run|defen\w+|single|two|three|four|six|wide|no-ball|out|caught|bowled|lbw)\b/i.test(text)) return 'does not say what happened';   // the feed marks the end of an over already
   const low = text.toLowerCase().replaceAll('midwicket', 'mid-wicket'), facts = truth.toLowerCase();
 
   const numbers = new Set<string>(facts.match(/\d+/g));
@@ -97,14 +103,16 @@ export function problemWith(line: string, ball: Ball, truth: string, short = fal
   const overWord = /\b(\w+) over\b/.exec(low)?.[1] ?? '';
   if (ORDINALS.includes(overWord) && ORDINALS.indexOf(overWord) + 1 !== ball.over) return 'wrong over';
 
+  if ((ball.ball < 6 || ball.extra) && /\b(end|ends|ending|finish|finishes|close|closes) (of )?(the|this|his|an) over\b|\bover (ends|finishes)\b|\b(final|last) (\w+ )?(ball|delivery)\b/.test(low)) return 'the over has not ended';
+
   // Only the players in this ball, each doing their own job.
   const batter = surname(ball.striker), bowler = surname(ball.bowler), fielder = ball.detail.fielder ? surname(ball.detail.fielder) : null;
   const does = (who: string, what: string) => new RegExp(`\\b${who}(?: \\w+ly)? (?:${what})\\b`, 'i').test(text);
   for (const p of PLAYERS) if (![batter, bowler, fielder].includes(p) && new RegExp(`\\b${p}\\b`, 'i').test(text)) return `player ${p}`;
-  if (!short && ball.wicket && !text.includes(batter)) return 'batter not named';   // the feed shows both names above every ball
+  if (ball.wicket && !text.includes(batter)) return 'batter not named';
   if (does(bowler, BATTING.replace('|miss\\w*', '').replace('|hits?', '')) || does(batter, BOWLING) || does(batter, FIELDING)) return 'roles swapped';
   if (fielder && fielder !== bowler && (does(fielder, BATTING) || does(fielder, BOWLING))) return 'roles swapped';
-  if (!short && ball.wicket?.startsWith('caught') && (!fielder || !text.includes(fielder))) return 'catcher not named';
+  if (ball.wicket?.startsWith('caught') && (!fielder || !text.includes(fielder))) return 'catcher not named';
 
   let rest = low, known = facts;
   for (const p of POSITIONS) {
@@ -117,7 +125,7 @@ export function problemWith(line: string, ball: Ball, truth: string, short = fal
   for (const l of ['yorker', 'full', 'short', 'good length', 'back of a length']) if (new RegExp(`\\b${l}\\b`).test(rest) && !facts.includes(l)) return `length ${l}`;
 
   const spinner = ball.detail.style.endsWith('spin');
-  if (spinner ? /\b(fast|pace|quick (ball|delivery)|rapid|thunderbolt)\b/.test(rest) : /\b(spin\w*|turn\w*|flight\w*)\b/.test(rest)) return 'wrong kind of bowler';
+  if (spinner ? /\b(fast (ball|bowl\w*|delivery|and|one)|quick (ball|delivery)|with pace|sheer pace|rapid|thunderbolt)\b/.test(rest) : /\b(spin\w*|turn\w* (in|away|past|back|sharp\w*|square)|flight\w*)\b/.test(rest)) return 'wrong kind of bowler';
   if (/\b(catch\w*|caught)\b/.test(rest) && !facts.includes('catch')) return 'false catch';
   if (/\bstump(s|ed|ing)?\b/.test(rest) && !facts.includes('stump')) return 'stumps';
   if (/\bstump(ed|ing)\b/.test(rest) || /\bstumps (the )?\w+/.test(rest) && does(fielder ?? '-', 'stumps')) return 'false stumping';
@@ -128,7 +136,7 @@ export function problemWith(line: string, ball: Ball, truth: string, short = fal
   // The result must be there, and no other result may be. Runs of a whole over are not the result.
   rest = rest.replace(/\b\w+ runs?(?: (?:have )?(?:come|coming|added|taken))? (?=(?:from|off|in) (?:it|this over|the over)|this over|already|added)|\b(?:by|of) \w+ runs?\b|\b\w+ dots?\b/g, ' ');
   const says = (re: RegExp) => re.test(rest);
-  if (says(/\bfours?\b/) !== (ball.runsBat === 4) && !(short && ball.runsBat === 4 && says(/\b(boundary|rope|fence)\b/))) return 'four';
+  if (says(/\bfours?\b/) !== (ball.runsBat === 4) && !(ball.runsBat === 4 && says(/\b(boundary|rope|fence)\b/))) return 'four';
   if (says(/\b(six|sixes|maximum)\b/) !== (ball.runsBat === 6)) return 'six';
   if (says(/\b(boundary|rope)\b/) && ball.runsBat < 4) return 'boundary';
   if (says(/\bwides?\b/) !== (ball.extra === 'wide')) return 'wide';
@@ -136,62 +144,66 @@ export function problemWith(line: string, ball: Ball, truth: string, short = fal
   if (says(/\b(singles?|one run|a run|1 run)\b/) && ball.runsBat !== 1 && ball.wicket !== 'run out') return 'single';
   if (says(/\b(two runs|2 runs|couple)\b/) && ball.runsBat !== 2) return 'two';
   if (says(/\b(three runs|3 runs)\b/) && ball.runsBat !== 3) return 'three';
-  if (!short && ball.runsBat >= 1 && ball.runsBat <= 3 && !says([/x/, /\b(single|one|1)\b/, /\b(two|2|couple|brace)\b/, /\b(three|3)\b/][ball.runsBat]!)) return 'runs missing';
-  const notOut = says(short ? /\b(not out|survives|saved)\b/ : /\b(not out|survives)\b/);
+  if (ball.runsBat >= 1 && ball.runsBat <= 3 && !says([/x/, /\b(single|one|1)\b/, /\b(two|2|couple|brace)\b/, /\b(three|3)\b/][ball.runsBat]!)) return 'runs missing';
+  const notOut = says(ball.review ? /\b(not out|survives|saved)\b/ : /\b(not out|survives)\b/);
   if (notOut !== (ball.review === 'not_out')) return 'not out';
   const out = /\b(out|wicket|gone|departs?|dismissed|bowled|lbw|leg before|caught|catch)\b/;
   if (ball.wicket ? !says(out) : !notOut && out.test(rest.replace(/\b(find\w*|seek\w*|reach\w*|race\w*|stretch\w*|point\w*|bowled by|wide out|out to|out in|out at)( out)?\b/g, ' '))) return ball.wicket ? 'wicket missing' : 'false wicket';
   const review = says(/\b(review\w*|drs)\b/);
-  if (ball.review ? !short && !review : review) return 'review';
+  if (ball.review ? !review : review) return 'review';
   if (/\b(won|wins?|winning|victory)\b/.test(facts.includes('to win') ? rest.replace(/\b(to win|(closer to|towards?|until|near) (the|a|their) (\w+ )?(win|victory))\b/g, '') : rest) && !facts.includes('win the match')) return 'false win';
-
-  // Detailed is radio: someone who cannot see the ball needs its speed and where it went.
-  const { speed, position } = ball.detail;
-  const said = (p: string) => low.includes(p) || (p === 'wicketkeeper' ? /\b(keeper|behind)\b/.test(low) || Boolean(fielder && text.includes(fielder)) : p.endsWith('cover') && low.includes('covers'));
-  if (!short && !low.includes(String(speed))) return 'speed not told';
-  if (!short && position && facts.includes(position) && !said(position)) return 'position not told';
-  if (!short && ((line.match(/[.!?](?= |$)/g) ?? []).length < 2 || /\bleaving\b.*\bneed/.test(low))) return 'one long sentence';
   return null;
 }
 
-const SYSTEM = `You are commentating on a cricket match, in simple English and the present tense. You tell the story of the match, not only of the shot.
+const SYSTEM = `You write ball-by-ball commentary for a cricket app that people read on a phone, in simple English and the present tense. It must be quick to read and fun: catchy, lively, never a report.
 You get a true description of each ball. In brackets are the style to tell it in and the mood of the match. After the ball itself come one to three sentences about the match and what this ball means for it. For each ball write:
 
-- detailed: RADIO. The listener cannot see anything, so paint the picture in 25 to 55 words. Always give the bowler, the batter, the speed in km/h, the kind of ball, the shot, the fielding position and side it went to, and the result. Talk like a radio host: at least three sentences, some short, some longer. Never put it all in one long sentence. Finish with what the ball means for the match, with feeling and in your own words.
-- iconic: LIVE TV. The viewer has just seen the ball, so do not describe it all. In one line of 4 to 16 words react to it and say what it means, as a friend on the sofa who knows cricket would. No speed, no fielding position, no list of numbers. The result must still be clear.
+- headline: 2 to 7 words, catchy, something a fan would repeat to a friend. Play with words, rhythm or the player's name. A different idea for every ball, never a plain label such as "A quick single" or "Dot ball".
+- text: 10 to 26 words in one or two short sentences. Say what happened, with the one or two details that make this ball special, such as the shot, the place, the speed or what it means for the match. Leave the rest out. Do not repeat the headline.
 
 Moods, and how you sound:
 ${Object.entries(MOODS).map(([name, how]) => `- ${name}: ${how}`).join('\n')}
 
-Styles for detailed:
+Styles. Each must read differently from the others:
 ${Object.entries(STYLES).map(([name, how]) => `- ${name}: ${how}`).join('\n')}
 
-Rules for both:
+Rules:
 - Never change a fact or swap people. Add nothing new: no other players, numbers, crowd, appeals, umpires, sounds, weather, pitch, swing, body movements, plans or what happened on other balls. The match facts you are given are the only ones you know. Speak of the last over, the powerplay or the chase only when they are given.
-- Say "four", "six", "wide", "no-ball" or how the batter is out. For runs say "single", "two runs" or "three runs". Never use those words for anything else. Runs still needed are in digits, such as "need 4 more".
-- If there is a catch, name the catcher in detailed. If there is a DRS review, detailed says "review" or "DRS", and both say "not out" or "out" as given.
+- The result must be said once in the headline or the text: "four", "six", "wide", "no-ball", "single", "two runs", "three runs", no run, or how the batter is out. Never use those words for anything else, not even in a headline. Runs still needed are in digits, such as "need 4 more".
+- For a wicket name the batter, and for a catch also the catcher. For a DRS review say "review" or "DRS", and "not out" or "out" as given.
 - Runs belong to the batter, never to the fielder. Keep numbers in digits and together as given, such as "31 off 22". A fast or medium pace bowler does not spin the ball.
-- Give the chase numbers only when they are given to you, and never write "leaving them needing". The last match sentence is only a hint of the feeling: never repeat it, say it in a fresh way each time.
-- Do not start or end two lines the same way. No emojis, headings, style or mood names.
+- Give the chase numbers only when they are given to you. The last match sentence is only a hint of the feeling: say it in a fresh way or leave it out.
+- Do not use the words crowd, start, next ball or off the mark.
+- Say that the over ends only when you are told so. Only the text of the voices style has "A:" and "B:", never a headline.
+- No emojis, no style or mood names, no asterisks.
 
 Examples
-Given: [analyst, last over] Siva bowls a full ball on off stump, fast at 141 km/h. Desai plays a straight drive, Bala fields at long-on on the leg side, and they take 1 run. It is the last over, so every run counts. Mumbai Monsoons need 7 more to win from 3 balls. They will take any run they can get now.
-detailed: Siva goes full on off stump at 141 km/h, and Desai will take anything he can get now. He drives it straight, down to Bala at long-on on the leg side, and they run hard for the single. It is the last over, and Mumbai need 7 more from 3 balls.
-iconic: Just a single, but in the last over every run is gold!
+Given: [roar, powerplay] Siva bowls a short ball on middle stump, fast at 144 km/h. Desai plays a pull and the ball flies over the rope at deep mid-wicket on the leg side for six. Just what they want from the powerplay.
+headline: Desai sends it into orbit!
+text: 144 km/h in, and even faster out. He pulls it over deep mid-wicket for six, and the powerplay is his playground.
+Given: [question, building] Naik bowls a good length ball outside off, medium pace at 127 km/h. It beats the bat of Raman and goes to wicketkeeper Rao. No run. The bowler will be happy with that.
+headline: Where did that one go?
+text: Straight past the bat of Raman and into the hands of Rao. No run, and Naik wins this little battle.
+Given: [voices, last over] Siva bowls a full ball on off stump, fast at 141 km/h. Desai plays a straight drive, Bala fields at long-on on the leg side, and they take 1 run. It is the last over, so every run counts. Mumbai Monsoons need 7 more to win from 3 balls.
+headline: Every run is gold now
+text: A: Desai drives to long-on, just a single. B: And Mumbai still need 7 more from 3 balls!
+Given: [humour, building] Naik bowls a short ball down the leg side, medium pace at 124 km/h. Raman leaves it. It is a wide. It is a free run for the batting side.
+headline: Raman says thank you very much.
+text: Naik is in a giving mood today. That one goes down the leg side for a wide.
 Given: [heartbreak, pressure] Naik bowls a short ball on middle stump, medium pace at 127 km/h. Raman plays a pull in the air and Rao takes the catch at deep mid-wicket on the leg side. Raman is out, caught, for 31 off 22 balls. The score is 88/4. That is 2 wickets in the last 12 balls. The batting side is in trouble.
-detailed: Naik digs it in short on middle stump, 127 km/h, and Raman takes on the pull. Up it goes on the leg side, and Rao is waiting at deep mid-wicket. Caught! Raman has to go for 31, and with 2 wickets in the last 12 balls Chennai are wobbling at 88/4.
-iconic: Oh, Raman has picked out the man! Caught, and Chennai are wobbling.
+headline: Oh Raman, straight to the man!
+text: He takes on the pull and Rao is waiting at deep mid-wicket. Caught for 31 off 22, and Chennai are wobbling at 88/4.
 
 Return one item per ball, in the same order.`;
 
 export const clean = (s: string) => s.replace(/\bfor ([46]) more\b(?! (?:runs|from|off))/g, 'for $1').replace(/\bfor ([46])(?=[ ,.!?]|$)(?! (?:runs|off|from|more|wickets))/g, (_, n) => `for ${n === '4' ? 'four' : 'six'}`).replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/\u2026/g, '...').replace(/\s+/g, ' ').replace(/^\d+\. |^\[[^\]]+\] /, '').trim();
 export const strings = (...names: string[]) => ({ type: 'object', additionalProperties: false, required: names, properties: Object.fromEntries(names.map((n) => [n, { type: 'string' }])) });
 
-export interface Lines { detailed: string; iconic: string }
+export interface Lines { headline: string; text: string }
 
 export interface Item { ball: Ball; after: Match; style: Style; story: Story }
 
-/** Both versions for a few balls, from one request. A line that says anything wrong is asked for again. Null means none passed. */
+/** A headline and a line for a few balls, from one request. One that says anything wrong is asked for again. Null means none passed. */
 export async function writeCommentary(ask: Ask, items: Item[], tries = 4, onReject?: (why: string, text: string) => void, timeoutMs = 90_000): Promise<(Lines | null)[]> {
   const all = items.map(({ ball, after, style, story }) => ({ ball, style, story, truth: [describe(ball, after), story.facts, story.meaning].filter(Boolean).join(' '), lines: null as Lines | null }));
   for (let i = 0; i < tries; i++) {
@@ -200,17 +212,20 @@ export async function writeCommentary(ask: Ask, items: Item[], tries = 4, onReje
     const { balls } = await ask<{ balls: Lines[] }>({
       system: SYSTEM,
       user: todo.map((x, k) => `${k + 1}. [${x.style}, ${x.story.mood}] ${x.truth}`).join('\n'),
-      schema: { type: 'object', additionalProperties: false, required: ['balls'], properties: { balls: { type: 'array', items: strings('detailed', 'iconic'), minItems: todo.length, maxItems: todo.length } } },
-      maxTokens: 180 * todo.length + 100,
+      schema: { type: 'object', additionalProperties: false, required: ['balls'], properties: { balls: { type: 'array', items: strings('headline', 'text'), minItems: todo.length, maxItems: todo.length } } },
+      maxTokens: 110 * todo.length + 100,
       timeoutMs,
     });
+    const used = new Set(all.map((x) => x.lines?.headline.toLowerCase()));
     todo.forEach((x, k) => {
-      const detailed = clean(balls[k]?.detailed ?? ''), iconic = clean(balls[k]?.iconic ?? '');
-      const why = /^A: .+ B: ./.test(detailed) !== (x.style === 'voices') ? 'voices' : problemWith(detailed, x.ball, x.truth, false, x.story.words);
-      if (why) return onReject?.(why, detailed);
-      const whyShort = problemWith(iconic, x.ball, x.truth, true, x.story.words);
-      if (whyShort) onReject?.(`iconic ${whyShort}`, iconic);
-      x.lines = { detailed, iconic: whyShort ? shout(x.ball, x.story) : iconic };   // a good detailed line is not thrown away for a bad short one
+      const headline = clean(balls[k]?.headline ?? '').replace(/(?<!\.)\.$/, ''), text = clean(balls[k]?.text ?? '');
+      const words = (s: string) => s.split(' ').length;
+      const check = (head: string) => problemWith(`${head}${/[.!?]$/.test(head) ? '' : '.'} ${text}`, x.ball, x.truth, x.story.words);
+      const badText = words(text) < 6 || words(text) > 36 ? `length ${words(text)}` : /^A: .+ B: ./.test(text) !== (x.style === 'voices') ? 'voices' : null;
+      const badHeadline = !/[a-z]/i.test(headline) || /\b[AB]: /.test(headline) || words(headline) > 10 ? 'headline length' : used.has(headline.toLowerCase()) ? 'headline used twice' : check(headline);
+      if (!badText && !badHeadline) { x.lines = { headline, text }; used.add(headline.toLowerCase()); return; }
+      onReject?.(badText ?? badHeadline!, `${headline} | ${text}`);
+      if (!badText && !check(shout(x.ball))) x.lines = { headline: shout(x.ball), text };   // a good line is not thrown away for a bad headline
     });
   }
   return all.map((x) => x.lines);

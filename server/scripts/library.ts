@@ -58,7 +58,7 @@ for (let id = 1; id <= wanted; id++) {
   }
   const items: Item[] = [];
   let match = newMatch(id);
-  for (const outcome of balls) { const next = play(match, outcome); match = next.match; items.push({ ball: next.ball, after: match, style: pickStyle(next.ball, match, items.at(-1)?.style), story: tellStory(next.ball, match, items.map((x) => x.ball)) }); }
+  for (const outcome of balls) { const next = play(match, outcome); match = next.match; items.push({ ball: next.ball, after: match, style: pickStyle(next.ball, match, items.filter((x) => x.ball.innings === next.ball.innings && x.ball.over === next.ball.over).map((x) => x.style)), story: tellStory(next.ball, match, items.map((x) => x.ball)) }); }
 
   const started = Date.now(), tries = new Map<number, number>();
   // Rejected lines go to the back of the queue and join a later request, because free limits count requests.
@@ -69,8 +69,8 @@ for (let id = 1; id <= wanted; id++) {
       const lines = await writeCommentary(ask, group.map((k) => items[k]!), 1);
       queue.splice(0, group.length);
       group.forEach((k, n) => {
-        balls[k]!.commentary = lines[n]?.detailed ?? null;
-        balls[k]!.iconic = lines[n]?.iconic ?? null;
+        balls[k]!.commentary = lines[n]?.text ?? null;
+        balls[k]!.headline = lines[n]?.headline ?? null;
         tries.set(k, (tries.get(k) ?? 0) + 1);
         if (!lines[n] && tries.get(k)! < TRIES) queue.push(k);
       });

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { brief } from '../src/ai/commentary.ts';
 import { liveCommentary } from '../src/ai/live.ts';
 import { AiUnavailable, type Ask, type Request } from '../src/ai/llm.ts';
 import { type SavedBall } from '../src/balls.ts';
@@ -34,7 +35,6 @@ const matches = [1, 2].map((id) => {
   }
   return balls;
 });
-/** The saved line without the match facts that may follow it. */
 const lineOf = (b: { commentary: string | null }) => /^Line \d+-\d+/.exec(b.commentary ?? '')?.[0];
 const inTurn = (list: LibraryBall[][]): Library => async (_, run) => [...list[(run - 1) % 2]!];
 const library = inTurn(matches);
@@ -143,7 +143,6 @@ test('a restart finishes the same library match, unless the library has changed'
   await until(() => b.balls.length >= 10);
   await b.stop();
   const all = [...a.balls, ...b.balls];
-  assert.ok(all[0]!.commentary.endsWith('This is the first ball of the innings.'));   // a saved line gets the match facts
   assert.deepEqual(all.map(lineOf), matches[0]!.slice(0, all.length).map((x) => x.commentary));
   const c = run(1, { library: inTurn([matches[1]!, matches[0]!]) });
   await until(() => c.balls.length >= 10);
@@ -160,7 +159,8 @@ const fakeAi = () => {
     if (!/^1\. \[/.test(user)) return { text: `${user} Enjoy the match.` } as T;   // the opening
     return { balls: user.split('\n').map((line) => {
       const [, style, truth] = /^\d+\. \[(\w+), [^\]]+\] (.*)$/.exec(line)!;
-      return { detailed: style === 'voices' ? `A: Now ${truth} B: Well said.` : `Now ${truth}`, iconic: 'x' };
+      const now = `Now ${brief(truth!)}`;
+      return { headline: `Ball ${ask.calls}`, text: style === 'voices' ? `A: ${now} B: Yes.` : now };
     }) } as T;
   }, { calls: 0 });
   return ask;

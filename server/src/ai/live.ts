@@ -31,12 +31,12 @@ export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: 
         story.text = 'ground' in story ? await writeOpening(ask, story) : await writeWrap(ask, story);
         return;   // the lines are written after the next ball
       }
-      const lines = await writeCommentary(ask, todo, 1, undefined, 30_000);
+      const lines = await writeCommentary(ask, todo, 2, undefined, 30_000);   // rejected lines are asked for once more right away
       todo.forEach((ball, i) => {
         tries.set(ball, (tries.get(ball) ?? 0) + 1);   // a rejected line is asked for again with the next batch
         if (!lines[i]) return;
-        ball.commentary = lines[i].detailed;
-        ball.iconic = lines[i].iconic;
+        ball.commentary = lines[i].text;
+        ball.headline = lines[i].headline;
         fresh.add(ball);
       });
       onWritten(lines.filter(Boolean).length, todo.length);

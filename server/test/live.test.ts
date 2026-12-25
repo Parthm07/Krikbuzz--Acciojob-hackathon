@@ -177,7 +177,7 @@ test('a scorecard plus the balls after it gives the live score', async () => {
   }
   assert.equal(scorecard.recent.at(-1)!.seq, scorecard.seq);
   assert.equal(scorecard.recent.length, 24);
-  assert.ok(scorecard.intro.ground && scorecard.intro.text && scorecard.recent.every((b) => b.iconic));
+  assert.ok(scorecard.intro.ground && scorecard.intro.text && scorecard.recent.every((b) => b.headline && b.style));
   await s.close();
 });
 

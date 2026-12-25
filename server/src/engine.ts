@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
-import { describe, describeConditions, shout } from './ai/commentary.ts';
+import { brief, describe, describeConditions, shout } from './ai/commentary.ts';
 import { tellStory, type Story } from './ai/story.ts';
 import { describeWrap, wrapOf, type WrapFacts } from './ai/wrap.ts';
 import { pickStyle, type Style } from './ai/styles.ts';
@@ -16,10 +16,10 @@ import { randomOutcome } from './simulator.ts';
 export interface Planned {
   ball: Ball;
   after: Match;
-  style: Style;                 // how the AI should tell it
+  style: Style;                 // how the AI should tell it, and how the app lays it out
   story: Story;                 // what the ball means for the match
   commentary: string;
-  iconic: string | null;        // the short version
+  headline: string;
   intro: Conditions & { text: string | null } | null;   // only on the first ball of a match
   wrap: WrapFacts & { text: string | null } | null;     // only on the last
 }
@@ -65,6 +65,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
     let seq = lastSeq, run = match.run;
     const plan: Planned[] = [];
     let earlier: Ball[] = saved;   // of the match being planned
+    let styles: Style[] = [];      // of the over being planned
     const add = (from: Match, script: LibraryBall[], isNew = true) => {
       for (let m = from, i = 0; !matchOver(m); i++) {
         const next = play(m, script[i] ?? randomOutcome(m));
@@ -72,11 +73,13 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
         if (earlier.at(-1)?.run !== m.run) earlier = [];
         const story = tellStory(next.ball, m, earlier);
         earlier = [...earlier, next.ball];
-        // Lines saved before stories existed get the match facts added.
-        const old = script[i], line = old?.commentary ?? describe(next.ball, m);
-        const commentary = old?.iconic ? line : `${line} ${story.facts}`.trim();
+        const saved = script[i], last = plan.at(-1)?.ball;
+        if (last?.over !== next.ball.over || last.innings !== next.ball.innings) styles = [];
+        const style = pickStyle(next.ball, m, styles);
+        styles.push(style);
         plan.push({
-          ball: next.ball, after: m, style: pickStyle(next.ball, m, plan.at(-1)?.style), story, commentary, iconic: old?.iconic || null,
+          ball: next.ball, after: m, style, story,
+          commentary: brief(saved?.commentary ?? describe(next.ball, m)), headline: saved?.headline || saved?.iconic || shout(next.ball),
           intro: isNew && i === 0 ? { ...conditionsOf(m.run), text: null } : null,
           wrap: matchOver(m) ? { ...wrapOf(m, earlier), text: null } : null,
         });
@@ -93,7 +96,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
       const next = plan.shift()!;
       const ball: SavedBall = {
         type: 'ball', seq: seq + 1, at: new Date().toISOString(), ...next.ball,
-        commentary: next.commentary, iconic: next.iconic ?? shout(next.ball, next.story),
+        commentary: next.commentary, headline: next.headline, style: next.style,
         intro: next.intro && { ...next.intro, text: next.intro.text ?? describeConditions(next.intro) },
         wrap: next.wrap && { ...next.wrap, text: next.wrap.text ?? describeWrap(next.wrap) },
       };
