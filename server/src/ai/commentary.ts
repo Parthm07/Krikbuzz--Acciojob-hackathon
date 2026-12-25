@@ -20,7 +20,7 @@ export function describe(ball: Ball, after: Match): string {
   const batter = surname(ball.striker), bowler = surname(ball.bowler), fielder = d.fielder ? surname(d.fielder) : '';
   const { runs, balls } = now.batters.find((b) => b.name === ball.striker)!;
   const length = { yorker: 'a yorker', full: 'a full ball', short: 'a short ball', 'good length': 'a good length ball' }[d.length] ?? 'a ball back of a length';
-  const s = [`${bowler} bowls ${length} ${d.line}, ${d.style} at ${d.speed} km/h.`];
+  const s = [`${bowler} bowls ${length} ${d.line}, ${d.style}.`];
   const at = `at ${d.position}${d.position ? ` on the ${sideOf(d.position)}` : ''}`;
 
   if (ball.extra === 'no_ball') s.push('It is a no-ball.');
@@ -69,6 +69,12 @@ export function brief(line: string, words = 32): string {
   return said;
 }
 
+/** The app shows the speed beside the ball, so saved lines lose theirs. Null when the line does not read well without it. */
+export function withoutSpeed(line: string): string | null {
+  const said = line.replace(/ at \d+ km\/h/g, '').replace(/\b\d+ km\/h (?=(?:good|full|short|back|yorker|ball|delivery)\b)/g, '');
+  return said.includes('km/h') ? null : said;
+}
+
 const POSITIONS = ['deep mid-wicket', 'deep square leg', 'deep cover', 'deep point', 'mid-wicket', 'square leg', 'fine leg', 'third man', 'long-off', 'long-on', 'mid-off', 'mid-on', 'cover', 'point', 'slip', 'gully'];
 const SHOTS = ['pull', 'cut', 'driv', 'flick', 'glanc', 'sweep', 'hook', 'scoop', 'slog', 'push', 'defen', 'edg'];
 const BATTING = 'plays?|hits?|smash\\w*|driv\\w*|pull\\w*|cuts?|flick\\w*|glanc\\w*|sweeps?|slogs?|defends?|edges?|launch\\w*|lofts?|miss\\w*|swings?|punch\\w*|whips?|guides?|leaves?';
@@ -88,6 +94,7 @@ export function problemWith(line: string, ball: Ball, truth: string, words = '')
   if (/[^\x20-\x7e]/.test(text)) return 'odd characters';
   const low = text.toLowerCase().replaceAll('midwicket', 'mid-wicket'), facts = truth.toLowerCase();
 
+  if (/\b(km|kph|kmph|mph)\b/.test(low)) return 'speed';
   const numbers = new Set<string>(facts.match(/\d+/g));
   for (const [n] of low.matchAll(/\d+/g)) if (!numbers.has(n)) return `number ${n}`;
   for (const [i, word] of ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].entries()) if (new RegExp(`\\b${word}\\b`).test(low) && !numbers.has(String(i + 2)) && !facts.includes(word)) return `number ${word}`;
@@ -159,7 +166,7 @@ const SYSTEM = `You write ball-by-ball commentary for a cricket app that people 
 You get a true description of each ball. In brackets are the style to tell it in and the mood of the match. After the ball itself come one to three sentences about the match and what this ball means for it. For each ball write:
 
 - headline: 2 to 7 words, catchy, something a fan would repeat to a friend. Play with words, rhythm or the player's name. A different idea for every ball, never a plain label such as "A quick single" or "Dot ball".
-- text: 10 to 26 words in one or two short sentences. Say what happened, with the one or two details that make this ball special, such as the shot, the place, the speed or what it means for the match. Leave the rest out. Do not repeat the headline.
+- text: 10 to 26 words in one or two short sentences. Say what happened, with the one or two details that make this ball special, such as the shot, the place or what it means for the match. Leave the rest out. Do not repeat the headline.
 
 Moods, and how you sound:
 ${Object.entries(MOODS).map(([name, how]) => `- ${name}: ${how}`).join('\n')}
@@ -173,24 +180,25 @@ Rules:
 - For a wicket name the batter, and for a catch also the catcher. For a DRS review say "review" or "DRS", and "not out" or "out" as given.
 - Runs belong to the batter, never to the fielder. Keep numbers in digits and together as given, such as "31 off 22". A fast or medium pace bowler does not spin the ball.
 - Give the chase numbers only when they are given to you. The last match sentence is only a hint of the feeling: say it in a fresh way or leave it out.
+- Never give the speed of the ball. The app shows it.
 - Do not use the words crowd, start, next ball or off the mark.
 - Say that the over ends only when you are told so. Only the text of the voices style has "A:" and "B:", never a headline.
 - No emojis, no style or mood names, no asterisks.
 
 Examples
-Given: [roar, powerplay] Siva bowls a short ball on middle stump, fast at 144 km/h. Desai plays a pull and the ball flies over the rope at deep mid-wicket on the leg side for six. Just what they want from the powerplay.
+Given: [roar, powerplay] Siva bowls a short ball on middle stump, fast. Desai plays a pull and the ball flies over the rope at deep mid-wicket on the leg side for six. Just what they want from the powerplay.
 headline: Desai sends it into orbit!
-text: 144 km/h in, and even faster out. He pulls it over deep mid-wicket for six, and the powerplay is his playground.
-Given: [question, building] Naik bowls a good length ball outside off, medium pace at 127 km/h. It beats the bat of Raman and goes to wicketkeeper Rao. No run. The bowler will be happy with that.
+text: Fast in, and even faster out. He pulls it over deep mid-wicket for six, and the powerplay is his playground.
+Given: [question, building] Naik bowls a good length ball outside off, medium pace. It beats the bat of Raman and goes to wicketkeeper Rao. No run. The bowler will be happy with that.
 headline: Where did that one go?
 text: Straight past the bat of Raman and into the hands of Rao. No run, and Naik wins this little battle.
-Given: [voices, last over] Siva bowls a full ball on off stump, fast at 141 km/h. Desai plays a straight drive, Bala fields at long-on on the leg side, and they take 1 run. It is the last over, so every run counts. Mumbai Monsoons need 7 more to win from 3 balls.
+Given: [voices, last over] Siva bowls a full ball on off stump, fast. Desai plays a straight drive, Bala fields at long-on on the leg side, and they take 1 run. It is the last over, so every run counts. Mumbai Monsoons need 7 more to win from 3 balls.
 headline: Every run is gold now
 text: A: Desai drives to long-on, just a single. B: And Mumbai still need 7 more from 3 balls!
-Given: [humour, building] Naik bowls a short ball down the leg side, medium pace at 124 km/h. Raman leaves it. It is a wide. It is a free run for the batting side.
+Given: [humour, building] Naik bowls a short ball down the leg side, medium pace. Raman leaves it. It is a wide. It is a free run for the batting side.
 headline: Raman says thank you very much.
 text: Naik is in a giving mood today. That one goes down the leg side for a wide.
-Given: [heartbreak, pressure] Naik bowls a short ball on middle stump, medium pace at 127 km/h. Raman plays a pull in the air and Rao takes the catch at deep mid-wicket on the leg side. Raman is out, caught, for 31 off 22 balls. The score is 88/4. That is 2 wickets in the last 12 balls. The batting side is in trouble.
+Given: [heartbreak, pressure] Naik bowls a short ball on middle stump, medium pace. Raman plays a pull in the air and Rao takes the catch at deep mid-wicket on the leg side. Raman is out, caught, for 31 off 22 balls. The score is 88/4. That is 2 wickets in the last 12 balls. The batting side is in trouble.
 headline: Oh Raman, straight to the man!
 text: He takes on the pull and Rao is waiting at deep mid-wicket. Caught for 31 off 22, and Chennai are wobbling at 88/4.
 

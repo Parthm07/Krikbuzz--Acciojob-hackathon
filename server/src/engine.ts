@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
-import { brief, describe, describeConditions, shout } from './ai/commentary.ts';
+import { brief, describe, describeConditions, shout, withoutSpeed } from './ai/commentary.ts';
 import { tellStory, type Story } from './ai/story.ts';
 import { describeWrap, wrapOf, type WrapFacts } from './ai/wrap.ts';
 import { pickStyle, type Style } from './ai/styles.ts';
@@ -79,7 +79,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
         styles.push(style);
         plan.push({
           ball: next.ball, after: m, style, story,
-          commentary: brief(saved?.commentary ?? describe(next.ball, m)), headline: saved?.headline || saved?.iconic || shout(next.ball),
+          commentary: brief((saved?.commentary && withoutSpeed(saved.commentary)) ?? describe(next.ball, m)), headline: saved?.headline || saved?.iconic || shout(next.ball),
           intro: isNew && i === 0 ? { ...conditionsOf(m.run), text: null } : null,
           wrap: matchOver(m) ? { ...wrapOf(m, earlier), text: null } : null,
         });

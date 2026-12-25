@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { answer, planProblem, REFUSAL } from '../src/ai/ask.ts';
-import { brief, describe, describeConditions, openingProblem, problemWith, shout, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
+import { brief, describe, describeConditions, openingProblem, problemWith, shout, withoutSpeed, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
 import { AiUnavailable, createAsk, type Ask } from '../src/ai/llm.ts';
 import { moderate } from '../src/ai/moderation.ts';
 import { runQuery } from '../src/ai/query.ts';
@@ -52,9 +52,10 @@ test('a plain description and the story of the match always pass the fact checks
 
 test('true AI lines pass and invented facts do not', () => {
   const four = one({ runsBat: 4 }, { fielder: null });
-  assert.equal(wrong(four, 'Short from Bala at 141 km/h. Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.'), null);
+  assert.equal(wrong(four, 'Short from Bala. Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.'), null);
   const lies: [string, RegExp][] = [
-    ['Short from Bala at 150 km/h and Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.', /number/],
+    ['Short from Bala at 141 km/h and Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.', /speed/],
+    ['On 77 now, short from Bala and Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.', /number/],
     ['Short from Bala and Mehra pulls it hard, and it sails away over the rope at deep mid-wicket for six.', /four|six/],
     ['Short from Bala and Mehra pulls it hard past Siva, and it races away to deep mid-wicket for four.', /player/],
     ['Short from Bala and Mehra pulls it hard, and it races away to the rope at long-on for four.', /position/],
@@ -66,9 +67,9 @@ test('true AI lines pass and invented facts do not', () => {
   ];
   for (const [text, why] of lies) assert.match(wrong(four, text) ?? 'passed', why, text);
   const beaten = one({}, { shot: '', position: '', fielder: 'G. Raman', event: 'beaten' });
-  assert.equal(wrong(beaten, 'Quick and short from Bala at 141 km/h. It zips past the edge and Mehra can only smile.'), null);
+  assert.equal(wrong(beaten, 'Quick and short from Bala. It zips past the edge and Mehra can only smile.'), null);
   assert.match(wrong(beaten, 'Mehra gets a thin edge on it and it runs along the ground.') ?? 'passed', /edg/);
-  // The text may leave out the speed and the place, but not what happened.
+  // The text may leave out the place, but not what happened.
   assert.equal(wrong(four, 'Bala drops short. Mehra pulls it hard for four.'), null);
   assert.match(wrong(four, 'Bala drops short. Mehra pulls it hard.')!, /four/);
   const plain = describe(four.ball, four.after), told = `${plain} It is the last over, so every run counts. Mumbai Monsoons need 12 more to win from 5 balls.`;
@@ -83,12 +84,12 @@ test('true AI lines pass and invented facts do not', () => {
   assert.match(problemWith('That is a boundary!', dot.ball, hope)!, /boundary/);
   assert.match(problemWith('No run, and they win it!', dot.ball, `${hope} They need 5 more to win from 9 balls.`)!, /win/);
   const caught = one({ wicket: 'caught' });
-  assert.equal(wrong(caught, 'Short from Bala at 141 km/h, Mehra pulls it in the air, and Pillai takes the catch at deep mid-wicket. Mehra is out, caught.'), null);
+  assert.equal(wrong(caught, 'Short from Bala, Mehra pulls it in the air, and Pillai takes the catch at deep mid-wicket. Mehra is out, caught.'), null);
   assert.match(wrong(caught, 'Short from Bala, Mehra pulls it in the air towards deep mid-wicket, and Pillai fields it well there.') ?? '', /wicket missing/);
 });
 
 test('a line that fails is asked for again, and none is used if it keeps failing', async () => {
-  const x = { ...one({ runsBat: 4 }, { fielder: null }), style: 'roar' as Style, story: { mood: 'powerplay', facts: '', meaning: '', words: 'powerplay' } as const }, text = 'Short from Bala at 141 km/h, and Mehra pulls it hard past deep mid-wicket for four.';
+  const x = { ...one({ runsBat: 4 }, { fielder: null }), style: 'roar' as Style, story: { mood: 'powerplay', facts: '', meaning: '', words: 'powerplay' } as const }, text = 'Short from Bala, and Mehra pulls it hard past deep mid-wicket for four.';
   const reply = (line: string, headline = 'Mehra lets it fly!') => ({ balls: [{ headline, text: line }] }), good = [{ headline: 'Mehra lets it fly!', text }];
   const ask = says(reply('Bala is hit for six by Mehra, what a shot.'), reply(text));
   assert.deepEqual(await writeCommentary(ask, [x]), good);
@@ -100,6 +101,12 @@ test('a line that fails is asked for again, and none is used if it keeps failing
   assert.deepEqual(await writeCommentary(says({ balls: [...reply(text).balls, ...reply(text).balls] }), [x, x], 1), [good[0], { headline: shout(x.ball), text }]);   // the same headline twice
   assert.deepEqual(await writeCommentary(says(reply(text)), [{ ...x, style: 'voices' }]), [null]);   // two voices were asked for
   assert.equal((await writeCommentary(says(reply(`A: ${text} B: What a shot from Mehra.`)), [{ ...x, style: 'voices' }]))[0]?.headline, 'Mehra lets it fly!');
+});
+
+test('a saved line loses its speed, or is not used', () => {
+  assert.equal(withoutSpeed('Short ball at 141 km/h, Mehra pulls it.'), 'Short ball, Mehra pulls it.');
+  assert.equal(withoutSpeed('Bala sends down a fast 141 km/h full ball.'), 'Bala sends down a fast full ball.');
+  assert.equal(withoutSpeed('Bala is fast, 141 km/h, and Mehra misses.'), null);
 });
 
 test('a saved line is shortened to its first sentences', () => {

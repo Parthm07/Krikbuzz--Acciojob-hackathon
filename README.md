@@ -48,7 +48,7 @@ All three features use `server/src/ai/llm.ts`, which tries Groq (fastest), then 
 
 **Commentary** (`ai/commentary.ts`, `ai/live.ts`) is written during the match, while someone is watching. The engine decides balls about two minutes ahead and AI writes 30 balls per request, so it can never delay the feed. If a line is not ready, or the free limit is used up, the ball uses the line saved in the library.
 
-- **Every ball** gets a catchy headline of a few words and one or two short sentences (`headline` and `commentary`). The app makes the key facts bold.
+- **Every ball** gets a catchy headline of a few words and one or two short sentences (`headline` and `commentary`). The app makes the key facts bold. The speed of the ball is left out, because the score card shows it.
 - **Match story** (`ai/story.ts`): code counts true facts from the balls so far, such as runs still needed, dots in a row, back-to-back boundaries or a partnership, and picks one of nine moods (powerplay, building, pressure, charge, death, tense, desperate, cruising, last over). So a single in the last over sounds different from one in over 9, and the AI never has to work out the state of the match.
 - **Nine styles** (`ai/styles.ts`): code picks one that suits the ball and has not been used in this over yet, so a wicket never gets a joke and an over does not sound the same twice. The app also lays each style out differently (`style`).
 - **Opening:** the ground, pitch, weather and toss are saved with ball 1 (`conditions.ts`). AI turns them into the opening, and Ask can answer about them.
