@@ -34,6 +34,8 @@ const matches = [1, 2].map((id) => {
   }
   return balls;
 });
+/** The saved line without the match facts that may follow it. */
+const lineOf = (b: { commentary: string | null }) => /^Line \d+-\d+/.exec(b.commentary ?? '')?.[0];
 const inTurn = (list: LibraryBall[][]): Library => async (_, run) => [...list[(run - 1) % 2]!];
 const library = inTurn(matches);
 const none: Library = async () => [];
@@ -109,7 +111,7 @@ test('it plays the library in turn, as new matches, and drops older balls', asyn
   const a = run(0, { library, keepRuns: 2 });
   await until(() => (a.balls.at(-1)?.run ?? 0) >= 4);
   await a.stop();
-  const lines = (n: number) => a.balls.filter((b) => b.run === n).map((b) => b.commentary);
+  const lines = (n: number) => a.balls.filter((b) => b.run === n).map(lineOf);
   assert.deepEqual(lines(1), matches[0]!.map((b) => b.commentary));
   assert.deepEqual(lines(2), matches[1]!.map((b) => b.commentary));
   assert.deepEqual(lines(3), lines(1));
@@ -127,7 +129,8 @@ test('a restart finishes the same library match, unless the library has changed'
   await until(() => b.balls.length >= 10);
   await b.stop();
   const all = [...a.balls, ...b.balls];
-  assert.deepEqual(all.map((x) => x.commentary), matches[0]!.slice(0, all.length).map((x) => x.commentary));
+  assert.ok(all[0]!.commentary.endsWith('This is the first ball of the innings.'));   // a saved line gets the match facts
+  assert.deepEqual(all.map(lineOf), matches[0]!.slice(0, all.length).map((x) => x.commentary));
   const c = run(1, { library: inTurn([matches[1]!, matches[0]!]) });
   await until(() => c.balls.length >= 10);
   await c.stop();
@@ -141,7 +144,7 @@ const fakeAi = () => {
     ask.calls++;
     if (!/^1\. \[/.test(user)) return { text: `${user} Enjoy the match.` } as T;   // the opening
     return { balls: user.split('\n').map((line) => {
-      const [, style, truth] = /^\d+\. \[(\w+)\] (.*)$/.exec(line)!;
+      const [, style, truth] = /^\d+\. \[(\w+), [^\]]+\] (.*)$/.exec(line)!;
       return { detailed: style === 'voices' ? `A: Now ${truth} B: Well said.` : `Now ${truth}`, iconic: 'x' };
     }) } as T;
   }, { calls: 0 });
@@ -174,7 +177,7 @@ test('the match never waits for AI: slow, failing or not needed, it uses the sav
     const a = run(1, { library, onUpcoming: liveCommentary(ask, () => watched, (e) => errors.push(e)) });
     await until(() => a.balls.length >= 60);
     await a.stop();
-    assert.deepEqual(a.balls.map((b) => b.commentary), matches[0]!.slice(0, a.balls.length).map((b) => b.commentary));
+    assert.deepEqual(a.balls.map(lineOf), matches[0]!.slice(0, a.balls.length).map((b) => b.commentary));
   }
   assert.equal(errors.length, 1);   // it failed once, then paused instead of asking after every ball
   assert.equal(ai.calls, 0);        // nobody watching, nothing asked
