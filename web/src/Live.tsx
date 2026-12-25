@@ -1,13 +1,14 @@
 import { Fragment, memo, useEffect, useRef } from 'react';
 import type { Wrap } from '../../server/src/wrap.ts';
 import type { LiveBall, State } from './feed';
-import { byOver, kind, label, overs, plural, sameOver, short, sum, word } from './format';
+import { byOver, kind, label, overs, plural, sameOver, short, sum } from './format';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export const Chip = ({ ball, pop }: { ball: LiveBall; pop?: boolean }) => <span className={`chip num ${kind(ball) && `c${kind(ball)}`} ${pop ? 'pop' : ''}`}>{short(ball)}</span>;
 export const Stumps = () => <svg className="stumps" viewBox="0 0 64 60" aria-hidden="true"><path d="M16 58V14" /><path className="s2" d="M32 58V14" /><path d="M48 58V14" /><path className="b1" d="M17 9h12" /><path className="b2" d="M35 9h12" /></svg>;
 export const Bat = () => <svg className="bat" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><rect x="10.7" y="-2" width="2.6" height="9" rx="1.3" fill="#1b3a8f" /><path d="M8.5 9.5Q8.5 7 12 6.5Q15.5 7 15.5 9.5V23Q15.5 25.5 12 25.5Q8.5 25.5 8.5 23Z" fill="#d9973f" /></g></svg>;
+const Leather = () => <svg className="bat" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d8343c" /><path d="M9.5 2.5q4.5 9.5 0 19M14.5 2.5q-4.5 9.5 0 19" transform="rotate(35 12 12)" fill="none" stroke="#fff" strokeWidth="1.5" strokeDasharray="2.4 1.6" /></svg>;
 /** A number that slides in when it changes. The new key makes React draw it again. */
 const Num = ({ value, move }: { value: number; move: boolean }) => <span key={value} className={move ? 'bump' : ''}>{value}</span>;
 
@@ -18,7 +19,7 @@ function Orb({ ball, reviewing, move }: { ball: LiveBall | undefined; reviewing:
   return (
     <div key={ball.seq} className={`orb ${k && `is${k}`} ${move ? 'play' : ''}`} aria-hidden="true">
       <div className="stage"><div className={`disc num ${k && `c${k}`} ${short(ball).length > 1 ? 'sm' : ''}`}>{short(ball)}</div>{k === 'W' && <Stumps />}<i className="leather" /></div>
-      <span className="lbl">{word(ball)}</span>
+      <span className="lbl">{ball.detail.speed} km/h</span>
     </div>
   );
 }
@@ -43,7 +44,7 @@ function celebrate(card: HTMLElement, fx: HTMLElement, k: string) {
 
 /** The facts worth a second look: figures that belong together, then the result. At most two, or nothing would stand out. */
 const HOT = [/\bback-to-back boundaries/i, /\bneeds? \d+(?: more)?(?: runs?)?(?: to win)?(?: (?:from|off) (?:just |only |the last )?\d+(?: balls?)?)?/i, /\b\d+ (?:off|from) (?:just |only )?\d+(?: balls?)?/i, /\b\d+\/\d+/, /\b\w+ (?:dot balls|boundaries|wickets)(?: in a row)?/i, /\b(?:fifty|hundred)\b/i,
-  /\b(?:not out|run out|caught|bowled|lbw|four|six)\b/i, /\b\d+ km\/h/, /\b(?:single|two runs|three runs|no-ball|wide|no run|dot ball)\b/i];
+  /\b(?:not out|run out|caught|bowled|lbw|four|six)\b/i, /\b(?:single|two runs|three runs|no-ball|wide|no run|dot ball)\b/i];
 function Hot({ text }: { text: string }) {
   const found = HOT.flatMap((re) => { const m = re.exec(text); return m ? [{ from: m.index, to: m.index + m[0].length }] : []; });
   const kept: typeof found = [];
@@ -169,18 +170,15 @@ export function Live({ state, retry, onCardGone, openCard }: { state: State; ret
         </div>
         <div className="other dim num"><span>{now.bowlingTeam}</span><span>{second ? `${first.runs}/${first.wickets}` : 'Yet to bat'}</span></div>
       </div>
-      <table className="num">
-        <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead>
-        <tbody>
+      <div className="duo num">
+        <ul aria-label="Batting">
           {[now.batters[now.striker], now.batters[now.nonStriker]].map((b, i) => b && (
-            <tr key={b.name}><td className={i ? '' : 'strike'}>{b.name}{!i && <><Bat /><span className="sr"> on strike</span></>}</td><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td></tr>
+            <li key={b.name}><span className={i ? '' : 'strike'}>{b.name}{!i && <><Bat /><span className="sr"> on strike</span></>}</span><span aria-hidden="true"><b>{b.runs}</b> ({b.balls})</span><span className="sr">{b.runs} off {plural(b.balls, 'ball')}</span></li>
           ))}
-        </tbody>
-        <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
-        <tbody>{bowler && <tr><td>{bowler.name}</td><td>{overs(bowler.balls)}</td><td>{bowler.runs}</td><td><b>{bowler.wickets}</b></td><td>{bowler.balls ? (bowler.runs / bowler.balls * 6).toFixed(1) : '0.0'}</td></tr>}</tbody>
-      </table>
-      <button className="btn line more" onClick={openCard}>Full scorecard</button>
-      <h2>Ball by ball</h2>
+        </ul>
+        {bowler && <ul aria-label="Bowling"><li><span>{bowler.name}<Leather /></span><span aria-hidden="true"><b>{bowler.wickets}/{bowler.runs}</b> ({overs(bowler.balls)})</span><span className="sr">{plural(bowler.wickets, 'wicket')} for {bowler.runs} in {overs(bowler.balls)} overs</span></li></ul>}
+      </div>
+      <div className="fh"><h2>Ball by ball</h2><button className="more" onClick={openCard}>Full scorecard<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button></div>
       {balls.length ? <FeedList {...state} /> : <p className="empty">The first ball is on its way.</p>}
     </>
   );

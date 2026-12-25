@@ -80,7 +80,7 @@ function Alerts({ state }: { state: State }) {
 /** The small score: on the other tabs, and on Live once the big one is scrolled away. */
 const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () => void }) => (
   <button className="mini num" onClick={open} aria-label={`${now.battingTeam} ${now.runs} for ${now.wickets}, ${overs(now.legalBalls)} overs. Open live score`}>
-    <i />{shortTeam(now.battingTeam)} <b>{now.runs}/{now.wickets}</b><span className="dim">{overs(now.legalBalls)} overs</span>{balls.slice(0, 3).reverse().map((b) => <Chip key={b.seq} ball={b} />)}
+    <i />{shortTeam(now.battingTeam)} <span className="sc"><b>{now.runs}/{now.wickets}</b><small>{overs(now.legalBalls)}</small></span>{balls.slice(0, 3).reverse().map((b) => <Chip key={b.seq} ball={b} />)}
   </button>
 );
 
@@ -102,10 +102,11 @@ export function App() {
   const now = match?.innings.at(-1);
   const card = tab === 'live' && full && status !== 'error' && match, go = (to: Tab) => { closeCard(); setTab(to); };
   const open = (to: Tab) => (to === 'live' || user ? go(to) : setSheet(to));
+  const covered = tab === 'live' && gone && Boolean(now);   // scrolled down on Live, the small score takes the place of the top bar
   return (
     <div style={{ display: 'contents' }} className={away ? 'offline' : status === 'syncing' ? 'syncing' : ''}>
       <header>
-        <div className="bar">
+        <div className="bar" inert={covered}>
           <div className="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#e23640" /><path d="M9.5 1.5q5 11.5 0 23M16.5 1.5q-5 11.5 0 23" transform="rotate(35 13 13)" fill="none" stroke="#fff" strokeWidth="1.7" strokeDasharray="2.4 1.6" /></svg>Krikbuzz</div>
           <button className={`wifi ${status === 'offline' ? 'off' : ''}`} aria-label={status === 'offline' ? 'Turn wifi on' : 'Turn wifi off'} disabled={!match} onClick={status === 'offline' ? feed.reconnect : feed.disconnect}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.7 12.700a9.300 9.300 0 0 1 12.600 0M8.900 16.300a4.700 4.700 0 0 1 6.200 0" /><circle cx="12" cy="19.6" r="1.3" /><path className="cut" d="M4 3l16 18" /></svg>
@@ -116,7 +117,7 @@ export function App() {
         {(tab !== 'live' || card) && now && <Mini now={now} balls={balls} open={() => go('live')} />}
       </header>
       <Banner state={state} />
-      {tab === 'live' && gone && now && <div className="peek"><div><Mini now={now} balls={balls} open={() => main.current?.scrollTo(0, 0)} /></div></div>}
+      {covered && <div className="peek"><Mini now={now!} balls={balls} open={() => main.current?.scrollTo(0, 0)} /></div>}
       <main ref={main}>
         <section key={card ? 'card' : tab} aria-label={card ? 'Scorecard' : TABS[tab][0]}>
           {card ? <Scorecard key={card.run} match={card} close={closeCard} />

@@ -16,5 +16,3 @@ export function byOver(balls: LiveBall[]): LiveBall[][] {
 /** W, 6 or 4: the balls that get their own colour. */
 export const kind = (b: LiveBall) => (b.wicket ? 'W' : b.runsBat === 6 ? '6' : b.runsBat === 4 ? '4' : '');
 export const short = (b: LiveBall) => (b.wicket ? 'W' : b.extra === 'wide' ? 'wd' : b.extra === 'no_ball' ? `nb${b.runsBat || ''}` : String(b.runsBat));
-export const word = (b: LiveBall) => (b.review === 'not_out' ? 'Not out' : b.wicket ? 'Wicket' : b.extra === 'wide' ? 'Wide' : b.extra === 'no_ball' ? 'No-ball'
-  : ['Dot ball', '1 run', '2 runs', '3 runs', 'Four', '5 runs', 'Six'][b.runsBat]!);
