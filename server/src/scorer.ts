@@ -24,17 +24,20 @@ export interface Ball extends Outcome {
   totalRuns: number;      // innings score after this ball
   totalWickets: number;
 }
-export interface Batter { name: string; runs: number; balls: number; fours: number; sixes: number; out: string | null }
+export interface Batter { name: string; runs: number; balls: number; fours: number; sixes: number; out: string | null; how: string | null }   // how: 'c A. Name b B. Name'
 export interface Bowler { name: string; balls: number; runs: number; wickets: number }
+export interface Fall { runs: number; name: string; at: string }   // the score when a wicket fell, who was out, and the ball ('3.2')
 export interface Innings {
   battingTeam: string;
   bowlingTeam: string;
   runs: number;
   wickets: number;
   extras: number;
+  wides: number;        // the rest of the extras are no-balls
   legalBalls: number;
   batters: Batter[];
   bowlers: Bowler[];
+  falls: Fall[];
   striker: number;      // position in batters
   nonStriker: number;
 }
@@ -45,8 +48,8 @@ const MAX_BALLS = 20 * 6;
 function newInnings(batting: number): Innings {
   const bat = TEAMS[batting]!, bowl = TEAMS[1 - batting]!;
   return {
-    battingTeam: bat.name, bowlingTeam: bowl.name, runs: 0, wickets: 0, extras: 0, legalBalls: 0,
-    batters: bat.players.map((name) => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0, out: null })),
+    battingTeam: bat.name, bowlingTeam: bowl.name, runs: 0, wickets: 0, extras: 0, wides: 0, legalBalls: 0, falls: [],
+    batters: bat.players.map((name) => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0, out: null, how: null })),
     bowlers: bowl.players.slice(-5).map((name) => ({ name, balls: 0, runs: 0, wickets: 0 })),
     striker: 0, nonStriker: 1,
   };
@@ -75,7 +78,14 @@ export function nextBowler(match: Match) {
   return { bowler, style: STYLES[i]!, keeper: team.keeper, fielders: team.players.filter((p) => p !== bowler) };
 }
 
-const copy = (i: Innings): Innings => ({ ...i, batters: i.batters.map((b) => ({ ...b })), bowlers: i.bowlers.map((b) => ({ ...b })) });
+const copy = (i: Innings): Innings => ({ ...i, batters: i.batters.map((b) => ({ ...b })), bowlers: i.bowlers.map((b) => ({ ...b })), falls: [...i.falls] });
+
+/** The way a scorecard writes it. */
+function howOut(wicket: string, bowler: string, fielder: string | null): string {
+  if (wicket === 'run out') return fielder ? `run out (${fielder})` : 'run out';
+  if (wicket.startsWith('caught')) return fielder ? `c ${fielder} b ${bowler}` : `c & b ${bowler}`;
+  return wicket === 'bowled' ? `b ${bowler}` : `${wicket} b ${bowler}`;
+}
 
 /** Applies one delivery. Returns a new match and leaves the old one alone, so a ball that fails to save changes nothing. */
 export function play(before: Match, { runsBat, extra, wicket, review, detail }: Outcome): { match: Match; ball: Ball } {
@@ -98,10 +108,13 @@ export function play(before: Match, { runsBat, extra, wicket, review, detail }: 
   bowler.runs += runsBat + extras;
   now.runs += runsBat + extras;
   now.extras += extras;
+  if (extra === 'wide') now.wides++;
   if (!extra) { now.legalBalls++; bowler.balls++; }
 
   if (wicket) {
     striker.out = wicket;
+    striker.how = howOut(wicket, bowler.name, detail.fielder);
+    now.falls.push({ runs: now.runs, name: striker.name, at: `${over - 1}.${ballNumber}` });
     if (wicket !== 'run out') bowler.wickets++;
     now.wickets++;
     if (now.wickets < 10) now.striker = now.wickets + 1;   // the next batter in the order

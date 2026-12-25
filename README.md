@@ -84,7 +84,7 @@ Guardrails: predictions and abuse are refused before the AI is asked. A sentence
 | Route | Gives |
 |---|---|
 | `GET /api/matches` | all matches |
-| `GET /api/matches/:id` | the scorecard now, its `seq`, and the last 24 balls |
+| `GET /api/matches/:id` | the full scorecard now (every batter, bowler and fall of wicket), its `seq`, and the last 24 balls |
 | `GET /api/matches/:id/balls?since=<seq>` | every stored ball after `seq` |
 | `/ws?matchId=<id>&since=<seq>` | every ball after `seq`, then live balls as they happen |
 

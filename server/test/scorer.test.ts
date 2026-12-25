@@ -31,7 +31,8 @@ test('wides and no-balls add a run but do not count towards the over', () => {
 
 test('the batter faces a no-ball but not a wide', () => {
   const { now } = playAll([wide, noBall(6)]);
-  assert.deepEqual(now.batters[0], { name: 'A. Mehra', runs: 6, balls: 1, fours: 0, sixes: 1, out: null });
+  assert.deepEqual(now.batters[0], { name: 'A. Mehra', runs: 6, balls: 1, fours: 0, sixes: 1, out: null, how: null });
+  assert.equal(now.wides, 1);
 });
 
 test('batters swap on odd runs and at the end of an over', () => {
@@ -51,6 +52,14 @@ test('a wicket brings in the next batter and credits the bowler, except for a ru
   assert.equal(now.wickets, 2);
   assert.equal(now.bowlers[0]!.wickets, 1);
   assert.equal(now.batters[now.striker]!.name, 'S. Kulkarni');
+});
+
+test('the scorecard says how each batter got out and when', () => {
+  const by = (wicket: string, fielder: string | null): Outcome => ({ ...out(wicket), detail: { ...detail, fielder } });
+  const { now } = playAll([hit(4), by('bowled', null), by('caught', 'A. One'), wide, by('caught behind', 'B. Two'), by('run out', 'C. Three'), by('lbw', null)]);
+  const bowler = now.bowlers[0]!.name;
+  assert.deepEqual(now.falls.map((f) => now.batters.find((b) => b.name === f.name)!.how), [`b ${bowler}`, `c A. One b ${bowler}`, `c B. Two b ${bowler}`, 'run out (C. Three)', `lbw b ${bowler}`]);
+  assert.deepEqual(now.falls.map((f) => `${f.runs} ${f.at}`), ['4 0.2', '4 0.3', '5 0.4', '5 0.5', '5 0.6']);
 });
 
 test('an innings ends after 20 overs', () => {
@@ -103,6 +112,8 @@ test('1,000 simulated matches always add up', () => {
       assert.equal(sum(i.bowlers.map((b) => b.runs)), i.runs);
       assert.equal(sum(i.bowlers.map((b) => b.balls)), i.legalBalls);
       assert.equal(i.batters.filter((b) => b.out).length, i.wickets);
+      assert.deepEqual(i.falls.map((f) => f.name).sort(), i.batters.filter((b) => b.how).map((b) => b.name).sort());
+      assert.ok(i.batters.every((b, n) => n < i.wickets + 2 || (!b.balls && !b.out)));   // the web page works out who has come in this way
       assert.ok(i.legalBalls <= 120 && i.wickets <= 10 && i.bowlers.every((b) => b.balls <= 24));
     }
   }
