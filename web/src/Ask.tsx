@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { api } from './auth';
 
 export interface Message { id: number; mine?: boolean; text: string; failed?: boolean }
 const IDEAS = ['Who is the best player so far?', 'Who is the top scorer?', 'What is the biggest partnership?', 'kitne chhakke lage?', 'Which over had the most runs?', 'Who will win?'];
@@ -12,13 +13,9 @@ export function useAsk(offline: boolean) {
     if (offline) return setMessages((m) => [...m, { id: ++id, mine: true, text: question }, { id: reply, text: "You're offline. Reconnect and try again.", failed: true }]);
     setMessages((m) => [...m, { id: ++id, mine: true, text: question }, { id: reply, text: 'Checking the match data…' }]);
     const show = (text: string, failed = false) => setMessages((m) => m.map((x) => (x.id === reply ? { id: reply, text, failed } : x)));
-    try {
-      const res = await fetch('/api/matches/demo/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }), signal: AbortSignal.timeout(30_000) });
-      const body = await res.json() as { answer?: string; error?: string };
-      if (res.ok) show(body.answer!); else show(body.error ?? 'Something went wrong. Please try again.', true);
-    } catch { show('Could not reach the server. Please try again.', true); }
+    try { show((await api<{ answer: string }>('/api/matches/demo/ask', { question }, 30_000)).answer); } catch (err) { show((err as Error).message, true); }
   };
-  return { messages, ask };
+  return { messages, ask, clear: () => setMessages([]) };
 }
 
 /** A reply is one sentence, or a heading, group names and lines that start with a bullet. */
@@ -28,7 +25,7 @@ function Reply({ text }: { text: string }) {
   return lines.map((line, i) => (line.startsWith('• ') ? <p key={i} className="li">{line.slice(2)}</p> : <p key={i} className={i ? 'group' : 'top'}>{line}</p>));
 }
 
-export function Ask({ messages, ask }: ReturnType<typeof useAsk>) {
+export function Ask({ messages, ask }: Pick<ReturnType<typeof useAsk>, 'messages' | 'ask'>) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: 'end' }); }, [messages]);
   return (

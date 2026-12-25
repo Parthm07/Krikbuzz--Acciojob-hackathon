@@ -363,3 +363,8 @@ dialog[open]{animation:up .22s}
 .total{font-weight:700;background:var(--soft);border:0;border-radius:10px;padding:10px 12px;margin:0 -12px}
 .falls li{display:grid;grid-template-columns:62px 1fr auto;padding:9px 0;border-top:1px solid var(--line)}
 .falls li:first-child{border-top:0}
+/* sign in */
+.auth{margin-top:20px}
+.auth .field small{display:block;font-size:13px;margin-top:5px}
+.auth .err:empty{display:none}
+.btn:disabled{opacity:.6;cursor:default}

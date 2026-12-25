@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Innings } from '../../server/src/scorer.ts';
 import { Ask, Composer, useAsk } from './Ask';
+import { checkSession, useUser } from './auth';
 import { Feed, type LiveBall, type State } from './feed';
 import { overs, plural, shortTeam, sum } from './format';
 import { Chip, Live } from './Live';
 import { Scorecard } from './Scorecard';
+import { Account, SignIn } from './SignIn';
 
 const TABS = {
   live: ['Live', <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M12 5v14M6.5 12h2M15.5 12h2" /></>],
@@ -14,6 +16,8 @@ const TABS = {
   ask: ['Ask', <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.500 2.500 0 1 1 3.600 2.200c-.8.4-1.100.9-1.100 1.800M12 16.800v.1" /></>],
 } satisfies Record<string, [string, ReactNode]>;
 type Tab = keyof typeof TABS;
+/** Live is open to everyone. The rest needs an account, and this says why. */
+const WHY: Partial<Record<Tab, string>> = { predict: 'Sign in to predict the next over.', ranks: 'Sign in to see where you rank.', chat: 'Sign in to chat with other fans.', ask: 'Sign in to ask about the match.' };
 const feed = new Feed();
 
 function Banner({ state }: { state: State }) {
@@ -85,10 +89,13 @@ function useScorecard() {
 export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
   const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false), [full, openCard, closeCard] = useScorecard();
-  useEffect(() => { feed.start(); return () => feed.stop(); }, []);
+  const user = useUser(), [sheet, setSheet] = useState<Tab | 'account' | null>(null);   // the sign in sheet remembers which tab was wanted
+  useEffect(() => { feed.start(); checkSession(); return () => feed.stop(); }, []);
+  useEffect(() => { if (!user) { setTab('live'); setSheet(null); asking.clear(); } }, [user?.id]);
   useEffect(() => { main.current?.scrollTo(0, 0); }, [tab, full]);
   const now = match?.innings.at(-1);
   const card = tab === 'live' && full && status !== 'error' && match, go = (to: Tab) => { closeCard(); setTab(to); };
+  const open = (to: Tab) => (to === 'live' || user ? go(to) : setSheet(to));
   return (
     <div style={{ display: 'contents' }} className={away ? 'offline' : status === 'syncing' ? 'syncing' : ''}>
       <header>
@@ -97,6 +104,8 @@ export function App() {
           <button className={`wifi ${status === 'offline' ? 'off' : ''}`} aria-label={status === 'offline' ? 'Turn wifi on' : 'Turn wifi off'} disabled={!match} onClick={status === 'offline' ? feed.reconnect : feed.disconnect}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.7 12.700a9.300 9.300 0 0 1 12.600 0M8.900 16.300a4.700 4.700 0 0 1 6.200 0" /><circle cx="12" cy="19.6" r="1.3" /><path className="cut" d="M4 3l16 18" /></svg>
           </button>
+          {user ? <button className="avatar" aria-label={`Account: ${user.name}`} onClick={() => setSheet('account')}>{[...user.name].slice(0, 2).join('').toUpperCase()}</button>
+            : <button className="signin" onClick={() => setSheet('live')}>Sign in</button>}
         </div>
         {(tab !== 'live' || card) && now && <Mini now={now} balls={balls} open={() => go('live')} />}
       </header>
@@ -107,14 +116,16 @@ export function App() {
           {card ? <Scorecard key={card.run} match={card} close={closeCard} />
             : tab === 'live' ? <Live state={state} retry={feed.load} onCardGone={setGone} openCard={openCard} />
             : tab === 'ask' ? <Ask {...asking} />
-            : <div className="soon"><h1>{TABS[tab][0]}</h1><p className="lead">This opens once sign in is ready.</p></div>}
+            : <div className="soon"><h1>{TABS[tab][0]}</h1><p className="lead">Coming soon.</p></div>}
         </section>
       </main>
       {tab === 'live' && <Alerts state={state} />}
       {tab === 'ask' && <Composer placeholder="Ask a question" send={asking.ask} />}
       <nav aria-label="Main">
-        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => go(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
+        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
       </nav>
+      {sheet === 'account' ? user && <Account user={user} close={() => setSheet(null)} />
+        : sheet && <SignIn why={WHY[sheet] ?? 'Predict, chat and ask about the match.'} done={() => { go(sheet); setSheet(null); }} close={() => setSheet(null)} />}
       {state.missed?.long && <Away balls={state.missed.balls} />}
     </div>
   );
