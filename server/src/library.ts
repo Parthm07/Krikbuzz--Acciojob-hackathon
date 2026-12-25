@@ -2,7 +2,7 @@ import type { Db } from './balls.ts';
 import type { Outcome } from './scorer.ts';
 
 /** A ball played in advance. commentary is null when no AI line passed the checks. */
-export type LibraryBall = Outcome & { commentary: string | null };
+export type LibraryBall = Outcome & { commentary: string | null; iconic?: string | null };
 /** The balls of match number `run`, or none if there is no library. */
 export type Library = (db: Db, run: number) => Promise<LibraryBall[]>;
 

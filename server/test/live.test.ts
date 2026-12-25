@@ -164,7 +164,7 @@ test('a scorecard plus the balls after it gives the live score', async () => {
   const engine = bowl(2, (b) => s.hub.receive(b));
   const watcher = await fan(s.host, 0);
   await until(() => watcher.last() >= 40);
-  const { scorecard } = await (await s.get(`/api/matches/${ID}`)).json() as { scorecard: { seq: number; run: number; innings: Innings[]; recent: SavedBall[] } };
+  const { scorecard } = await (await s.get(`/api/matches/${ID}`)).json() as { scorecard: { seq: number; run: number; innings: Innings[]; intro: NonNullable<SavedBall['intro']>; recent: SavedBall[] } };
   const f = await fan(s.host, scorecard.seq);
   await until(() => f.balls.length >= 20);
   await engine.stop();
@@ -177,6 +177,7 @@ test('a scorecard plus the balls after it gives the live score', async () => {
   }
   assert.equal(scorecard.recent.at(-1)!.seq, scorecard.seq);
   assert.equal(scorecard.recent.length, 24);
+  assert.ok(scorecard.intro.ground && scorecard.intro.text && scorecard.recent.every((b) => b.iconic));
   await s.close();
 });
 

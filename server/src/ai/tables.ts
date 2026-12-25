@@ -5,7 +5,9 @@ import { matchOver, type Match } from '../scorer.ts';
  * The match as tables, for "Ask the match". The AI is given SCHEMA and writes a query. It never sees the rows.
  * Keep SCHEMA and tables() the same.
  */
-export const SCHEMA = `innings: one row per innings that has started
+export const SCHEMA = `conditions: one row about the match, known before the first ball
+  ground, city, pitch (a description), weather (a description), square_boundary (metres), straight_boundary (metres), toss_winner (team), toss_decision ('bat' or 'field')
+innings: one row per innings that has started
   innings (1 or 2), current (1 for the innings being played or played last, else 0), team, opponent, runs, wickets, overs (text such as '12.3'), run_rate, extras, fours, sixes, target, runs_needed, balls_left, required_rate (these four are null in innings 1), match_status ('in progress' or 'finished'), winner (null until the match is finished, 'tie' if level)
 batting: one row per batter who has come in
   innings, team, player, position (1 to 11), runs, balls, fours, sixes, strike_rate, status ('batting', 'out' or 'not out'), on_strike (1 or 0), how_out (such as 'caught', null if not out), out_to_bowler, caught_or_run_out_by
@@ -25,8 +27,11 @@ const overs = (balls: number) => `${Math.floor(balls / 6)}.${balls % 6}`;
 const rate = (a: number, b: number, times: number) => (b ? Math.round(a / b * times * 100) / 100 : null);
 
 export function tables(match: Match, balls: SavedBall[]): Table[] {
-  const rows: Record<string, Record<string, Value>[]> = { innings: [], batting: [], bowling: [], players: [], partnerships: [], balls: [] };
+  const rows: Record<string, Record<string, Value>[]> = { conditions: [], innings: [], batting: [], bowling: [], players: [], partnerships: [], balls: [] };
   const first = match.innings[0]!, over = matchOver(match);
+
+  const c = balls[0]?.intro;   // saved with the first ball
+  if (c) rows.conditions!.push({ ground: c.ground, city: c.city, pitch: c.pitch, weather: c.weather, square_boundary: c.squareBoundary, straight_boundary: c.straightBoundary, toss_winner: c.tossWinner, toss_decision: c.tossDecision });
 
   match.innings.forEach((side, i) => {
     const innings = i + 1, of = balls.filter((b) => b.innings === innings), now = i === match.innings.length - 1;

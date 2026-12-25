@@ -1,15 +1,24 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
-import { describe } from './ai/commentary.ts';
+import { describe, describeConditions, shout } from './ai/commentary.ts';
+import { pickStyle, type Style } from './ai/styles.ts';
 import { loadMatch, saveBall, type SavedBall } from './balls.ts';
+import { conditionsOf, type Conditions } from './conditions.ts';
 import { pool } from './db.ts';
 import { savedLibrary, type Library, type LibraryBall } from './library.ts';
 import { matchOver, newMatch, play, type Ball, type Match } from './scorer.ts';
 import { randomOutcome } from './simulator.ts';
 
 /** A ball that is decided but not bowled yet. Its commentary may still be replaced. */
-export interface Planned { ball: Ball; after: Match; commentary: string | null }
+export interface Planned {
+  ball: Ball;
+  after: Match;
+  style: Style;                 // how the AI should tell it
+  commentary: string | null;
+  iconic: string | null;        // the short version
+  intro: Conditions & { text: string | null } | null;   // only on the first ball of a match
+}
 
 interface Options {
   matchId: string;
@@ -42,23 +51,30 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
     const { match, seq: lastSeq, balls: saved } = await loadMatch(client, matchId);
     let seq = lastSeq, run = match.run;
     const plan: Planned[] = [];
-    const add = (from: Match, script: LibraryBall[]) => {
+    const add = (from: Match, script: LibraryBall[], isNew = true) => {
       for (let m = from, i = 0; !matchOver(m); i++) {
         const next = play(m, script[i] ?? randomOutcome(m));
         m = next.match;
-        plan.push({ ball: next.ball, after: m, commentary: script[i]?.commentary ?? null });
+        plan.push({
+          ball: next.ball, after: m, style: pickStyle(next.ball, m, plan.at(-1)?.style), commentary: script[i]?.commentary ?? null, iconic: script[i]?.iconic ?? null,
+          intro: isNew && i === 0 ? { ...conditionsOf(m.run), text: null } : null,
+        });
       }
     };
     // Finish the match we were in, unless the library has changed since it started.
     const script = await library(client, run);
     const same = saved.every((ball, i) => isDeepStrictEqual(script[i]?.detail, ball.detail));
-    add(match, same ? script.slice(saved.length) : []);
+    add(match, same ? script.slice(saved.length) : [], !saved.length);
 
     while (!stop.signal.aborted) {
       const started = Date.now();
       while (plan.length < LOOK_AHEAD) add(newMatch(++run), await library(client, run));
       const next = plan.shift()!;
-      const ball: SavedBall = { type: 'ball', seq: seq + 1, at: new Date().toISOString(), commentary: next.commentary ?? describe(next.ball, next.after), ...next.ball };
+      const ball: SavedBall = {
+        type: 'ball', seq: seq + 1, at: new Date().toISOString(), ...next.ball,
+        commentary: next.commentary ?? describe(next.ball, next.after), iconic: next.iconic ?? shout(next.ball),
+        intro: next.intro && { ...next.intro, text: next.intro.text ?? describeConditions(next.intro) },
+      };
       if (ball.innings === 1 && ball.over === 1) await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, ball.run - keepRuns]);
       await saveBall(client, matchId, ball);
       seq = ball.seq;

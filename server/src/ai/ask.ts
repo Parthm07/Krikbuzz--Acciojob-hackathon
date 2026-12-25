@@ -21,7 +21,7 @@ ${SCHEMA}
 Teams: ${TEAMS.map((t) => `${t.name} (${t.players.join(', ')})`).join('; ')}.
 
 Return:
-- can_answer: false for predictions, the future, opinions, other matches, records, real cricketers, weather, anything not in the tables, and anything that is not a question about this match. Then leave the rest empty.
+- can_answer: false for predictions, the future, opinions, other matches, records, real cricketers, anything not in the tables, and anything that is not a question about this match. Then leave the rest empty.
 - sql: one SELECT. Search the whole match, both innings, unless the question says "this innings" or "now" (current = 1), or a certain innings. Never add an innings filter just because a player or team is named. Find a player with player LIKE '%Rao%'.
   Return every column the answer uses, always with the player, team or innings it is about, and with the names used in the gaps. For the best or most, keep ties: WHERE x = (SELECT max(x) ...). Whenever you return over, also return innings, because both innings have the same over numbers. An over is one innings and over: group by both and also return the innings and bowler. For the last few balls use ORDER BY seq DESC LIMIT and return the commentary. List events in the order they happened, ORDER BY seq, except the last few. Never put your own text or made up numbers in the results. Filter on what the question asks and nothing more: every DRS review is review IS NOT NULL. A four is runs = 4 and a six is runs = 6, also off a no-ball, so never filter fours or sixes on extras. Never join a table to itself. If the tables do not hold the answer directly, can_answer is false.
 Always fill in answer, heading, item and empty, all four, because you do not know how many rows there are. Braces belong only in answer, heading and item, never in sql.
@@ -52,11 +52,15 @@ const wickets = plan('SELECT innings, over, ball, player_out, wicket, team_runs,
 const bigOver = plan('SELECT innings, over, bowler, sum(total) AS runs FROM balls GROUP BY innings, over HAVING sum(total) = (SELECT max(r) FROM (SELECT sum(total) AS r FROM balls GROUP BY innings, over))', 'The biggest over was over {over} of innings {innings}: {runs} runs off {bowler}.', undefined, '{count} overs share the most runs', 'Over {over}: {runs} runs off {bowler}');
 const bestPlayer = plan('SELECT player, points, runs, wickets, catches FROM players WHERE points = (SELECT max(points) FROM players)', '{player} is the best player by points, with {points}: {runs} runs, {wickets} wickets and {catches} catches.', undefined, '{count} players share the most points', '{player}: {points} points');
 const partnership = plan('SELECT innings, batter_1, batter_2, runs, balls FROM partnerships WHERE runs = (SELECT max(runs) FROM partnerships)', 'The biggest partnership is {runs} runs off {balls} balls, by {batter_1} and {batter_2} in innings {innings}.', undefined, '{count} partnerships share the most runs', '{batter_1} and {batter_2}: {runs} off {balls} balls');
+const pitch = plan('SELECT pitch, ground FROM conditions', 'The pitch at {ground} is {pitch}.', 'The pitch report was not saved for this match.');
+const toss = plan('SELECT toss_winner, toss_decision FROM conditions', '{toss_winner} won the toss and chose to {toss_decision} first.', 'The toss was not saved for this match.');
+const ground = plan('SELECT ground, city, weather FROM conditions', 'The match is at {ground} in {city}. It is {weather}.', 'The ground was not saved for this match.');
 
 /** A plan does not change with the score, so each question needs the AI only once. The usual ones need no AI at all. */
 const known = new Map<string, Plan | null>([
   ['what is the score', score], ['score', score], ['who is the top scorer', topScorer], ['who has the most wickets', bestBowler], ['who is the best bowler', bestBowler],
   ['what is the run rate', runRate], ['how many sixes', sixes], ['how many sixes have been hit', sixes], ['how was the last wicket taken', lastWicket], ['who got out last', lastWicket],
+  ['how is the pitch', pitch], ['who won the toss', toss], ['where is the match', ground], ['where is this match', ground], ['how is the weather', ground],
   ['how many runs are needed', chase], ['what were the drs reviews', reviews], ['what are the drs reviews', reviews], ['show the drs reviews', reviews], ['drs reviews', reviews], ['drs', reviews],
   ['which over had the most runs', bigOver], ['most expensive over', bigOver], ['who is the best player so far', bestPlayer], ['who is the best player', bestPlayer], ['best player', bestPlayer], ['what is the biggest partnership', partnership],
   ['how did the wickets fall', wickets], ['fall of wickets', wickets], ['show all wickets', wickets], ['wickets', wickets],

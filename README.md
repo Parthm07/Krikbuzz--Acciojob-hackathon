@@ -46,10 +46,13 @@ The `demo` match never stops. Every 2.5 seconds the server:
 
 All three features use `server/src/ai/llm.ts`, which tries Groq (fastest), then Gemini, then a model on this computer if one is set up. If one is over its free limit, the next one is used.
 
-**Commentary** (`ai/commentary.ts`, `ai/live.ts`) is written during the match, while someone is watching. The engine decides balls about two minutes ahead and AI writes 30 lines per request, so it can never delay the feed. If a line is not ready, or the free limit is used up, the ball uses the line saved in the library.
+**Commentary** (`ai/commentary.ts`, `ai/live.ts`) is written during the match, while someone is watching. The engine decides balls about two minutes ahead and AI writes 30 balls per request, so it can never delay the feed. If a line is not ready, or the free limit is used up, the ball uses the line saved in the library.
 
-- The AI is given only a plain description of the ball: bowler, speed, length, shot, position, fielder and result.
-- Every line is then checked by code. A wrong number, player, position, shot or result means the line is rejected and asked for again, up to 4 times. After that the plain description is used.
+- **Two versions of every ball:** detailed and iconic (2 to 9 words), from the same request.
+- **Nine styles** (`ai/styles.ts`): code picks one at random from those that suit the ball, so a wicket never gets a joke and two balls in a row rarely sound the same.
+- **Opening:** the ground, pitch, weather and toss are saved with ball 1 (`conditions.ts`). AI turns them into the opening, and Ask can answer about them.
+- **Checks:** the AI is given only a plain description of the ball, and code compares every line with it. A wrong number, player, shot, position or result, or something we do not know, such as crowd noise, is rejected and asked for again.
+
 
 ```
 npm run library -w server -- 74        # write commentary for 74 matches. Stop and carry on at any time

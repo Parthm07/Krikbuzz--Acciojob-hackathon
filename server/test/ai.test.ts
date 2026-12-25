@@ -3,12 +3,14 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { answer, planProblem, REFUSAL } from '../src/ai/ask.ts';
-import { describe, problemWith, writeCommentary } from '../src/ai/commentary.ts';
+import { describe, describeConditions, openingProblem, problemWith, shout, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
 import { AiUnavailable, createAsk, type Ask } from '../src/ai/llm.ts';
 import { moderate } from '../src/ai/moderation.ts';
 import { runQuery } from '../src/ai/query.ts';
+import { pickStyle, situation, STYLES, suitable, type Style } from '../src/ai/styles.ts';
 import { tables } from '../src/ai/tables.ts';
 import type { SavedBall } from '../src/balls.ts';
+import { conditionsOf } from '../src/conditions.ts';
 import { matchOver, newMatch, play, type Ball, type Match, type Outcome } from '../src/scorer.ts';
 import { randomOutcome, type Detail } from '../src/simulator.ts';
 
@@ -34,6 +36,9 @@ test('a plain description always passes the fact checks', () => {
     match = next.match;
     const text = describe(next.ball, match);
     assert.equal(problemWith(text, next.ball, text), null, text);
+    assert.equal(problemWith(shout(next.ball), next.ball, text, true), null, `${shout(next.ball)} | ${text}`);
+    const more = `${text} ${situation(next.ball, match)}`;
+    assert.equal(problemWith(more, next.ball, more), null, more);
   }
 });
 
@@ -52,17 +57,61 @@ test('true AI lines pass and invented facts do not', () => {
     ['Spinning in from Bala and Mehra pulls it hard, and it races away to deep mid-wicket for four.', /bowler/],
   ];
   for (const [text, why] of lies) assert.match(wrong(four, text) ?? 'passed', why, text);
+  const beaten = one({}, { shot: '', position: '', fielder: 'G. Raman', event: 'beaten' });
+  assert.equal(wrong(beaten, 'Quick and short from Bala, it zips past the edge and Mehra can only smile.'), null);
+  assert.match(wrong(beaten, 'Mehra gets a thin edge on it and it runs along the ground.') ?? 'passed', /edg/);
   const caught = one({ wicket: 'caught' });
   assert.equal(wrong(caught, 'Short from Bala, Mehra pulls it in the air, and Pillai takes the catch at deep mid-wicket. Mehra is out, caught.'), null);
   assert.match(wrong(caught, 'Short from Bala, Mehra pulls it in the air towards deep mid-wicket, and Pillai fields it well there.') ?? '', /wicket missing/);
 });
 
 test('a line that fails is asked for again, and none is used if it keeps failing', async () => {
-  const x = one({ runsBat: 4 }, { fielder: null }), good = 'Short from Bala and Mehra pulls it hard, and it races away to deep mid-wicket for four.';
-  const ask = says({ lines: ['Bala is hit for six by Mehra.'] }, { lines: [good] });
-  assert.deepEqual(await writeCommentary(ask, [x]), [good]);
+  const x = { ...one({ runsBat: 4 }, { fielder: null }), style: 'roar' as Style }, good = 'Short from Bala and Mehra pulls it hard, and it races away to deep mid-wicket for four.';
+  const reply = (detailed: string, iconic = 'That is four!') => ({ balls: [{ detailed, iconic }] });
+  const ask = says(reply('Bala is hit for six by Mehra.'), reply(good));
+  assert.deepEqual(await writeCommentary(ask, [x]), [{ detailed: good, iconic: 'That is four!' }]);
   assert.equal(ask.calls, 2);
-  assert.deepEqual(await writeCommentary(says({ lines: ['Nonsense'] }), [x]), [null]);
+  assert.deepEqual(await writeCommentary(says(reply('Nonsense')), [x]), [null]);
+  assert.deepEqual(await writeCommentary(says(reply(good, 'What a huge six!')), [x]), [{ detailed: good, iconic: shout(x.ball) }]);   // only the short one was wrong
+  assert.match(problemWith('End of over 1.', x.ball, describe(x.ball, x.after), true)!, /what happened/);
+  assert.deepEqual(await writeCommentary(says(reply(good)), [{ ...x, style: 'voices' }]), [null]);   // two voices were asked for
+  assert.equal((await writeCommentary(says(reply(`A: ${good} B: What a shot from Mehra.`)), [{ ...x, style: 'voices' }]))[0]?.iconic, 'That is four!');
+});
+
+test('all nine styles are used, each only where it suits, and never twice in a row by choice', () => {
+  const seen = new Set<Style>();
+  let previous: Style | undefined;
+  for (let match = newMatch(1), n = 0; n < 5000; n++) {
+    if (matchOver(match)) match = newMatch(match.run + 1);
+    const next = play(match, randomOutcome(match));
+    match = next.match;
+    const style = pickStyle(next.ball, match, previous);
+    assert.ok(suitable(next.ball, match).includes(style));
+    if (style === previous) assert.equal(suitable(next.ball, match).length, 1);
+    if (style === 'heartbreak') assert.ok(next.ball.wicket);
+    if (style === 'suspense') assert.ok(next.ball.review);
+    if (style === 'roar') assert.ok(next.ball.runsBat >= 4);
+    if (style === 'humour') assert.ok(!next.ball.wicket && next.ball.runsBat < 4);
+    seen.add(style);
+    previous = style;
+  }
+  assert.equal(seen.size, Object.keys(STYLES).length);
+});
+
+test('the opening tells only the saved conditions', async () => {
+  for (let run = 1; run <= 200; run++) {
+    const c = conditionsOf(run), text = describeConditions(c);
+    assert.deepEqual(conditionsOf(run), c);
+    assert.equal(openingProblem(text, c), null, text);
+    const batting = newMatch(run).innings[0]!.battingTeam;
+    assert.equal(batting === c.tossWinner, c.tossDecision === 'bat');   // the toss agrees with who bats
+  }
+  const c = conditionsOf(1), text = describeConditions(c), other = c.tossDecision === 'bat' ? 'field' : 'bat';
+  assert.match(openingProblem(text.replace(String(c.squareBoundary), '99'), c)!, /number/);
+  assert.match(openingProblem(text.replace(`will ${c.tossDecision}`, `will ${other}`), c)!, /toss/);
+  assert.match(openingProblem(`${text} The crowd is huge.`, c)!, /crowd/);
+  assert.equal(await writeOpening(says({ text: 'Welcome!' }), c), null);
+  assert.equal(await writeOpening(says({ text }), c), text);
 });
 
 // ---- Ask the match
@@ -71,7 +120,7 @@ const saved = (match: Match, outcomes: Outcome[]) => {
   for (const o of outcomes) {
     const next = play(match, o);
     match = next.match;
-    balls.push({ type: 'ball', seq: balls.length + 1, at: '', commentary: 'A ball.', ...next.ball });
+    balls.push({ type: 'ball', seq: balls.length + 1, at: '', commentary: 'A ball.', iconic: 'Ball.', intro: balls.length ? null : { ...conditionsOf(match.run), text: 'Welcome.' }, ...next.ball });
   }
   return { match, balls };
 };
@@ -124,6 +173,7 @@ test('one result is a sentence, and several are a heading with a list', async ()
   const catchers = plan('SELECT player, points FROM players WHERE points > 0', '{player}: {points}', 'None.', '{count} catches taken');
   assert.match(await answer(says(catchers), 'Who took catches?', whole), /^Catches taken\n/);   // rows here are players, so their number is not shown
   assert.match(planProblem(plan('SELECT innings, runs FROM balls WHERE runs = 4 AND extras = 0', '{runs}'), 'List the fours')!, /no-ball/);
+  for (const [q, value] of [['How is the pitch?', conditionsOf(2).pitch], ['Who won the toss?', conditionsOf(2).tossWinner], ['Where is the match?', conditionsOf(2).ground]] as const) assert.ok((await answer(noAi, q, whole)).includes(value));
   const lazy = { ...plan('SELECT over, ball, total, innings FROM balls WHERE total > 3 ORDER BY seq', 'unused'), answer: '', item: 'Over {over} of innings {innings}: {total}\nOver {over}: {total}' };
   assert.equal(await answer(says(lazy), 'Which were fours or more?', read), '2 found\n• Over 1: 6\n• Over 1: 4');
   assert.match(planProblem(plan('SELECT runs FROM innings', '{runs}', 'x', '{runs} runs'), 'q')!, /heading/);

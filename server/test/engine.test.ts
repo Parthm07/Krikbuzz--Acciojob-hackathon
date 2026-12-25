@@ -139,7 +139,11 @@ test('a restart finishes the same library match, unless the library has changed'
 const fakeAi = () => {
   const ask = Object.assign(async <T>({ user }: Request) => {
     ask.calls++;
-    return { lines: user.split('\n').map((line) => `Now ${line.replace(/^\d+\. /, '')}`) } as T;
+    if (!/^1\. \[/.test(user)) return { text: `${user} Enjoy the match.` } as T;   // the opening
+    return { balls: user.split('\n').map((line) => {
+      const [, style, truth] = /^\d+\. \[(\w+)\] (.*)$/.exec(line)!;
+      return { detailed: style === 'voices' ? `A: Now ${truth} B: Well said.` : `Now ${truth}`, iconic: 'x' };
+    }) } as T;
   }, { calls: 0 });
   return ask;
 };
@@ -151,7 +155,12 @@ test('AI writes fresh lines for coming balls, also across the end of a match', a
   await a.stop();
   assert.deepEqual([...errors, ...a.errors], []);
   const later = a.balls.slice(60);
-  assert.ok(later.filter((b) => b.commentary.startsWith('Now ')).length > later.length * 0.9);
+  assert.ok(later.filter((b) => /^(A: )?Now /.test(b.commentary)).length > later.length * 0.9);
+  // Only the first ball of a match has an intro. The first match started too soon for the AI, so it has the plain one.
+  const intros = (await pool.query<{ innings: number; over: number; ball: number; text: string }>("SELECT innings, over, ball, intro->>'text' AS text FROM balls WHERE match_id = $1 AND intro IS NOT NULL ORDER BY seq", [ID])).rows;
+  assert.equal(intros.length, a.balls.at(-1)!.run);
+  assert.ok(intros.every((x) => x.innings === 1 && x.over === 1 && x.ball === 1 && x.text.startsWith('Welcome to ')));
+  assert.ok(!intros[0]!.text.endsWith('Enjoy the match.') && intros[1]!.text.endsWith('Enjoy the match.'));
   assert.ok(ai.calls < a.balls.length / 15);   // free limits count requests
   checkSequence(await saved());
 });

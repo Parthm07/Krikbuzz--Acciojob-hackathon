@@ -12,8 +12,8 @@ const listMatches = async () => (await pool.query<MatchRow>('SELECT id, name, te
 
 /** The full scorecard at one moment. A fan opens on this, then connects with since=seq, so no ball is missed in between. */
 async function readScorecard(matchId: string) {
-  const { match, seq } = await loadMatch(pool, matchId);
-  return { seq, run: match.run, innings: match.innings, recent: await ballsAfter(pool, matchId, Math.max(0, seq - 24), 24) };
+  const { match, seq, balls } = await loadMatch(pool, matchId);
+  return { seq, run: match.run, innings: match.innings, intro: balls[0]?.intro ?? null, recent: await ballsAfter(pool, matchId, Math.max(0, seq - 24), 24) };
 }
 
 /** Many fans open the page at once, so they share one read per second. A slightly old scorecard is fine, since the live feed carries on from its seq. */
