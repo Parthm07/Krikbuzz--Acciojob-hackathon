@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { Innings } from '../../server/src/scorer.ts';
 import { Ask, Composer, useAsk } from './Ask';
 import { Feed, type LiveBall, type State } from './feed';
 import { overs, plural, shortTeam, sum } from './format';
@@ -53,7 +54,7 @@ function Alerts({ state }: { state: State }) {
     if (!ball || !previous || state.arrived !== 'live') return;
     const batter = state.match!.innings.at(-1)!.batters.find((b) => b.name === ball.playerOut);
     if (ball.wicket) setPopup({ wicket: true, title: 'Wicket', text: `${ball.playerOut} ${ball.wicket}${batter ? `, ${batter.runs} off ${batter.balls}` : ''}`, score: `${ball.totalRuns}/${ball.totalWickets}` });
-    else if (previous.run !== ball.run) setPopup({ wicket: false, title: 'New match', text: 'The next match has started.' });
+    else if (previous.run !== ball.run) setPopup({ wicket: false, title: 'New match', text: `${previous.wrap ? `${previous.wrap.result}. ` : ''}The next match has started.` });
     else if (previous.innings !== ball.innings) setPopup({ wicket: false, title: 'Innings over', text: `${previous.battingTeam} finish on ${previous.totalRuns}/${previous.totalWickets}.` });
   }, [ball?.seq]);
   useEffect(() => { if (popup) { const t = setTimeout(() => setPopup(null), 4000); return () => clearTimeout(t); } }, [popup]);
@@ -66,9 +67,16 @@ function Alerts({ state }: { state: State }) {
   );
 }
 
+/** The small score: on the other tabs, and on Live once the big one is scrolled away. */
+const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () => void }) => (
+  <button className="mini num" onClick={open} aria-label={`${now.battingTeam} ${now.runs} for ${now.wickets}, ${overs(now.legalBalls)} overs. Open live score`}>
+    <i />{shortTeam(now.battingTeam)} <b>{now.runs}/{now.wickets}</b><span className="dim">{overs(now.legalBalls)} overs</span>{balls.slice(0, 3).reverse().map((b) => <Chip key={b.seq} ball={b} />)}
+  </button>
+);
+
 export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
-  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null);
+  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false);
   useEffect(() => { feed.start(); return () => feed.stop(); }, []);
   useEffect(() => { main.current?.scrollTo(0, 0); }, [tab]);
   const now = match?.innings.at(-1);
@@ -81,16 +89,13 @@ export function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.7 12.700a9.300 9.300 0 0 1 12.600 0M8.900 16.300a4.700 4.700 0 0 1 6.200 0" /><circle cx="12" cy="19.6" r="1.3" /><path className="cut" d="M4 3l16 18" /></svg>
           </button>
         </div>
-        {tab !== 'live' && now && (
-          <button className="mini num" onClick={() => setTab('live')} aria-label={`${now.battingTeam} ${now.runs} for ${now.wickets}, ${overs(now.legalBalls)} overs. Open live score`}>
-            <i />{shortTeam(now.battingTeam)} <b>{now.runs}/{now.wickets}</b><span className="dim">{overs(now.legalBalls)} overs</span>{balls.slice(0, 3).reverse().map((b) => <Chip key={b.seq} ball={b} />)}
-          </button>
-        )}
+        {tab !== 'live' && now && <Mini now={now} balls={balls} open={() => setTab('live')} />}
       </header>
       <Banner state={state} />
+      {tab === 'live' && gone && now && <div className="peek"><div><Mini now={now} balls={balls} open={() => main.current?.scrollTo(0, 0)} /></div></div>}
       <main ref={main}>
         <section key={tab} aria-label={TABS[tab][0]}>
-          {tab === 'live' ? <Live state={state} retry={feed.load} />
+          {tab === 'live' ? <Live state={state} retry={feed.load} onCardGone={setGone} />
             : tab === 'ask' ? <Ask {...asking} />
             : <div className="soon"><h1>{TABS[tab][0]}</h1><p className="lead">This opens once sign in is ready.</p></div>}
         </section>

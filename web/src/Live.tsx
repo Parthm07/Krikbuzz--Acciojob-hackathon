@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Wrap } from '../../server/src/wrap.ts';
 import type { LiveBall, State } from './feed';
 import { kind, label, overs, plural, sameOver, short, sum, word } from './format';
 
@@ -57,7 +58,18 @@ function Words({ ball, version }: { ball: LiveBall; version: Version }) {
 
 const Opening = ({ text }: { text: string }) => <li className="opening"><b>Before the first ball</b><p>{text}</p></li>;
 
-function FeedList({ balls, marks, arrived, intro, version }: Pick<State, 'balls' | 'marks' | 'arrived' | 'intro'> & { version: Version }) {
+/** The end of a match: the result, both scores, the story and the player of the match. */
+const MatchWrap = ({ wrap }: { wrap: Wrap }) => (
+  <li className="wrap">
+    <span className="tag">Match wrap</span>
+    <h3>{wrap.result}</h3>
+    {wrap.innings.map((s) => <p key={s.team} className={`side num ${s.team === wrap.winner ? 'won-it' : ''}`}><span>{s.team}</span><span>{s.runs}/{s.wickets} <small>({s.overs})</small></span></p>)}
+    <p className="tale">{wrap.text}</p>
+    <p className="star"><small>Player of the match</small><b>{wrap.best.name}</b><span>{wrap.best.did}</span></p>
+  </li>
+);
+
+function FeedList({ balls, marks, arrived, intro, lastWrap, version }: Pick<State, 'balls' | 'marks' | 'arrived' | 'intro' | 'lastWrap'> & { version: Version }) {
   const oldest = balls.at(-1);
   return (
     <ul id="feed">
@@ -66,6 +78,7 @@ function FeedList({ balls, marks, arrived, intro, version }: Pick<State, 'balls'
         const ended = newer ? !sameOver(newer, b) : b.ball === 6 && !b.extra;
         const whole = oldest && (!sameOver(oldest, b) || (oldest.ball === 1 && oldest.over === b.over));   // we may not hold all of the oldest over
         if (marks[b.seq]) rows.push(<li key={`m${b.seq}`} className="gap num">{marks[b.seq]}</li>);
+        if (b.wrap) rows.push(<MatchWrap key={`w${b.seq}`} wrap={b.wrap} />);
         if (ended && whole) rows.push(<li key={`s${b.seq}`} className="sum num"><span>End of over {b.over}</span><span>{plural(sum(balls.filter((x) => sameOver(x, b))), 'run')}, {b.totalRuns}/{b.totalWickets}</span></li>);
         rows.push(
           <li key={b.seq} className={`ball ${i === 0 && arrived ? 'new' : ''}`}>
@@ -80,17 +93,27 @@ function FeedList({ balls, marks, arrived, intro, version }: Pick<State, 'balls'
       })}
       {/* Someone who joined late does not have ball 1, so the opening closes their feed. */}
       {intro && version === 'detailed' && !balls.some((b) => b.intro) && <Opening text={intro.text} />}
+      {lastWrap && !balls.some((b) => b.wrap) && <MatchWrap wrap={lastWrap} />}
     </ul>
   );
 }
 
-export function Live({ state, retry }: { state: State; retry: () => void }) {
+export function Live({ state, retry, onCardGone }: { state: State; retry: () => void; onCardGone: (gone: boolean) => void }) {
   const { match, balls, arrived, reviewing, status } = state, [version, setVersion] = useVersion();
   const card = useRef<HTMLDivElement>(null), fx = useRef<HTMLDivElement>(null);
   const last = balls[0], move = arrived !== null;
   useEffect(() => {
     if (last && arrived === 'live' && kind(last) && card.current && fx.current) celebrate(card.current, fx.current, kind(last));
   }, [last?.seq]);
+
+  // Tells the app when the big score is scrolled away, so the small one can take over.
+  const ready = Boolean(match) && status !== 'error';
+  useEffect(() => {
+    if (!card.current) return;
+    const seen = new IntersectionObserver(([e]) => onCardGone(!e!.isIntersecting), { root: card.current.closest('main') });
+    seen.observe(card.current);
+    return () => { seen.disconnect(); onCardGone(false); };
+  }, [ready]);
 
   if (status === 'error') return <div className="soon"><h1>Could not load the match</h1><p className="lead">Check your connection and try again.</p><button className="btn main" style={{ marginTop: 20 }} onClick={retry}>Try again</button></div>;
   if (!match) return <div aria-label="Loading score">{[20, 52, 150, 220].map((height) => <div key={height} className="sk" style={{ height, marginTop: 16 }} />)}</div>;
@@ -139,7 +162,7 @@ export function Live({ state, retry }: { state: State; retry: () => void }) {
           {(['detailed', 'iconic'] as const).map((v) => <button key={v} aria-pressed={v === version} onClick={() => setVersion(v)}>{v === 'detailed' ? 'Detailed' : 'Iconic'}</button>)}
         </div>
       </div>
-      {balls.length ? <FeedList balls={balls} marks={state.marks} arrived={arrived} intro={state.intro} version={version} /> : <p className="empty">The first ball is on its way.</p>}
+      {balls.length ? <FeedList balls={balls} marks={state.marks} arrived={arrived} intro={state.intro} lastWrap={state.lastWrap} version={version} /> : <p className="empty">The first ball is on its way.</p>}
     </>
   );
 }

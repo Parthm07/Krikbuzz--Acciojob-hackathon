@@ -326,3 +326,18 @@ dialog[open]{animation:up .22s}
 .said+.said{margin-top:5px}
 .opening{background:var(--soft);border-radius:12px;padding:12px 14px;margin:8px 0}
 .opening p{margin-top:3px}
+/* small score over the Live page */
+.peek{flex:none;height:0;position:relative;z-index:2}
+.peek>div{background:#1b3a8f;color:#fff;padding:0 16px;box-shadow:0 8px 18px #1b24382e;animation:peek .22s ease-out}
+.peek .mini{animation:none;margin:0 0 12px}
+.peek :focus-visible{outline-color:#fff}
+@keyframes peek{from{transform:translateY(-100%)}}
+/* match wrap */
+.wrap{background:var(--tint);border-radius:16px;padding:16px;margin:10px 0}
+.wrap .tag{font-size:13px;font-weight:650;color:var(--accent)}
+.wrap h3{font-size:18px;line-height:1.3;letter-spacing:-.3px;margin:2px 0 10px}
+.wrap .side{display:flex;justify-content:space-between;padding:3px 0}
+.wrap .won-it{font-weight:700}
+.wrap small{font-size:13px;font-weight:400;color:var(--muted)}
+.wrap .tale{margin:10px 0 12px}
+.wrap .star{display:grid;border-top:1px solid #cfdcff;padding-top:10px}
