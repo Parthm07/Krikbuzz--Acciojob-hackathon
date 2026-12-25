@@ -48,9 +48,9 @@ All three features use `server/src/ai/llm.ts`, which tries Groq (fastest), then 
 
 **Commentary** (`ai/commentary.ts`, `ai/live.ts`) is written during the match, while someone is watching. The engine decides balls about two minutes ahead and AI writes 30 balls per request, so it can never delay the feed. If a line is not ready, or the free limit is used up, the ball uses the line saved in the library.
 
-- **Two versions of every ball**, from the same request. Detailed is radio: you cannot see the ball, so it must tell the speed, the shot, where it went and what it means. Iconic is live TV: one short line that enjoys the moment.
+- **Every ball** gets a catchy headline of a few words and one or two short sentences (`headline` and `commentary`). The app makes the key facts bold.
 - **Match story** (`ai/story.ts`): code counts true facts from the balls so far, such as runs still needed, dots in a row, back-to-back boundaries or a partnership, and picks one of nine moods (powerplay, building, pressure, charge, death, tense, desperate, cruising, last over). So a single in the last over sounds different from one in over 9, and the AI never has to work out the state of the match.
-- **Nine styles** (`ai/styles.ts`): code picks one at random from those that suit the ball, so a wicket never gets a joke and two balls in a row rarely sound the same.
+- **Nine styles** (`ai/styles.ts`): code picks one that suits the ball and has not been used in this over yet, so a wicket never gets a joke and an over does not sound the same twice. The app also lays each style out differently (`style`).
 - **Opening:** the ground, pitch, weather and toss are saved with ball 1 (`conditions.ts`). AI turns them into the opening, and Ask can answer about them.
 - **Match wrap** (`ai/wrap.ts`): code counts the result, both scores, the best batter and bowler of each innings, the winner's biggest over and the player of the match (the same points as Ask). AI tells it as a story, which is sent with the last ball. The next match starts on time, and the wrap stays in the feed below it.
 - **Checks:** the AI is given only a plain description of the ball and its story, and code compares every line with it. A wrong number, player, shot, position or result, or something we do not know, such as crowd noise, is rejected and asked for again.
@@ -96,14 +96,27 @@ Send the token as `Authorization: Bearer <token>`.
 - **Roles** are read from the database on every request (`auth.ts`). Sign up always makes a fan. Someone with the database makes an admin: `npm run admin -w server -- name@example.com`
 - **Guessing:** 10 wrong passwords for one account from one address, then a 15 minute wait. A wrong password and an unknown email give the same answer.
 
+## Predictions
+
+| Route | Does |
+|---|---|
+| `POST /api/matches/:id/predictions` `{innings, over, bucket}` | saves a pick for the next over. 201, or 409 when the over has started or you have picked already |
+| `GET /api/matches/:id/predictions` | your picks with their points, and how all fans picked once you have |
+| `GET /api/matches/:id/leaderboard` | the top 50 of the match. With a token also `me`, wherever you stand |
+
+- **Rules** (`over-rules.ts`) are shared by the server and the app. The next over opens while the current one is bowled and locks on its first ball, wides included. After an innings it is over 1 of the next one.
+- **Locking** is part of the insert itself: it saves nothing if the over already has a ball in the database. A unique key allows one pick per fan per over, even for taps at the same moment.
+- **Scoring** (`predictions.ts`) runs when an over ends, as one statement that gives points to every ended over without any. It is safe to repeat, so a restart loses nothing. 10 for the right bucket, 3 for the one beside it. An over cut short counts as it stands, and one that is never bowled gives nothing.
+- **Leaderboard:** each match has its own. The new table is sent to every fan over WebSocket as `"type": "leaderboard"`. The last match's table stays until the first over of the new one is scored.
+
 ## Live updates
 
 | Route | Gives |
 |---|---|
 | `GET /api/matches` | all matches |
-| `GET /api/matches/:id` | the full scorecard now (every batter, bowler and fall of wicket), its `seq`, and the last 24 balls |
+| `GET /api/matches/:id` | the full scorecard now (every batter, bowler and fall of wicket), its `seq`, and the last 24 balls. The app then reads the earlier overs of the match, which it shows as one line each |
 | `GET /api/matches/:id/balls?since=<seq>` | every stored ball after `seq` |
-| `/ws?matchId=<id>&since=<seq>` | every ball after `seq`, then live balls as they happen |
+| `/ws?matchId=<id>&since=<seq>` | every ball after `seq`, then live balls as they happen, and the leaderboard after each scored over |
 
 - **New fan:** opens the scorecard, then connects with its `seq`. Without `since`, the feed starts from the next live ball.
 - **Reconnecting fan:** sends the last `seq` they saw. The server sends the missed balls in batches, and adds the fan to the live list in the same step as the last batch, so no ball is lost or repeated (`server/src/hub.ts`).
@@ -112,6 +125,6 @@ Send the token as `Authorization: Bearer <token>`.
 
 ## Status
 
-Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles.
-Next: predictions, chat, Google sign in and deployment.
+Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions and the live leaderboard.
+Next: chat, Google sign in and deployment.
 The mockup plays one match from the real engine in the browser. It does not use the server yet.
