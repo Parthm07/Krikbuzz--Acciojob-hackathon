@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LiveBall, State } from './feed';
 import { kind, label, overs, plural, sameOver, short, sum, word } from './format';
 
@@ -40,7 +40,24 @@ function celebrate(card: HTMLElement, fx: HTMLElement, k: string) {
   }
 }
 
-function FeedList({ balls, marks, arrived }: Pick<State, 'balls' | 'marks' | 'arrived'>) {
+type Version = 'detailed' | 'iconic';
+const KEY = 'commentary';
+/** Detailed or iconic commentary. The choice is remembered on this phone. */
+function useVersion() {
+  const [version, setVersion] = useState<Version>(() => { try { return localStorage.getItem(KEY) === 'iconic' ? 'iconic' : 'detailed'; } catch { return 'detailed'; } });
+  return [version, (v: Version) => { setVersion(v); try { localStorage.setItem(KEY, v); } catch { /* private mode: it lasts until the page is closed */ } }] as const;
+}
+
+/** Two commentators ("A: ... B: ...") get a line each. */
+function Words({ ball, version }: { ball: LiveBall; version: Version }) {
+  if (version === 'iconic' && ball.iconic) return <div className="com iconic">{ball.iconic}</div>;
+  if (!/^A: .+ B: /.test(ball.commentary)) return <div className="com">{ball.commentary}</div>;
+  return <div className="com">{ball.commentary.split(/ (?=[AB]: )/).map((said, i) => <p key={i} className="said">{said.slice(3)}</p>)}</div>;
+}
+
+const Opening = ({ text }: { text: string }) => <li className="opening"><b>Before the first ball</b><p>{text}</p></li>;
+
+function FeedList({ balls, marks, arrived, intro, version }: Pick<State, 'balls' | 'marks' | 'arrived' | 'intro'> & { version: Version }) {
   const oldest = balls.at(-1);
   return (
     <ul id="feed">
@@ -55,17 +72,20 @@ function FeedList({ balls, marks, arrived }: Pick<State, 'balls' | 'marks' | 'ar
             <Chip ball={b} />
             <div>
               <div className="who num">{label(b)} &nbsp;{b.bowler} to {b.striker}{b.review && <> &nbsp;<b>DRS: {b.review === 'out' ? 'out' : 'not out'}</b></>}</div>
-              <div className="com">{b.commentary}</div>
+              <Words ball={b} version={version} />
             </div>
           </li>);
+        if (b.intro && version === 'detailed') rows.push(<Opening key={`o${b.seq}`} text={b.intro.text} />);
         return rows;
       })}
+      {/* Someone who joined late does not have ball 1, so the opening closes their feed. */}
+      {intro && version === 'detailed' && !balls.some((b) => b.intro) && <Opening text={intro.text} />}
     </ul>
   );
 }
 
 export function Live({ state, retry }: { state: State; retry: () => void }) {
-  const { match, balls, arrived, reviewing, status } = state;
+  const { match, balls, arrived, reviewing, status } = state, [version, setVersion] = useVersion();
   const card = useRef<HTMLDivElement>(null), fx = useRef<HTMLDivElement>(null);
   const last = balls[0], move = arrived !== null;
   useEffect(() => {
@@ -113,8 +133,13 @@ export function Live({ state, retry }: { state: State; retry: () => void }) {
         <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
         <tbody>{bowler && <tr><td>{bowler.name}</td><td>{overs(bowler.balls)}</td><td>{bowler.runs}</td><td><b>{bowler.wickets}</b></td><td>{bowler.balls ? (bowler.runs / bowler.balls * 6).toFixed(1) : '0.0'}</td></tr>}</tbody>
       </table>
-      <h2>Ball by ball</h2>
-      {balls.length ? <FeedList balls={balls} marks={state.marks} arrived={arrived} /> : <p className="empty">The first ball is on its way.</p>}
+      <div className="feedhead">
+        <h2>Ball by ball</h2>
+        <div className="seg" role="group" aria-label="Commentary">
+          {(['detailed', 'iconic'] as const).map((v) => <button key={v} aria-pressed={v === version} onClick={() => setVersion(v)}>{v === 'detailed' ? 'Detailed' : 'Iconic'}</button>)}
+        </div>
+      </div>
+      {balls.length ? <FeedList balls={balls} marks={state.marks} arrived={arrived} intro={state.intro} version={version} /> : <p className="empty">The first ball is on its way.</p>}
     </>
   );
 }

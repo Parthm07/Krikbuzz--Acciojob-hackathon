@@ -1,10 +1,12 @@
+import type { Intro } from '../../server/src/conditions.ts';
 import { matchOver, newMatch, play, type Ball, type Match } from '../../server/src/scorer.ts';   // the same scoring rules as the server
 
-export type LiveBall = Ball & { type: 'ball'; seq: number; at: string; commentary: string };
+export type LiveBall = Ball & { type: 'ball'; seq: number; at: string; commentary: string; iconic: string; intro: Intro | null };
 export type Status = 'loading' | 'error' | 'live' | 'offline' | 'connecting' | 'syncing';
 export interface State {
   status: Status;
   match: Match | null;
+  intro: Intro | null;             // the ground, pitch, weather and toss of this match
   balls: LiveBall[];               // newest first
   arrived: 'live' | 'replay' | null;   // how the newest ball came, which decides its animation
   reviewing: boolean;              // a DRS decision is being held back for a moment
@@ -28,7 +30,7 @@ const paceFor = (n: number) => Math.min(SLOWEST, CATCH_UP * BALL_MS / (n * BALL_
 
 /** Keeps the live match on this phone. It loads the scorecard once, then applies each ball as it arrives. */
 export class Feed {
-  state: State = { status: 'loading', match: null, balls: [], arrived: null, reviewing: false, marks: {}, missed: null, updatedAt: 0 };
+  state: State = { status: 'loading', match: null, intro: null, balls: [], arrived: null, reviewing: false, marks: {}, missed: null, updatedAt: 0 };
   #listeners = new Set<() => void>();
   #ws: WebSocket | null = null;
   #queue: LiveBall[] = [];
@@ -73,9 +75,9 @@ export class Feed {
     try {
       const res = await fetch(`/api/matches/${ID}`, { signal: AbortSignal.timeout(10_000) });
       if (!res.ok) throw new Error(String(res.status));
-      const { scorecard: s } = await res.json() as { scorecard: { seq: number; run: number; innings: Match['innings']; recent: LiveBall[] } };
+      const { scorecard: s } = await res.json() as { scorecard: { seq: number; run: number; innings: Match['innings']; intro: Intro | null; recent: LiveBall[] } };
       if (session !== this.#session) return;
-      this.#set({ match: { run: s.run, innings: s.innings }, balls: s.recent.reverse(), arrived: null, updatedAt: Date.now() });
+      this.#set({ match: { run: s.run, innings: s.innings }, intro: s.intro, balls: s.recent.reverse(), arrived: null, updatedAt: Date.now() });
       this.#connect(false);
     } catch {
       if (session === this.#session) this.#set({ status: 'error' });
@@ -132,7 +134,7 @@ export class Feed {
     const before = this.state.match!, from = ball.run === before.run ? before : newMatch(ball.run);
     const match = matchOver(from) ? null : play(from, ball).match;
     if (match?.innings.at(-1)!.runs !== ball.totalRuns) { void this.load(); return false; }
-    this.#set({ match, balls: [ball, ...this.state.balls].slice(0, KEEP), arrived, reviewing: false, updatedAt: Date.now() });
+    this.#set({ match, intro: ball.run === before.run ? this.state.intro ?? ball.intro : ball.intro, balls: [ball, ...this.state.balls].slice(0, KEEP), arrived, reviewing: false, updatedAt: Date.now() });
     return true;
   }
 

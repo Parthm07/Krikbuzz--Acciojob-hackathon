@@ -315,3 +315,14 @@ dialog[open]{animation:up .22s}
 .msg .top{font-weight:700;margin-bottom:4px}
 .msg .group{font-size:13px;color:var(--muted);margin-top:8px}
 .msg .li{padding:5px 0;border-top:1px solid var(--line)}
+.feedhead{display:flex;align-items:center;justify-content:space-between;margin:24px 0 4px}
+.feedhead h2{margin:0}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px}
+.seg button{font-size:14px;font-weight:600;color:var(--muted);padding:0 14px;min-height:38px;border-radius:9px}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--accent);box-shadow:0 1px 3px rgba(20,24,31,.16)}
+.com.iconic{font-size:17px;font-weight:700}
+.said{padding-left:10px;border-left:3px solid var(--line)}
+.said:nth-child(even){border-color:var(--accent)}
+.said+.said{margin-top:5px}
+.opening{background:var(--soft);border-radius:12px;padding:12px 14px;margin:8px 0}
+.opening p{margin-top:3px}
