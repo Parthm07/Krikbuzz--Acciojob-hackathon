@@ -24,7 +24,7 @@ function Track({ pick, state }: { pick: Pick; state: State }) {
   );
 }
 
-const Won = ({ pick, bowled }: { pick: Pick; bowled: boolean }) => (pick.points !== null ? <b className={`won p${pick.points}`}>+{pick.points}</b> : <span className="won">{bowled ? 'Not bowled' : 'Open'}</span>);
+const Won = ({ pick, missed }: { pick: Pick; missed: boolean }) => (pick.points !== null ? <b className={`won p${pick.points}`}>+{pick.points}</b> : <span className="won">{missed ? 'Not bowled' : 'Open'}</span>);
 
 export function Predict({ p, state }: { p: Predictions; state: State }) {
   if (p.status === 'error') return <Failed retry={p.load} />;
@@ -32,16 +32,16 @@ export function Predict({ p, state }: { p: Predictions; state: State }) {
   const { mine, next, me, split } = p, live = state.status === 'live', run = state.match!.run, last = state.balls[0]!;
   const place = next.run !== run ? 'over 1 of the next match' : next.innings !== last.innings ? 'over 1 of the next innings' : `over ${next.over}`;
   const total = split ? BUCKETS.reduce((n, b) => n + split[b], 0) : 0;
-  const picks = p.picks.filter((x) => x.run >= run - (p.thisMatch ? 0 : 1));   // the last match's picks go when its table does
+  const picks = p.picks.filter((x) => x.run >= run);   // points and picks belong to one match
   return (
     <>
       <div className="me-card">
         <div className="stats num"><div><small>Your points</small><b>{me?.points ?? 0}</b></div><div><small>Your rank</small><b>{me ? `${me.rank} of ${p.table!.players}` : '-'}</b></div></div>
         <div className="chase"><i style={{ width: me ? `${me.next ? Math.max(4, me.points / (me.next.points + 1) * 100) : 100}%` : '0%' }} /></div>
-        <p>{!me ? 'Everyone starts each match from 0. Pick an over to join in.' : me.next ? `${plural(me.next.points - me.points + 1, 'point')} to pass ${me.next.name}` : "You're in the lead. Stay there!"}</p>
+        {me && <p>{me.next ? `${plural(me.next.points - me.points + 1, 'point')} to pass ${me.next.name}` : "You're in the lead. Stay there!"}</p>}
       </div>
       <div className={`pick ${mine ? 'set' : live ? 'opened' : 'shut'}`} key={`${next.run}-${next.innings}-${next.over}`}>
-        <div className="head num"><i /><div><b>{mine ? `You picked ${mine.bucket}` : live ? 'Picks are open' : 'Picks are paused'}</b><span>{mine ? `For ${place}` : live ? `Closes on the first ball of ${place}` : 'They open when you are back live'}</span></div></div>
+        <div className="head num"><i /><div><b>{mine ? `You picked ${mine.bucket}` : live ? 'Pick to score points' : 'Picks are paused'}</b><span>{mine ? `For ${place}` : live ? `Closes on the first ball of ${place}` : 'They open when you are back live'}</span></div></div>
         <div className="ask">
           <h1>How many runs in {place}?</h1>
           <div className="form num">{p.past.length ? <>Last overs {p.past.map((r, i) => <span key={i}>{r}</span>)}</> : 'First over of the innings'}</div>
@@ -52,7 +52,7 @@ export function Predict({ p, state }: { p: Predictions; state: State }) {
               </button>
             ))}
           </div>
-          <p className={`note ${p.problem ? 'bad' : 'muted'}`} role="status">{p.problem ?? (mine ? 'Locked in. Good luck!' : "One option off still wins 3. You can't change it later.")}</p>
+          <p className={`note ${p.problem ? 'bad' : 'muted'}`} role="status">{p.problem ?? (mine ? 'Locked in. Good luck!' : "Right range: 10 points. The range next to it: 3 points. A pick can't be changed.")}</p>
         </div>
       </div>
       {p.current && <Track pick={p.current} state={state} />}
@@ -60,9 +60,9 @@ export function Predict({ p, state }: { p: Predictions; state: State }) {
       <ul className="rows num">
         {picks.map((x) => (
           <li key={`${x.run}-${x.innings}-${x.over}`}>
-            <span className="grow">Over {x.over}<span className="muted">, {x.run > run ? 'next match' : x.run < run ? 'last match' : `innings ${x.innings}`}</span></span>
+            <span className="grow">Over {x.over}<span className="muted">, {x.run > run ? 'next match' : `innings ${x.innings}`}</span></span>
             <span className="muted">{x.bucket}{x.points !== null && `, got ${x.runs}`}</span>
-            <Won pick={x} bowled={x.runs === null && (x.run < run || (x.run === run && x.innings < last.innings))} />
+            <Won pick={x} missed={x.runs === null && x.run === run && x.innings < last.innings} />
           </li>
         ))}
         {!picks.length && <li className="empty">Your picks will show here.</li>}
