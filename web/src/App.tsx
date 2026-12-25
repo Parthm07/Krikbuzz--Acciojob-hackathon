@@ -5,6 +5,8 @@ import { checkSession, useUser } from './auth';
 import { Feed, type LiveBall, type State } from './feed';
 import { overs, plural, shortTeam, sum } from './format';
 import { Chip, Live } from './Live';
+import { Predict, Ranks, Verdict } from './Predict';
+import { usePredictions } from './predictions';
 import { Scorecard } from './Scorecard';
 import { Account, SignIn } from './SignIn';
 
@@ -46,7 +48,8 @@ function Away({ balls }: { balls: LiveBall[] }) {
         {ends.map((b) => <li key={b.seq}><span>{b.battingTeam}</span><b>{b.totalRuns}/{b.totalWickets}</b></li>)}
         {wickets.slice(-4).map((b) => <li key={`w${b.seq}`}><span>{b.playerOut}</span><b>{b.wicket}</b></li>)}
       </ul>
-      <button className="btn main" onClick={() => ref.current?.close()}>Go to live</button>
+      <p className="muted">The commentary is in the feed too, over by over. Tap an over to read it.</p>
+      <button className="btn main" style={{ marginTop: 14 }} onClick={() => ref.current?.close()}>Go to live</button>
     </dialog>
   );
 }
@@ -54,8 +57,10 @@ function Away({ balls }: { balls: LiveBall[] }) {
 interface Popup { wicket: boolean; title: string; text: string; score?: string }
 /** A wicket, a new innings or a new match pops up for a few seconds. Screen readers also hear fours and sixes. */
 function Alerts({ state }: { state: State }) {
-  const [ball, previous] = state.balls, [popup, setPopup] = useState<Popup | null>(null);
+  const ball = state.balls[0], [popup, setPopup] = useState<Popup | null>(null), shown = useRef<LiveBall>(undefined);
   useEffect(() => {
+    const previous = shown.current;   // kept here, because a new match empties the feed
+    shown.current = ball;
     if (!ball || !previous || state.arrived !== 'live') return;
     const batter = state.match!.innings.at(-1)!.batters.find((b) => b.name === ball.playerOut);
     if (ball.wicket) setPopup({ wicket: true, title: 'Wicket', text: `${ball.playerOut} ${ball.wicket}${batter ? `, ${batter.runs} off ${batter.balls}` : ''}`, score: `${ball.totalRuns}/${ball.totalWickets}` });
@@ -90,6 +95,7 @@ export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
   const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false), [full, openCard, closeCard] = useScorecard();
   const user = useUser(), [sheet, setSheet] = useState<Tab | 'account' | null>(null);   // the sign in sheet remembers which tab was wanted
+  const predictions = usePredictions(user, state), { result, closeResult } = predictions;
   useEffect(() => { feed.start(); checkSession(); return () => feed.stop(); }, []);
   useEffect(() => { if (!user) { setTab('live'); setSheet(null); asking.clear(); } }, [user?.id]);
   useEffect(() => { main.current?.scrollTo(0, 0); }, [tab, full]);
@@ -116,16 +122,19 @@ export function App() {
           {card ? <Scorecard key={card.run} match={card} close={closeCard} />
             : tab === 'live' ? <Live state={state} retry={feed.load} onCardGone={setGone} openCard={openCard} />
             : tab === 'ask' ? <Ask {...asking} />
+            : tab === 'predict' ? <Predict p={predictions} state={state} />
+            : tab === 'ranks' ? <Ranks p={predictions} myId={user?.id ?? ''} />
             : <div className="soon"><h1>{TABS[tab][0]}</h1><p className="lead">Coming soon.</p></div>}
         </section>
       </main>
       {tab === 'live' && <Alerts state={state} />}
       {tab === 'ask' && <Composer placeholder="Ask a question" send={asking.ask} />}
       <nav aria-label="Main">
-        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
+        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} className={t === 'predict' && user && predictions.open ? 'open' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
       </nav>
       {sheet === 'account' ? user && <Account user={user} close={() => setSheet(null)} />
         : sheet && <SignIn why={WHY[sheet] ?? 'Predict, chat and ask about the match.'} done={() => { go(sheet); setSheet(null); }} close={() => setSheet(null)} />}
+      {result && !state.missed?.long && <Verdict key={`${result.pick.run}-${result.pick.innings}-${result.pick.over}`} result={result} close={closeResult} again={() => { closeResult(); go('predict'); }} />}
       {state.missed?.long && <Away balls={state.missed.balls} />}
     </div>
   );
