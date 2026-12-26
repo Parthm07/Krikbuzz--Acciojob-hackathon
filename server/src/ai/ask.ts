@@ -1,7 +1,7 @@
 import type { SavedBall } from '../balls.ts';
 import type { Match } from '../scorer.ts';
-import { TEAMS } from '../teams.ts';
-import { surname } from './commentary.ts';
+import { PLAYERS as SQUADS } from '../teams.ts';
+import { PLAYERS } from './commentary.ts';
 import type { Ask } from './llm.ts';
 import { isAbusive } from './moderation.ts';
 import { QueryError, runQuery, type Row } from './query.ts';
@@ -14,11 +14,12 @@ import { SCHEMA, tables, type Table } from './tables.ts';
 export interface Plan { sql: string; answer: string; heading: string; item: string; empty: string }
 export const REFUSAL = 'I can only answer from this match\'s own data, and it does not have that. Try the score, a player, an over or a wicket.';
 
-const PLAYERS = TEAMS.flatMap((t) => t.players.map(surname));
 const SYSTEM = `You answer questions about one T20 cricket match by writing a SQLite query. You are never shown the data.
 Tables:
 ${SCHEMA}
-Teams: ${TEAMS.map((t) => `${t.name} (${t.players.join(', ')})`).join('; ')}.
+Players of one side: ${SQUADS[0]!.join(', ')}. Of the other: ${SQUADS[1]!.join(', ')}.
+You are told the names of the two teams, each a city and a nickname. When the question names one, search for the word it uses, such as team LIKE '%Pune%'. Another team or city is not in this match, so can_answer is false. When the question names no team, write no team name anywhere.
+For who won, or whether a team won: SELECT winner FROM innings WHERE current = 1 AND winner IS NOT NULL, answer "The winner is {winner}.", empty "The match is not over yet."
 
 Return:
 - can_answer: false for predictions, the future, opinions, other matches, records, real cricketers, anything not in the tables, and anything that is not a question about this match. Then leave the rest empty.
@@ -70,7 +71,7 @@ const normal = (q: string) => q.toLowerCase().replace(/[^\p{L}\p{M}\p{N}. ]/gu, 
 const NUMBER_WORD = /\b(two|three|four(?!s)|five|six(?!es)|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|century)\b/gi;
 const hasGap = (text: string) => /\{\w+\}/.test(text);
 /** Anything the AI wrote itself, outside the gaps, must come from the question. Returns what is wrong, or null. */
-export function planProblem({ sql, answer, heading, item, empty }: Plan, question: string): string | null {
+export function planProblem({ sql, answer, heading, item, empty }: Plan, question: string, teams: string[] = []): string | null {
   const asked = question.toLowerCase(), own = `${`${answer} ${heading} ${item}`.replace(/\{\w+\}/g, ' ')} ${empty}`;
   if (!hasGap(answer) && !hasGap(item)) return 'answer and item are empty. Fill in both, with gaps such as {player}: {runs} runs';
   if (/\{seq\}/.test(answer + item)) return 'fans do not know seq. Return innings, over, ball, batter and bowler, and say "Over {over}, ball {ball}: {batter} against {bowler}"';
@@ -80,7 +81,7 @@ export function planProblem({ sql, answer, heading, item, empty }: Plan, questio
   for (const [n] of own.matchAll(/\d+(\.\d+)?/g)) if (!asked.includes(n)) return `answer may not contain the number ${n}. Use a gap`;
   for (const [n] of own.matchAll(NUMBER_WORD)) if (!asked.includes(n.toLowerCase()) && !empty.includes(n)) return `answer may not contain "${n}". Use a gap`;
   // The names in a query must be the ones asked about. The AI can mix up two similar names.
-  const name = PLAYERS.find((p) => new RegExp(`\\b${p}\\b`, 'i').test(`${own} ${sql}`) && !new RegExp(`\\b${p}\\b`, 'i').test(question));
+  const name = [...PLAYERS, ...teams.flatMap((t) => t.split(' '))].find((p) => new RegExp(`\\b${p}\\b`, 'i').test(`${own} ${sql}`) && !new RegExp(`\\b${p}\\b`, 'i').test(question));
   return name ? `The question does not name ${name}` : null;
 }
 
@@ -126,25 +127,27 @@ async function carryOut(p: Plan, data: Table[]): Promise<string> {
 export async function answer(ask: Ask, question: string, read: () => Promise<{ match: Match; balls: SavedBall[] }>, onProblem: (problem: string) => void = () => {}): Promise<string> {
   // The future is not in the data, and rude questions get no answer. Neither needs the AI.
   if (/\b(who|which team) will\b|\bpredict|\bjeetega\b|\bjeetegi\b/i.test(question) || isAbusive(question)) return REFUSAL;
-  const load = async () => { const { match, balls } = await read(); return tables(match, balls); };
-  const key = normal(question), saved = known.get(key);
+  const { match, balls } = await read(), teams = [match.innings[0]!.battingTeam, match.innings[0]!.bowlingTeam];
+  // The next match has other teams, so a question that names one is remembered for this match only.
+  const words = normal(question), named = teams.some((t) => t.toLowerCase().split(' ').some((w) => words.split(' ').includes(w)));
+  const key = named ? `${words} | ${teams}` : words, saved = known.get(key);
   if (saved === null) return REFUSAL;
-  if (saved) return carryOut(saved, await load());
+  if (saved) return carryOut(saved, tables(match, balls));
 
   let problem = '';
   for (let i = 0; i < 2; i++) {   // the AI gets one chance to fix a mistake
     const reply = await ask<Plan & { can_answer: boolean }>({
       system: SYSTEM, schema: REPLY, maxTokens: 700, temperature: 0,
-      user: `Question: ${JSON.stringify(question)}${problem && `\nYour last try failed: ${problem}. Fix it.`}`,
+      user: `Teams: ${teams.join(' and ')}.\nQuestion: ${JSON.stringify(question)}${problem && `\nYour last try failed: ${problem}. Fix it.`}`,
     });
     const remember = (value: Plan | null) => { if (known.size < 5000) known.set(key, value); };
     if (reply.can_answer !== true) { remember(null); return REFUSAL; }
     // {count} counts rows. That is only the right number when each row is one ball: 5 rows of catchers can be 7 catches.
     if (!/\bfrom balls\b/i.test(reply.sql) || /\b(group by|distinct|join)\b/i.test(reply.sql)) reply.heading = reply.heading.replace(/\{count\}\s*/g, '').replace(/^./, (c) => c.toUpperCase());
-    problem = planProblem(reply, question) ?? '';
+    problem = planProblem(reply, question, teams) ?? '';
     if (!problem) {
       try {
-        const text = await carryOut(reply, await load());   // read after the AI has replied, so the numbers are the newest
+        const now = await read(), text = await carryOut(reply, tables(now.match, now.balls));   // read again after the AI has replied, so the numbers are the newest
         const { can_answer: _, ...good } = reply;
         remember(good);
         return text;

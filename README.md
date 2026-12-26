@@ -58,7 +58,8 @@ How each line is made
 - **Every ball** gets a catchy headline of a few words and one or two short sentences (`headline` and `commentary`). The app makes the key facts bold. The speed of the ball is left out, because the score card shows it.
 - **Match story** (`ai/story.ts`): code counts true facts from the balls so far, such as runs still needed, dots in a row, back-to-back boundaries or a partnership, and picks one of nine moods (powerplay, building, pressure, charge, death, tense, desperate, cruising, last over). So a single in the last over sounds different from one in over 9, and the AI never has to work out the state of the match.
 - **Nine styles** (`ai/styles.ts`): code picks one that suits the ball and has not been used in this over yet, so a wicket never gets a joke and an over does not sound the same twice. In the app only special balls (a wicket, four, six, DRS review, 50 or 100) show their headline. The rest are plain text.
-- **One true fact** (`ai/facts.ts`): after about half of the lines, code adds a figure it counted itself, such as `Rao has 34 off 22 now.` or `Mumbai need 48 from 36 balls.` AI has no part in it, so it cannot be wrong. Milestones, wickets and the runs needed after an over come first, a smaller one comes at most every second ball, and nothing the line already says is repeated.
+- **One true fact** (`ai/facts.ts`): after about half of the lines, code adds a figure it counted itself, such as `Rao has 34 off 22 now.` or `Pune need 48 from 36 balls.` AI has no part in it, so it cannot be wrong. Milestones, wickets and the runs needed after an over come first, a smaller one comes at most every second ball, and nothing the line already says is repeated.
+- **Teams** (`teams.ts`): each of the 74 stored matches has two teams of its own, 148 names in all. The two squads of players stay the same.
 - **Opening:** the ground, pitch, weather and toss are saved with ball 1 (`conditions.ts`). AI turns them into the opening, and Ask can answer about them.
 - **Innings summary** (`ai/summary.ts`): when an innings ends, code counts it and picks three highlights (the top scorer, the best bowler, and the biggest partnership or over). AI tells the story and each highlight in its own words. Code then checks that every number stands next to the right player and that nobody has won too early. A highlight that fails keeps its plain sentence, and so does the story after three tries. It is sent with the last ball of the innings and shown in the feed and on the scorecard.
 - **Match wrap** (`ai/wrap.ts`): code counts the result, both scores, the best batter and bowler of each innings, the winner's biggest over and the player of the match (the same points as Ask). AI tells it as a story, which is sent with the last ball. The next match starts on time, and the wrap stays in the feed below it.
@@ -75,13 +76,15 @@ The library is not in Git, because it holds the results of matches that fans wil
 
 **Ask the match** (`ai/ask.ts`, `POST /api/matches/:id/ask`)
 
-1. The AI is told how the tables are laid out (`ai/tables.ts`), never what is in them. It returns a query and a sentence with gaps, such as `{player} has {runs} runs`.
+1. The AI is told how the tables are laid out (`ai/tables.ts`) and the names of the two teams and their players, never what is in the tables. It returns a query and a sentence with gaps, such as `{player} has {runs} runs`.
 2. The query runs in a process of its own (`ai/query-process.ts`) on an in-memory copy of this match only. It can only read, holds no users or keys, and is stopped after 2 seconds.
 3. Code fills the gaps from the rows. The AI never sees or writes a number. One row becomes a sentence. Several become a heading and a list, grouped by innings.
 
 Guardrails: predictions and abuse are refused before the AI is asked. A sentence with its own numbers, a player the question did not name, or a result written into the query is rejected. The AI gets one chance to fix a mistake, then the question is refused. Mistakes are logged. Usual questions need no AI, others need it once, and each person can ask 15 a minute.
 
 "Best player" goes by points: runs, 1 per four, 2 per six, 25 per wicket and 10 per catch.
+
+**Voice** (`web/src/voice.ts`): tap the mic, ask in English or Hinglish, and the answer is shown and read aloud. The browser turns speech into text and text into speech, so the server gets the same request as for a typed question, and voice uses no AI limit. Of the browser's five guesses, the one that names a player or team of this match is used. The mic shows only in browsers that can listen, such as Chrome, Edge and Safari.
 
 **Moderation** (`ai/moderation.ts`) checks every chat message before anyone sees it.
 
@@ -162,6 +165,6 @@ One free server on Render (`render.yaml`) serves the app, the API and the WebSoc
 
 ## Status
 
-Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions the live leaderboard, match chat, and innings summaries.
+Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions, the live leaderboard, match chat, innings summaries, and asking by voice.
 Live at https://krikbuzz-live-sjqt.onrender.com/. Next: Google sign in.
 The mockup plays one match from the real engine in the browser. It does not use the server yet.

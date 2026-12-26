@@ -1,5 +1,5 @@
 import type { Detail } from './simulator.ts';
-import { STYLES, TEAMS } from './teams.ts';
+import { STYLES, teamsOf } from './teams.ts';
 
 /** What happened on one delivery. Everything else about a ball is worked out from this and the score so far. */
 export interface Outcome {
@@ -45,8 +45,8 @@ export interface Match { run: number; innings: Innings[] }
 
 const MAX_BALLS = 20 * 6;
 
-function newInnings(batting: number): Innings {
-  const bat = TEAMS[batting]!, bowl = TEAMS[1 - batting]!;
+function newInnings(run: number, batting: number): Innings {
+  const teams = teamsOf(run), bat = teams[batting]!, bowl = teams[1 - batting]!;
   return {
     battingTeam: bat.name, bowlingTeam: bowl.name, runs: 0, wickets: 0, extras: 0, wides: 0, legalBalls: 0, falls: [],
     batters: bat.players.map((name) => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0, out: null, how: null })),
@@ -56,7 +56,7 @@ function newInnings(batting: number): Innings {
 }
 
 /** The teams take turns to bat first. */
-export const newMatch = (run: number): Match => ({ run, innings: [newInnings((run - 1) % 2)] });
+export const newMatch = (run: number): Match => ({ run, innings: [newInnings(run, (run - 1) % 2)] });
 
 /** An innings ends after 20 overs, 10 wickets, or when the target is passed. */
 export function inningsOver(match: Match): boolean {
@@ -69,12 +69,12 @@ export const matchOver = (match: Match): boolean => match.innings.length === 2 &
 /** Five bowlers take turns, so each bowls four overs and never two in a row. */
 const bowlerIndex = (i: Innings) => Math.floor(i.legalBalls / 6) % i.bowlers.length;
 /** The innings the next ball belongs to, safe to change. */
-const current = (match: Match, done: boolean) => (done ? newInnings(match.run % 2) : copy(match.innings.at(-1)!));
+const current = (match: Match, done: boolean) => (done ? newInnings(match.run, match.run % 2) : copy(match.innings.at(-1)!));
 
 /** Who bowls the next ball, and who is in the field. */
 export function nextBowler(match: Match) {
   const now = current(match, inningsOver(match)), i = bowlerIndex(now);
-  const team = TEAMS.find((t) => t.name === now.bowlingTeam)!, bowler = now.bowlers[i]!.name;
+  const team = teamsOf(match.run).find((t) => t.name === now.bowlingTeam)!, bowler = now.bowlers[i]!.name;
   return { bowler, style: STYLES[i]!, keeper: team.keeper, fielders: team.players.filter((p) => p !== bowler) };
 }
 

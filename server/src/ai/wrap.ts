@@ -2,6 +2,7 @@ import type { SavedBall } from '../balls.ts';
 import type { Ball, Match } from '../scorer.ts';
 import type { Wrap } from '../wrap.ts';
 import { clean, PLAYERS, strings, surname } from './commentary.ts';
+import { strangeTeam } from '../teams.ts';
 import type { Ask } from './llm.ts';
 import { tables } from './tables.ts';
 
@@ -74,6 +75,7 @@ export function wrapProblem(text: string, w: WrapFacts): string | null {
   if (unknown && !facts.includes(unknown)) return `not in the data: ${unknown}`;
   for (const p of PLAYERS) if (new RegExp(`\\b${p}\\b`).test(text) && !facts.includes(p)) return `player ${p}`;
   if (!w.innings.every((s) => text.includes(surname(s.team)))) return 'team not named';
+  if (strangeTeam(text, w.innings.map((s) => s.team))) return 'a team of another match';
 
   if (/target (?:of|at) (\d+)/.exec(low) && Number(/target (?:of|at) (\d+)/.exec(low)![1]) !== w.innings[0]!.runs + 1) return 'target';   // one more than the score
 
@@ -101,7 +103,7 @@ export async function writeWrap(ask: Ask, w: WrapFacts, timeoutMs = 20_000): Pro
 Open with the result and how it felt: a big win, a comfortable one, or one that went to the wire. Then the first innings, the reply, the big moment, and close on the player of the match and why.
 Use only the facts you are given. You need not use them all: pick the figures that tell the story. Keep each figure with the right player, in the same sentence as the name, in digits as given, such as "54 off 33 balls". Use surnames only. Name both teams. Say a team made or posted a score, never that it set a target. Call it the big moment, never say what other people felt, planned or did. Add nothing about crowds, history or how the runs were hit. No emojis or headings.
 
-Example of the voice, for another match: "What a finish! Mumbai Monsoons get home by 1 wicket, off the very last ball. Chennai Comets had set them plenty to do, with Subbu making 58 off 31 balls. Then came over 12 of the chase, and 24 runs from it. Suddenly it was on. Desai stood tall with 71 off 44 balls, and that is why he is your player of the match."`,
+Example of the voice, for another match: "What a finish! Pune Panthers get home by 1 wicket, off the very last ball. Kochi Kites had set them plenty to do, with Subbu making 58 off 31 balls. Then came over 12 of the chase, and 24 runs from it. Suddenly it was on. Desai stood tall with 71 off 44 balls, and that is why he is your player of the match."`,
     user: describeWrap(w), schema: strings('text'), maxTokens: 400, timeoutMs,
   });
   const story = clean(text ?? '');

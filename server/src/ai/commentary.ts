@@ -1,6 +1,6 @@
 import type { Ball, Match } from '../scorer.ts';
 import type { Conditions } from '../conditions.ts';
-import { TEAMS } from '../teams.ts';
+import { PLAYERS as SQUADS, strangeTeam } from '../teams.ts';
 import type { Ask } from './llm.ts';
 import { MOODS, type Story } from './story.ts';
 import { STYLES, type Style } from './styles.ts';
@@ -9,7 +9,7 @@ export const surname = (name: string) => name.split(' ').at(-1)!;
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** Which side of the pitch, as seen by the batter. */
 const sideOf = (position: string) => (/off|cover|point|third man/.test(position) ? 'off side' : 'leg side');
-export const PLAYERS = TEAMS.flatMap((t) => t.players.map(surname));
+export const PLAYERS = SQUADS.flat().map(surname);
 
 /**
  * What happened, in plain true sentences. This is all the AI is told about a ball,
@@ -120,11 +120,13 @@ const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seven
 /** What is wrong with a line (the headline and the text together), or null when it only says what the description says. It may leave out small facts, but not say anything untrue. */
 export function problemWith(line: string, ball: Ball, truth: string, words = ''): string | null {
   // Harmless words that look like a shot, a length or the wickets.
-  let text = line.replace(/\bcuts? (it|this|that|the ball) off\b/gi, 'stops it').replace(/\b(down the pitch|out of this world|closing out|close this out|out of the deal|at this point|every single (?=ball|delivery|run)|(?:push\w*|runs?) hard (?=for)|out there|(?:time|overs|balls) (?:is |are )?run(?:s|ning)? out|driver's seat|pushing(?= (?:Mumbai|Chennai|the score)))\b/gi, '').replace(/\bfull (advantage|face|control|power)\b/gi, '$1').replace(/\bswings (and|but) misses\b/gi, 'misses').replace(/\bw[io]ns? (?=(?:this|that|the) (?:one|round|(?:\w+ )?(?:battle|duel))\b)/gi, 'takes ');
+  let text = line.replace(/\bcuts? (it|this|that|the ball) off\b/gi, 'stops it').replace(/\b(down the pitch|out of this world|closing out|close this out|out of the deal|at this point|every single (?=ball|delivery|run)|(?:push\w*|runs?) hard (?=for)|out there|(?:time|overs|balls) (?:is |are )?run(?:s|ning)? out|driver's seat|pushing(?= the score))\b/gi, '').replace(/\bpushing(?= [A-Z])/g, (word, at: number) => ([ball.battingTeam, ball.bowlingTeam].some((t) => line.slice(at).includes(`${word} ${t.split(' ')[0]}`)) ? '' : word)).replace(/\bfull (advantage|face|control|power)\b/gi, '$1').replace(/\bswings (and|but) misses\b/gi, 'misses').replace(/\bw[io]ns? (?=(?:this|that|the) (?:one|round|(?:\w+ )?(?:battle|duel))\b)/gi, 'takes ');
   if (ball.runsBat < 4) text = text.replace(/\b(needs?|wants?|find|finding|looking for) (a|the|that|another) boundary\b/gi, '$1 more');   // wishing for one is not claiming one
   if (truth.includes('beats the bat') || truth.includes('misses it')) text = text.replace(/\b(past|beats) (the|his|\w+'s) (outside |inside )?edge\b/gi, '$1');
   if (truth.includes('wicketkeeper')) text = text.replace(/\bbehind the stumps\b/gi, 'behind');
   if (/[^\x20-\x7e]/.test(text)) return 'odd characters';
+  const stranger = strangeTeam(text, [ball.battingTeam, ball.bowlingTeam]);
+  if (stranger) return `team ${stranger}`;
   const low = text.toLowerCase().replaceAll('midwicket', 'mid-wicket'), facts = truth.toLowerCase();
 
   if (/\b(km|kph|kmph|mph)\b/.test(low)) return 'speed';
@@ -245,15 +247,15 @@ text: Fast in, and even faster out. He pulls it over deep mid-wicket for six, an
 Given: [question, building] Naik bowls a good length ball outside off, medium pace. It beats the bat of Raman and goes to wicketkeeper Rao. No run. The bowler will be happy with that.
 headline: Where did that one go?
 text: Straight past the bat of Raman and into the hands of Rao. No run, and Naik wins this little battle.
-Given: [voices, last over] Siva bowls a full ball on off stump, fast. Desai plays a straight drive, Bala fields at long-on on the leg side, and they take 1 run. It is the last over, so every run counts. Mumbai Monsoons need 7 more to win from 3 balls.
+Given: [voices, last over] Siva bowls a full ball on off stump, fast. Desai plays a straight drive, Bala fields at long-on on the leg side, and they take 1 run. It is the last over, so every run counts. Pune Panthers need 7 more to win from 3 balls.
 headline: Every run is gold now
-text: A: Desai drives to long-on, just a single. B: And Mumbai still need 7 more from 3 balls!
+text: A: Desai drives to long-on, just a single. B: And Pune still need 7 more from 3 balls!
 Given: [humour, building] Naik bowls a short ball down the leg side, medium pace. Raman leaves it. It is a wide. It is a free run for the batting side.
 headline: Raman says thank you very much.
 text: Naik is in a giving mood today. That one goes down the leg side for a wide.
 Given: [heartbreak, pressure] Naik bowls a short ball on middle stump, medium pace. Raman plays a pull in the air and Rao takes the catch at deep mid-wicket on the leg side. Raman is out, caught, for 31 off 22 balls. The score is 88/4. That is 2 wickets in the last 12 balls. The batting side is in trouble.
 headline: Oh Raman, straight to the man!
-text: He takes on the pull and Rao is waiting at deep mid-wicket. Caught for 31 off 22, and Chennai are wobbling at 88/4.
+text: He takes on the pull and Rao is waiting at deep mid-wicket. Caught for 31 off 22, and Pune are wobbling at 88/4.
 
 Return one item per ball, in the same order.`;
 
@@ -298,8 +300,8 @@ export async function writeCommentary(ask: Ask, items: Item[], tries = 4, onReje
 
 /** The conditions in plain true sentences. It is all the AI is told, and the opening when the AI's does not pass. */
 export function describeConditions(c: Conditions): string {
-  const loser = TEAMS.find((t) => t.name !== c.tossWinner)!.name;
-  return `Welcome to ${c.ground} in ${c.city}, where ${TEAMS[0].name} play ${TEAMS[1].name} in a T20 match. It is ${c.weather}. The pitch is ${c.pitch}. The boundaries are ${c.squareBoundary} metres square of the pitch and ${c.straightBoundary} metres straight. ${c.tossWinner} have won the toss and will ${c.tossDecision} first. ${loser} will ${c.tossDecision === 'bat' ? 'field' : 'bat'} first.`;
+  const loser = c.teams.find((t) => t !== c.tossWinner)!;
+  return `Welcome to ${c.ground} in ${c.city}, where ${c.teams[0]} play ${c.teams[1]} in a T20 match. It is ${c.weather}. The pitch is ${c.pitch}. The boundaries are ${c.squareBoundary} metres square of the pitch and ${c.straightBoundary} metres straight. ${c.tossWinner} have won the toss and will ${c.tossDecision} first. ${loser} will ${c.tossDecision === 'bat' ? 'field' : 'bat'} first.`;
 }
 
 /** What is wrong with an opening, or null. */
@@ -308,12 +310,11 @@ export function openingProblem(text: string, c: Conditions): string | null {
   if (count < 30 || count > 110) return `length ${count}`;
   if (/[^\x20-\x7e]/.test(text)) return 'odd characters';
   for (const [n] of low.matchAll(/\d+/g)) if (!facts.match(/\d+/g)!.includes(n)) return `number ${n}`;
-  if (!text.includes(c.ground) || !TEAMS.every((t) => text.includes(surname(t.name)))) return 'ground or team not named';
+  if (!text.includes(c.ground) || !c.teams.every((t) => text.includes(surname(t))) || strangeTeam(text, c.teams)) return 'ground or team not named';
   if (PLAYERS.some((p) => new RegExp(`\\b${p}\\b`).test(text))) return 'player named';
   for (const w of ['crowd', 'fans', 'packed', 'rain', 'dew', 'final', 'rival', 'last time', 'record', 'captain', 'night', 'afternoon', 'morning', 'grass', 'crack', 'spin', 'fast bowl', 'humid', 'breeze', 'cloud', 'clear', 'hot', 'cool', 'dry', 'flat', 'slow', 'green']) if (new RegExp(`\\b${w}`).test(low) && !facts.includes(w)) return `not in the data: ${w}`;
   const toss = text.split(/(?<=[.!?]) /).find((s) => /\btoss\b/i.test(s)) ?? '';
-  const named = /\b(Monsoons|Comets)\b/.exec(toss)?.[0];
-  if (named !== surname(c.tossWinner)) return 'toss winner';
+  if (c.teams.map(surname).filter((t) => toss.includes(t)).join() !== surname(c.tossWinner)) return 'toss winner';
   if (c.tossDecision === 'bat' ? !/\bbat/i.test(toss) || /\b(field|bowl)/i.test(toss) : !/\b(field|bowl)/i.test(toss)) return 'toss decision';
   return null;
 }

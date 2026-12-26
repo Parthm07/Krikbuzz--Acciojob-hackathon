@@ -1,6 +1,7 @@
 import type { Ball, Match } from '../scorer.ts';
 import type { Summary } from '../wrap.ts';
 import { clean, PLAYERS, strings, surname } from './commentary.ts';
+import { strangeTeam } from '../teams.ts';
 import type { Ask } from './llm.ts';
 import { NOT_KNOWN } from './wrap.ts';
 
@@ -77,6 +78,7 @@ export function summaryProblem(text: string, f: SummaryFacts): string | null {
   const wrong = claimProblem(text, [f.score, f.ending, ...f.highlights]);
   if (wrong) return wrong;
   if (![team, city(f.team)].some((n) => text.includes(n))) return 'team not named';
+  if (strangeTeam(text, [f.team, f.other])) return 'a team of another match';
   const won = /\b(win|wins|won|beat|beats|victory|triumph)\b/i, names = (t: string) => new RegExp(`\\b(${surname(t)}|${city(t)})\\b`);
   for (const s of text.replace(/(\d)\.(\d)/g, '$1 $2').split(/(?<=[.!?]) /)) {
     if (!won.test(s)) continue;
@@ -99,7 +101,7 @@ text: 2 or 3 sentences, 25 to 50 words. Say what the batting side made, who shap
 first, second, third: the three highlights you are given, in the same order, each told again in your own words in one sentence of 6 to 14 words. Keep the player and every number.
 Use only the facts you are given. Keep each figure right after the name of its own player, in digits as given, such as "58 off 31". Use surnames only. All numbers in digits. Never say "only", speak of the final over, or guess how the match will go. Do not say what anyone felt or planned, and add nothing about crowds, history or the pitch. ${f.innings === 1 ? 'Nobody has won yet: say how many the other side need.' : 'This side was chasing. Say who won, or that it is a tie.'} No emojis or headings.
 
-Example, for another innings: "Chennai Comets rattle up 188/5, and most of the noise came from Raman with 74 off 39. Pawar kept pulling them back with 3 wickets. Mumbai Monsoons need 189, so buckle up."`,
+Example, for another innings: "Kochi Kites rattle up 188/5, and most of the noise came from Raman with 74 off 39. Pawar kept pulling them back with 3 wickets. Pune Panthers need 189, so buckle up."`,
     user: `${f.score} ${f.ending}\nHighlights:\n${f.highlights.map((h, i) => `${i + 1}. ${h}`).join('\n')}`,
     schema: strings('text', 'first', 'second', 'third'), maxTokens: 400, timeoutMs,
   });

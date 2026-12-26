@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { MATCHES, teamsOf } from '../src/teams.ts';
 import { test } from 'node:test';
 import { inningsOver, matchOver, newMatch, play, type Ball, type Match, type Outcome } from '../src/scorer.ts';
 import { randomOutcome } from '../src/simulator.ts';
@@ -76,7 +77,7 @@ test('the chase ends when the target is passed, not when the scores are level', 
   const first = playAll([hit(4), ...times(10, out())]).match;
   const level = playAll([hit(4)], first);
   assert.equal(level.balls[0]!.innings, 2);
-  assert.equal(level.balls[0]!.battingTeam, 'Chennai Comets');
+  assert.equal(level.balls[0]!.battingTeam, 'Nanded Legends');
   assert.equal(matchOver(level.match), false);
   const won = playAll([wide], level.match).match;   // an extra can win it
   assert.equal(matchOver(won), true);
@@ -91,8 +92,8 @@ test('playing a ball never changes the match it was given', () => {
 });
 
 test('the teams take turns to bat first', () => {
-  assert.equal(newMatch(1).innings[0]!.battingTeam, 'Mumbai Monsoons');
-  assert.equal(newMatch(2).innings[0]!.battingTeam, 'Chennai Comets');
+  assert.equal(newMatch(1).innings[0]!.battingTeam, 'Jaipur Jets');
+  assert.equal(newMatch(2).innings[0]!.battingTeam, 'Latur Heroes');
 });
 
 test('1,000 simulated matches always add up', () => {
@@ -117,4 +118,12 @@ test('1,000 simulated matches always add up', () => {
       assert.ok(i.legalBalls <= 120 && i.wickets <= 10 && i.bowlers.every((b) => b.balls <= 24));
     }
   }
+});
+
+test('every stored match has two teams that no other match has', () => {
+  const names = Array.from({ length: MATCHES }, (_, i) => teamsOf(i + 1).map((t) => t.name));
+  assert.equal(MATCHES, 74);
+  for (const part of [0, 1]) assert.equal(new Set(names.flat().map((name) => name.split(' ')[part])).size, 148);   // neither the city nor the nickname is used twice
+  for (const [a, b] of names) assert.notEqual(a!.slice(0, 3), b!.slice(0, 3));   // the app shows the first three letters
+  assert.deepEqual(teamsOf(MATCHES + 1), teamsOf(1));   // the names repeat together with the matches
 });

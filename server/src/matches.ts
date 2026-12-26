@@ -6,10 +6,12 @@ import { loadMatch, wrapOfRun } from './balls.ts';
 import { pool } from './db.ts';
 import type { Hub } from './hub.ts';
 import { addressOf, limiter } from './limit.ts';
+import { teamsOf } from './teams.ts';
 import { parseSince } from './ws.ts';
 
-interface MatchRow { id: string; name: string; teamA: string; teamB: string }
-const listMatches = async () => (await pool.query<MatchRow>('SELECT id, name, team_a AS "teamA", team_b AS "teamB" FROM matches ORDER BY created_at, id')).rows;
+/** The matches, with the two teams playing now. Every time a match starts again it has two others. */
+const listMatches = async () => (await pool.query<{ id: string; run: number }>('SELECT id, coalesce((SELECT run FROM balls WHERE match_id = m.id ORDER BY seq DESC LIMIT 1), 1) AS run FROM matches m ORDER BY created_at, id')).rows
+  .map(({ id, run }) => { const [a, b] = teamsOf(run); return { id, name: `${a!.name} v ${b!.name}`, teamA: a!.name, teamB: b!.name }; });
 
 /** The full scorecard at one moment. A fan opens on this, then connects with since=seq, so no ball is missed in between. */
 async function readScorecard(matchId: string) {

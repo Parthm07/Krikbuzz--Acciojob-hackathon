@@ -58,6 +58,7 @@ test('true AI lines pass and invented facts do not', () => {
   assert.equal(wrong(four, 'Short from Bala. Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.'), null);
   const lies: [string, RegExp][] = [
     ['Short from Bala at 141 km/h and Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.', /speed/],
+    ['Short from Bala and Mehra pulls it hard for four, and Kolkata are flying.', /team Kolkata/],
     ['On 77 now, short from Bala and Mehra pulls it hard, and it races away to the rope at deep mid-wicket for four.', /number/],
     ['Short from Bala and Mehra pulls it hard, and it sails away over the rope at deep mid-wicket for six.', /four|six/],
     ['Short from Bala and Mehra pulls it hard past Siva, and it races away to deep mid-wicket for four.', /player/],
@@ -75,7 +76,7 @@ test('true AI lines pass and invented facts do not', () => {
   // The text may leave out the place, but not what happened.
   assert.equal(wrong(four, 'Bala drops short. Mehra pulls it hard for four.'), null);
   assert.match(wrong(four, 'Bala drops short. Mehra pulls it hard.')!, /four/);
-  const plain = describe(four.ball, four.after), told = `${plain} It is the last over, so every run counts. Mumbai Monsoons need 12 more to win from 5 balls.`;
+  const plain = describe(four.ball, four.after), told = `${plain} It is the last over, so every run counts. Jaipur Jets need 12 more to win from 5 balls.`;
   assert.match(problemWith('Four, and what a time for it, in the last over!', four.ball, plain)!, /last over/);
   assert.equal(problemWith('Four, and what a time for it, in the last over!', four.ball, told), null);
   assert.equal(problemWith('Four! 12 more needed from 5 now!', four.ball, told), null);
@@ -223,7 +224,7 @@ test('the same single means more when the match is close', () => {
     return tellStory(next.ball, next.match, [{ ...next.ball, runsBat: 0 }]);
   };
   assert.equal(chase(116, 7).mood, 'last over');
-  assert.match(chase(116, 7).facts, /every run counts\. Chennai Comets need 6 more to win from 3 balls\.$/);
+  assert.match(chase(116, 7).facts, /every run counts\. Nanded Legends need 6 more to win from 3 balls\.$/);
   assert.match(chase(116, 7).meaning, /any run they can get/);
   assert.match(chase(100, 10).meaning, /all they need to do/);
   assert.equal(chase(100, 27).mood, 'tense');
@@ -262,12 +263,12 @@ test('the match wrap is counted from the balls, and a wrong story is not used', 
     assert.ok(said.includes(w.best.name), `${w.best.name} | ${said}`);
   }
   const side = { wickets: 6, overs: '20.0', batter: { name: 'A. Mehra', runs: 54, balls: 33 }, bowler: { name: 'S. Naik', wickets: 3, runs: 21 } };
-  const w: WrapFacts = { winner: 'Chennai Comets', result: 'Chennai Comets win by 4 wickets with 5 balls left', turn: 'The big moment was over 14 of the chase, when Chennai Comets hit 21 runs', best: { name: 'S. Naik', did: '3 wickets' },
-    innings: [{ ...side, team: 'Mumbai Monsoons', runs: 160 }, { ...side, team: 'Chennai Comets', runs: 161, overs: '19.1', batter: { name: 'K. Iyer', runs: 61, balls: 40 }, bowler: { name: 'H. Pawar', wickets: 2, runs: 30 } }] };
-  const good = 'Chennai Comets win by 4 wickets, and what a chase it was. Mumbai Monsoons put 160 on the board, with Mehra making 54 off 33 balls. Naik kept them in check with 3 wickets. Iyer then led the Comets reply with 61 off 40 balls. Over 14 changed everything, as Chennai hit 21 runs. Naik is the player of the match.';
+  const w: WrapFacts = { winner: 'Nanded Legends', result: 'Nanded Legends win by 4 wickets with 5 balls left', turn: 'The big moment was over 14 of the chase, when Nanded Legends hit 21 runs', best: { name: 'S. Naik', did: '3 wickets' },
+    innings: [{ ...side, team: 'Jaipur Jets', runs: 160 }, { ...side, team: 'Nanded Legends', runs: 161, overs: '19.1', batter: { name: 'K. Iyer', runs: 61, balls: 40 }, bowler: { name: 'H. Pawar', wickets: 2, runs: 30 } }] };
+  const good = 'Nanded Legends win by 4 wickets, and what a chase it was. Jaipur Jets put 160 on the board, with Mehra making 54 off 33 balls. Naik kept them in check with 3 wickets. Iyer then led the Legends reply with 61 off 40 balls. Over 14 changed everything, as Nanded hit 21 runs. Naik is the player of the match.';
   assert.equal(wrapProblem(good, w), null);
   for (const [from, to, why] of [
-    ['4 wickets', '3 wickets', /margin/], ['Chennai Comets win', 'Mumbai Monsoons win', /winner/], ['54 off', '58 off', /number/], ['Mehra making 54 off 33', 'Mehra making 61 off 40', /batter/],
+    ['4 wickets', '3 wickets', /margin/], ['Nanded Legends win', 'Jaipur Jets win', /winner/], ['54 off', '58 off', /number/], ['Mehra making 54 off 33', 'Mehra making 61 off 40', /batter/],
     ['Naik kept them in check with 3', 'Pawar kept them in check with 3', /bowler/], ['Naik is the player', 'Iyer is the player', /player of/], ['what a chase', 'what a crowd', /crowd/],
   ] as const) assert.match(wrapProblem(good.replace(from, to), w) ?? 'passed', why, to);
   assert.equal(await writeWrap(says({ text: 'What a match!' }), w), null);
@@ -292,17 +293,17 @@ test('an innings summary has three true highlights, and wrong words are not used
       assert.match(f.highlights[0], new RegExp(`top scored with ${top} off`));
     }
   }
-  const f: SummaryFacts = { innings: 1, team: 'Mumbai Monsoons', other: 'Chennai Comets', winner: null, score: 'Mumbai Monsoons made 162/6 in 20.0 overs.', ending: 'Chennai Comets need 163 to win.',
+  const f: SummaryFacts = { innings: 1, team: 'Jaipur Jets', other: 'Nanded Legends', winner: null, score: 'Jaipur Jets made 162/6 in 20.0 overs.', ending: 'Nanded Legends need 163 to win.',
     highlights: ['V. Naik top scored with 58 off 31 balls, with 6 fours and 3 sixes.', 'R. Ganesh was the best bowler, with 3 wickets for 24 runs.', 'Over 12 was the biggest, with 22 runs.'] };
-  const good = 'Mumbai Monsoons put 162/6 on the board, and Naik lit it up with 58 off 31 balls. Ganesh hit back with 3 wickets for 24 runs. Chennai Comets need 163 to win.';
+  const good = 'Jaipur Jets put 162/6 on the board, and Naik lit it up with 58 off 31 balls. Ganesh hit back with 3 wickets for 24 runs. Nanded Legends need 163 to win.';
   assert.equal(summaryProblem(good, f), null);
   for (const [from, to, why] of [
     ['162/6', '172/6', /number/], ['Naik lit it up with 58', 'Ganesh lit it up with 58', /not Ganesh/], ['3 wickets for 24', '6 wickets for 24', /not Ganesh|figure/], ['58 off 31', '31 off 58', /numbers/],
-    ['Chennai Comets need 163 to win', 'Mumbai Monsoons win it', /won yet/], ['lit it up', 'woke the crowd', /crowd/], ['Ganesh hit', 'Pawar hit', /player/], ['Ganesh hit back with', 'Ganesh was the only bowler to strike, with', /guess/],
+    ['Nanded Legends need 163 to win', 'Jaipur Jets win it', /won yet/], ['lit it up', 'woke the crowd', /crowd/], ['Ganesh hit', 'Pawar hit', /player/], ['Ganesh hit back with', 'Ganesh was the only bowler to strike, with', /guess/],
   ] as const) assert.match(summaryProblem(good.replace(from, to), f) ?? 'passed', why, to);
-  const lost: SummaryFacts = { ...f, innings: 2, winner: 'Chennai Comets', ending: 'Chennai Comets win the match by 12 runs.' };
-  assert.equal(summaryProblem('Mumbai Monsoons made 162/6 but fell short. Naik fought hard with 58 off 31 balls, and Chennai Comets win by 12 runs.', lost), null);
-  assert.match(summaryProblem('Mumbai Monsoons made 162/6 and won it in style. Naik led the way with 58 off 31 balls, a lovely knock from him.', lost)!, /wrong winner/);
+  const lost: SummaryFacts = { ...f, innings: 2, winner: 'Nanded Legends', ending: 'Nanded Legends win the match by 12 runs.' };
+  assert.equal(summaryProblem('Jaipur Jets made 162/6 but fell short. Naik fought hard with 58 off 31 balls, and Nanded Legends win by 12 runs.', lost), null);
+  assert.match(summaryProblem('Jaipur Jets made 162/6 and won it in style. Naik led the way with 58 off 31 balls, a lovely knock from him.', lost)!, /wrong winner/);
   const lines = { first: 'Naik blazed 58 off 31 with 6 fours and 3 sixes.', second: 'Ganesh took 4 wickets for 24 runs.', third: 'Over 12 went for a huge 22 runs.' };
   assert.deepEqual((await writeSummary(says({ text: good, ...lines }), f))!.highlights, [lines.first, f.highlights[1], lines.third]);   // the wrong one keeps its plain sentence
   assert.equal(await writeSummary(says({ text: 'What an innings!', ...lines }), f), null);
@@ -325,8 +326,8 @@ const read = async () => start;
 
 test('common questions are answered from the stored balls without AI', async () => {
   const say = (q: string) => answer(noAi, q, read);
-  assert.equal(await say("What's the score?"), 'Mumbai Monsoons: 14/1 in 0.5 overs');
-  assert.equal(await say('Who is the top scorer?'), 'A. Mehra of Mumbai Monsoons is the top scorer, with 7 off 2 balls.');
+  assert.equal(await say("What's the score?"), 'Jaipur Jets: 14/1 in 0.5 overs');
+  assert.equal(await say('Who is the top scorer?'), 'A. Mehra of Jaipur Jets is the top scorer, with 7 off 2 balls.');
   assert.equal(await say('How was the last wicket taken?'), 'The last wicket was K. Rao, caught, with K. Bala bowling. The score was 11/1.');
   assert.match(await say('How many runs are needed?'), /no target yet/);
   await assert.rejects(say('Something harder'), AiUnavailable);
@@ -455,4 +456,15 @@ test('when one provider is over its limit the next is used, and the first is lef
   assert.deepEqual(hits, [1, 2]);
   servers.forEach((s) => s.close());
   await assert.rejects(createAsk([])(request), AiUnavailable);
+});
+
+test('a question that names a team is remembered only for that match', async () => {
+  let asked = 0;
+  const ask = (async ({ user }: { user: string }) => { asked++; const city = /Teams: (\w+)/.exec(user)![1]!; return { can_answer: true, sql: `SELECT team, runs FROM innings WHERE team LIKE '%${city}%'`, answer: '{team} have {runs}.', heading: 'Runs', item: '{team}: {runs}', empty: 'Not yet.' }; }) as unknown as Ask;
+  const at = (run: number) => async () => ({ match: play(newMatch(run), { runsBat: 4, extra: null, wicket: null, review: null, detail: randomOutcome(newMatch(run)).detail }).match, balls: [] });
+  assert.equal(await answer(ask, 'How is Jaipur doing now?', at(1)), 'Jaipur Jets have 4.');
+  assert.equal(await answer(ask, 'How is Jaipur doing now?', at(1)), 'Jaipur Jets have 4.');
+  assert.equal(asked, 1);
+  assert.equal(await answer(ask, 'How is Jaipur doing now?', at(3)), REFUSAL);   // Pune play now. The AI wrote a team that the question does not name
+  assert.equal(asked, 3);
 });
