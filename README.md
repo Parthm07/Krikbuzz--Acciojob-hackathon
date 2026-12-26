@@ -162,5 +162,5 @@ One free server on Render (`render.yaml`) serves the app, the API and the WebSoc
 ## Status
 
 Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions and the live leaderboard, and match chat.
-Ready to deploy, not live yet. Next: the live link and Google sign in.
+Live at https://krikbuzz-live-sjqt.onrender.com/. Next: Google sign in.
 The mockup plays one match from the real engine in the browser. It does not use the server yet.

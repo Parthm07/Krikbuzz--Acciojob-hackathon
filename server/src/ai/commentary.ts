@@ -177,6 +177,8 @@ export function problemWith(line: string, ball: Ball, truth: string, words = '')
   rest = rest.replace(/\b\w+ runs?(?: (?:have )?(?:come|coming|added|taken))? (?=(?:from|off|in) (?:it|this over|the over)|this over|already|added)|\b(?:by|of) \w+ runs?\b|\b\w+ dots?\b/g, ' ');
   const says = (re: RegExp) => re.test(rest);
   if (ball.extra && (/\b(no|without|zero) (?:\w+ ){0,2}runs?\b(?! (?:off|from) the bat)|\bnothing (?:added|for the batting side)\b|\bdot ball\b/).test(low)) return 'an extra is a run';
+  if (ball.runsBat !== 6 && /\b(?:in|into|to) the (?:[\w-]+ ){0,3}stands\b/.test(low)) return 'only a six reaches the stands';
+  if (!ball.wicket && !ball.review && /\b(?:hit|hits|hitting|rattles?|crash\w*|clips?|into) (?:the |his |into the )(?:\w+ )?stumps?\b/.test(low)) return 'the stumps were not hit';
   // "Three fours in a row" is wrong when one of them was a six.
   const row = /\b(?:back-to-back|consecutive|successive) (fours|sixes|maximums)\b|\b(fours|sixes|maximums) (?:in a row|on the trot|back-to-back)\b/.exec(low);
   if (row && !new RegExp(`(?:both|all) ${(row[1] ?? row[2]) === 'fours' ? 'fours' : 'sixes'}`).test(facts)) return 'fours and sixes mixed';

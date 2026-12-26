@@ -111,6 +111,9 @@ test('a six is not counted among fours in a row, and a single does not keep the 
   const line = 'Mehra pulls it for a single to keep the strike.', truth = describe(single.ball, single.after);
   assert.equal(problemWith(line, single.ball, truth), 'strike');
   assert.equal(problemWith(line, { ...single.ball, ball: 6 }, truth), null);
+  assert.match(problemWith('Mehra pulls it into the stands for four.', four.ball, describe(four.ball, four.after))!, /stands/);
+  const dot = one({});
+  assert.match(problemWith('The ball hits the stumps. Mehra pulls it, no run.', dot.ball, `${describe(dot.ball, dot.after)} middle stump`)!, /stumps were not hit/);
 });
 
 test('every added fact is right, and no two lines in a row get a small one', () => {
