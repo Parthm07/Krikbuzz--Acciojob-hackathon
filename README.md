@@ -1,6 +1,11 @@
 # Krikbuzz Live
 
-A real-time cricket match centre.
+A real-time cricket match centre: live score, ball by ball AI commentary, predictions, chat and "Ask the match".
+
+**Live link: https://krikbuzz-live-sjqt.onrender.com/** (no sign in needed for the score and scorecard)
+
+How it is built, the data model and the trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md)
+
 
 - `server/` Fastify API and WebSocket hub (TypeScript, run directly by Node 24.10+)
 - `web/` React app (Vite)
@@ -17,6 +22,29 @@ npm run db:up        # Postgres and Redis
 npm run dev:server   # http://localhost:3000, applies migrations on start
 npm run dev:web      # http://localhost:5173, in a second terminal
 ```
+
+AI is optional. Without `GEMINI_API_KEY` or `GROQ_API_KEY` in `.env` the match runs with plain lines, and Ask still answers the usual questions. `.env.example` explains every setting.
+
+## Test logins
+
+- **Fan:** tap **Sign in**, then **Create account**. No email is sent, so any address works.
+- **Admin on your own computer:** create an account in the app, then `npm run admin -w server -- name@example.com`. An admin can call `POST /api/matches/demo/simulate`.
+
+## Feature status
+
+| | Requirement | Status |
+|---|---|---|
+| M1 | Sign up, log in, fan and admin roles on the server | Done |
+| M2 | Every ball stored with a `seq`, correct scorecard | Done |
+| M3 | Every ball to every fan within 1 second, replay after a reconnect | Done. 50 fans tested on the live link |
+| M4 | Predictions: lock, one per over, 10 and 3 points, live leaderboard | Done |
+| M5 | Live chat, 5 messages in 10 seconds, abuse gets 422 | Done |
+| M6 | AI commentary for every ball, Ask the match | Done |
+| M7 | Mobile layout, loading, empty and error states, keyboard and screen reader basics | Done. Made for phones, so a laptop shows the phone layout |
+| G1 | Two servers with Redis | Built and tested. The live link runs one server |
+| G2 | AI innings summary with 3 highlights | Done |
+| Bonus | Wicket notifications, offline scorecard, voice Ask | Done |
+| Extra | Google sign in | Not built |
 
 ## Check it
 
@@ -179,8 +207,18 @@ One free server on Render (`render.yaml`) serves the app, the API and the WebSoc
 - **Staying awake:** Render's free plan stops a server that nobody calls for 15 minutes, so the server calls itself every 10.
 - **Limits per person** use the fan's own address, which Cloudflare, in front of Render, gives us.
 
-## Status
+## AI usage log
 
-Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions, the live leaderboard, match chat, innings summaries, asking by voice, the offline scorecard, and wicket alerts.
-Live at https://krikbuzz-live-sjqt.onrender.com/. Next: Google sign in.
-The mockup plays one match from the real engine in the browser. It does not use the server yet.
+AI in the product: Gemini and Groq write commentary and summaries, turn questions into queries, and moderate chat. See [AI](#ai).
+
+AI in the making: the code, tests and documents were written with **Claude Code** (Claude Opus). Its commits are marked `Co-Authored-By`. I chose what to build, tested each step on my phone and asked for changes. The main steps:
+
+| Date | Asked the AI for | Decided or changed by me |
+|---|---|---|
+| 23 Dec | A clickable phone design, the database, the match engine, live updates with replay | TypeScript instead of Python. Light theme, score open without sign in, no `seq` numbers on screen, no break between overs, DRS reviews |
+| 24 Dec | Commentary during the match, Ask, the web app | Fresh AI lines instead of only saved ones, several free AI services instead of a model on my computer |
+| 25 Dec | Match story, styles, match wrap, scorecard, accounts, predictions | One short line per ball, only the last overs open, points that start again with every match |
+| 26 Dec | Chat, the live link, innings summary, voice, offline, wicket alerts | At least 70% new lines, one fixed layout, different teams in every match, tighter chat rules after a bad message got through, follow-up questions in Ask |
+| 27 Dec | A check against the submission list, ARCHITECTURE.md | |
+
+How AI code was checked: automatic tests on every push, a script that calls every required address on the live link, 50 simulated fans, and use on a real phone.
