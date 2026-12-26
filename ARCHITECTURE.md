@@ -5,7 +5,7 @@ One Node server gives the app, the API and the WebSocket. PostgreSQL holds every
 ## Diagram
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Phone
     App[React app]
     SW[Service worker<br/>offline files, alerts]
