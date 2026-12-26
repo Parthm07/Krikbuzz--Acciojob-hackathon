@@ -27,8 +27,24 @@ AI is optional. Without `GEMINI_API_KEY` or `GROQ_API_KEY` in `.env` the match r
 
 ## Test logins
 
-- **Fan:** tap **Sign in**, then **Create account**. No email is sent, so any address works.
-- **Admin on your own computer:** create an account in the app, then `npm run admin -w server -- name@example.com`. An admin can call `POST /api/matches/demo/simulate`.
+For the live link. They are shared and only for testing.
+
+| Role | Email | Password |
+|---|---|---|
+| Fan | `fan@krikbuzz.test` | `cover-drive-7889-4513` |
+| Admin | `admin@krikbuzz.test` | `third-umpire-4305-4249` |
+
+- An admin can do one thing more than a fan: bowl the next 1 to 6 balls right away. There is no button for it:
+
+  ```sh
+  LIVE=https://krikbuzz-live-sjqt.onrender.com
+  TOKEN=$(curl -s $LIVE/api/auth/login -H 'content-type: application/json' -d '{"email":"admin@krikbuzz.test","password":"third-umpire-4305-4249"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
+  curl -X POST $LIVE/api/matches/demo/simulate -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"balls":3}'
+  ```
+
+  With the fan's login the same call gives 403.
+- Two people on one login share its predictions, so for your own picks tap **Sign in**, then **Create account**. No email is sent, so any address works.
+- **On your own computer:** create an account in the app, then `npm run admin -w server -- name@example.com` makes it an admin.
 
 ## Feature status
 
