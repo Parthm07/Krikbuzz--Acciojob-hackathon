@@ -55,10 +55,12 @@ function Hot({ text }: { text: string }) {
   return <>{kept.sort((x, y) => x.from - y.from).map((k) => { const plain = text.slice(at, k.from); at = k.to; return <Fragment key={k.from}>{plain}<b>{text.slice(k.from, k.to)}</b></Fragment>; })}{text.slice(at)}</>;
 }
 
-/** Every ball has the same layout: the headline, then the words. Only the headline's colour changes, with the result or the style (styles.css). Two commentators ("A: ... B: ...") get a line each. */
+/** The balls that get a headline and bold facts: a wicket, a four, a six, a DRS review, or a batter reaching 50 or 100. */
+const special = (b: LiveBall) => Boolean(kind(b) || b.review) || /\bto reach (?:50|100)\b|\breach(?:es|ed) (?:his |a )?(?:50|100|fifty|hundred|half-century|century)\b/i.test(b.commentary);
+/** A special ball has a coloured headline above its words. Every other ball is plain text. Two commentators ("A: ... B: ...") get a line each. */
 function Words({ ball }: { ball: LiveBall }) {
-  const { commentary, headline, style } = ball, said = /^A: .+ B: /.test(commentary) ? commentary.split(/ (?=[AB]: )/).map((s) => s.slice(3)) : [commentary];
-  return <div className={`com t-${style} ${kind(ball) && `k${kind(ball)}`}`}>{headline && <strong className="hl">{headline}</strong>}{said.map((text, i) => <p key={i}><Hot text={text} /></p>)}</div>;
+  const { commentary, headline } = ball, big = special(ball), said = /^A: .+ B: /.test(commentary) ? commentary.split(/ (?=[AB]: )/).map((s) => s.slice(3)) : [commentary];
+  return <div className={`com ${kind(ball) && `k${kind(ball)}`}`}>{big && headline && <strong className="hl">{headline}</strong>}{said.map((text, i) => <p key={i}>{big ? <Hot text={text} /> : text}</p>)}</div>;
 }
 
 const Opening = ({ text }: { text: string }) => <li className="opening"><b>Before the first ball</b><p>{text}</p></li>;

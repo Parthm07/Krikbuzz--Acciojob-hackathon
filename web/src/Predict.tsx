@@ -62,7 +62,7 @@ export function Predict({ p, state, myId }: { p: Predictions; state: State; myId
 /** Live standings. A row slides to its new place when the order changes. */
 function Ranks({ p, myId }: { p: Predictions; myId: string }) {
   const list = useRef<HTMLOListElement>(null), tops = useRef(new Map<string, number>());
-  const rows = p.table?.leaderboard ?? [], { me } = p.table ?? {}, order = rows.map((r) => `${r.userId}${r.points}`).join();
+  const rows = p.thisMatch ? p.table!.leaderboard : [], { me } = p, order = rows.map((r) => `${r.userId}${r.points}`).join();
   useLayoutEffect(() => {
     const now = new Map<string, number>();
     for (const li of list.current?.children ?? []) {
@@ -76,12 +76,12 @@ function Ranks({ p, myId }: { p: Predictions; myId: string }) {
   return (
     <>
       <h2>Leaderboard</h2>
-      <p className="lead">{p.thisMatch || !rows.length ? 'Updates after every over. Each match starts from 0.' : 'Final table of the last match. The new one starts with the first scored over.'}</p>
+      <p className="lead">Updates after every over. Each match starts from 0.</p>
       <ol ref={list} className="rows num" style={{ marginTop: 14 }}>
         {rows.map(row)}
         {me && !rows.some((r) => r.userId === me.userId) && row(me)}
       </ol>
-      {!rows.length && <p className="empty">Nobody has points yet. Predict the next over to be first.</p>}
+      {!rows.length && <p className="empty">Nobody has points in this match yet. Predict the next over to be first.</p>}
     </>
   );
 }
