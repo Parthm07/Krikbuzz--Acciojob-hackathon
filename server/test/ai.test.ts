@@ -326,11 +326,11 @@ test('a query can only read the match, and a slow one is stopped', async () => {
 
 // ---- Moderation
 test('clear abuse is blocked without AI, even when disguised', async () => {
-  for (const text of ['fuck off', 'f.u.c.k this', 'f u c k', 'FUUUCK', 'sh fvck chutiye', 'tu chutiya hai', 'मादरचोद', 'fu\u200bck']) assert.equal((await moderate(noAi, text)).allowed, false, text);
+  for (const text of ['fuck off', 'f.u.c.k this', 'f u c k', 'FUUUCK', 'sh fvck chutiye', 'tu chutiya hai', 'मादरचोद', 'fu\u200bck', 'woman trafficking', 'human trafficking', 'rapist']) assert.equal((await moderate(noAi, text)).allowed, false, text);
 });
 
 test('normal chat is allowed when no AI can be reached', async () => {
-  for (const text of ['What a shot!', '🔥🔥', 'Scunthorpe fan here', 'Pass the cocktail', 'Class assist from Shetty', 'a b c d', 'Kya shot maara yaar']) assert.equal((await moderate(noAi, text)).allowed, true, text);
+  for (const text of ['What a shot!', '🔥🔥', 'Scunthorpe fan here', 'Pass the cocktail', 'Class assist from Shetty', 'Traffic near the stadium', 'Rapid fifty', 'grape juice', 'a b c d', 'Kya shot maara yaar']) assert.equal((await moderate(noAi, text)).allowed, true, text);
 });
 
 test('the AI decides the rest, once per message', async () => {
