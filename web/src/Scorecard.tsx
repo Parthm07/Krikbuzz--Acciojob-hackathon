@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { inningsOver, type Innings, type Match } from '../../server/src/scorer.ts';
 import { overs, shortTeam } from './format';
-import { Bat } from './Live';
+import type { LiveBall } from './feed';
+import { Bat, Story } from './Live';
 
 const rate = (runs: number, balls: number, per: number, digits: number) => (balls ? (runs / balls * per).toFixed(digits) : '-');
 
@@ -39,9 +40,9 @@ function Side({ side, playing }: { side: Innings; playing: boolean }) {
 }
 
 /** Every batter and bowler of the match. It is counted from the balls on this phone, so it is live and still opens offline. */
-export function Scorecard({ match, close }: { match: Match; close: () => void }) {
+export function Scorecard({ match, balls, close }: { match: Match; balls: LiveBall[]; close: () => void }) {
   const [picked, setPicked] = useState<number | null>(null);   // null follows the innings being played
-  const latest = match.innings.length - 1, shown = picked ?? latest, first = match.innings[0]!, side = match.innings[shown];
+  const latest = match.innings.length - 1, shown = picked ?? latest, first = match.innings[0]!, side = match.innings[shown], summary = balls.find((b) => b.innings === shown + 1 && b.summary)?.summary;
   return (
     <>
       <div className="back"><button onClick={close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Live</button><h1>Scorecard</h1></div>
@@ -52,6 +53,7 @@ export function Scorecard({ match, close }: { match: Match; close: () => void })
         })}
       </div>
       <h2>{side?.battingTeam ?? first.bowlingTeam}</h2>
+      {summary && <Story summary={summary} as="section" />}
       {side ? <Side side={side} playing={shown === latest && !inningsOver(match)} /> : <p className="empty">They bat after this innings.</p>}
     </>
   );

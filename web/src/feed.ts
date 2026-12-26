@@ -2,10 +2,10 @@ import type { Style } from '../../server/src/ai/styles.ts';
 import type { Intro } from '../../server/src/conditions.ts';
 import type { ChatMessage } from '../../server/src/chat.ts';
 import type { TableNews } from '../../server/src/predictions.ts';
-import type { Wrap } from '../../server/src/wrap.ts';
+import type { Summary, Wrap } from '../../server/src/wrap.ts';
 import { matchOver, newMatch, play, type Ball, type Match } from '../../server/src/scorer.ts';   // the same scoring rules as the server
 
-export type LiveBall = Ball & { type: 'ball'; seq: number; at: string; commentary: string; headline: string; style: Style; intro: Intro | null; wrap: Wrap | null };
+export type LiveBall = Ball & { type: 'ball'; seq: number; at: string; commentary: string; headline: string; style: Style; intro: Intro | null; wrap: Wrap | null; summary: Summary | null };
 export type Status = 'loading' | 'error' | 'live' | 'offline' | 'connecting' | 'syncing';
 export interface State {
   status: Status;
@@ -171,7 +171,7 @@ export class Feed {
     if (match?.innings.at(-1)!.runs !== ball.totalRuns) { void this.load(); return false; }
     const { state } = this;
     // A new match starts with an empty feed. Only the wrap of the last one stays, below it.
-    const feed = ball.run === before.run ? { intro: state.intro ?? ball.intro, balls: [ball, ...state.balls] } : { intro: ball.intro, lastWrap: state.balls[0]?.wrap ?? null, balls: [ball], marks: {}, away: [] };
+    const feed = ball.run === before.run ? { intro: state.intro ?? ball.intro, balls: [ball, ...state.balls] } : { intro: ball.intro, lastWrap: state.balls[0]?.wrap ? { ...state.balls[0].wrap, summary: state.balls[0].summary } : null, balls: [ball], marks: {}, away: [] };
     this.#set({ ...feed, match, arrived, reviewing: false, updatedAt: Date.now() });
     return true;
   }

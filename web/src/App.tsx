@@ -6,7 +6,7 @@ import { Chat, EMOJIS, useChat } from './Chat';
 import { Feed, type LiveBall, type State } from './feed';
 import { overs, plural, shortTeam, sum, sameOver } from './format';
 import { Chip, Live, Slots } from './Live';
-import { Predict, Ranks, Verdict } from './Predict';
+import { Predict, Verdict } from './Predict';
 import { usePredictions } from './predictions';
 import { Scorecard } from './Scorecard';
 import { Account, SignIn } from './SignIn';
@@ -14,13 +14,12 @@ import { Account, SignIn } from './SignIn';
 const TABS = {
   live: ['Live', <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M12 5v14M6.5 12h2M15.5 12h2" /></>],
   predict: ['Predict', <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /></>],
-  ranks: ['Ranks', <path d="M5 20v-7M12 20V4M19 20v-11" />],
   chat: ['Chat', <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.200A8 8 0 1 1 20 12Z" />],
   ask: ['Ask', <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.500 2.500 0 1 1 3.600 2.200c-.8.4-1.100.9-1.100 1.800M12 16.800v.1" /></>],
 } satisfies Record<string, [string, ReactNode]>;
 type Tab = keyof typeof TABS;
 /** Live is open to everyone. The rest needs an account, and this says why. */
-const WHY: Partial<Record<Tab, string>> = { predict: 'Sign in to predict the next over.', ranks: 'Sign in to see where you rank.', chat: 'Sign in to chat with other fans.', ask: 'Sign in to ask about the match.' };
+const WHY: Partial<Record<Tab, string>> = { predict: 'Sign in to predict the next over and join the leaderboard.', chat: 'Sign in to chat with other fans.', ask: 'Sign in to ask about the match.' };
 const feed = new Feed();
 
 function Banner({ state }: { state: State }) {
@@ -125,11 +124,10 @@ export function App() {
       {covered && <div className="peek"><Mini now={now!} balls={balls} open={() => main.current?.scrollTo(0, 0)} /></div>}
       <main ref={main}>
         <section key={card ? 'card' : tab} aria-label={card ? 'Scorecard' : TABS[tab][0]}>
-          {card ? <Scorecard key={card.run} match={card} close={closeCard} />
+          {card ? <Scorecard key={card.run} match={card} balls={balls} close={closeCard} />
             : tab === 'live' ? <Live state={state} retry={feed.load} onCardGone={setGone} openCard={openCard} />
             : tab === 'ask' ? <Ask {...asking} />
-            : tab === 'predict' ? <Predict p={predictions} state={state} />
-            : tab === 'ranks' ? <Ranks p={predictions} myId={user?.id ?? ''} />
+            : tab === 'predict' ? <Predict p={predictions} state={state} myId={user?.id ?? ''} />
             : <Chat {...chat} myId={user?.id ?? ''} />}
         </section>
       </main>

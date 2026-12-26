@@ -10,7 +10,7 @@ const RANGE: Record<Bucket, [number, number]> = { '0-5': [0, 5], '6-10': [6, 10]
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const Failed = ({ retry }: { retry: () => void }) => <div className="soon"><h1>Could not load this</h1><p className="lead">Check your connection and try again.</p><button className="btn main" style={{ marginTop: 20 }} onClick={retry}>Try again</button></div>;
-const Loading = ({ what }: { what: string }) => <div aria-label={`Loading ${what}`}>{[84, 260, 160].map((height) => <div key={height} className="sk" style={{ height, marginTop: 14 }} />)}</div>;
+const Loading = ({ what }: { what: string }) => <div role="status" aria-label={`Loading ${what}`}>{[84, 260, 160].map((height) => <div key={height} className="sk" style={{ height, marginTop: 14 }} />)}</div>;
 
 /** How the over I picked is going, ball by ball. */
 function Track({ pick, state }: { pick: Pick; state: State }) {
@@ -24,19 +24,17 @@ function Track({ pick, state }: { pick: Pick; state: State }) {
   );
 }
 
-const Won = ({ pick, missed }: { pick: Pick; missed: boolean }) => (pick.points !== null ? <b className={`won p${pick.points}`}>+{pick.points}</b> : <span className="won">{missed ? 'Not bowled' : 'Open'}</span>);
-
-export function Predict({ p, state }: { p: Predictions; state: State }) {
+export function Predict({ p, state, myId }: { p: Predictions; state: State; myId: string }) {
   if (p.status === 'error') return <Failed retry={p.load} />;
   if (p.status === 'loading' || !p.next) return <Loading what="predictions" />;
   const { mine, next, me, split } = p, live = state.status === 'live', run = state.match!.run, last = state.balls[0]!;
   const place = next.run !== run ? 'over 1 of the next match' : next.innings !== last.innings ? 'over 1 of the next innings' : `over ${next.over}`;
   const total = split ? BUCKETS.reduce((n, b) => n + split[b], 0) : 0;
-  const picks = p.picks.filter((x) => x.run >= run);   // points and picks belong to one match
+  const scored = p.picks.filter((x) => x.run === run && x.points !== null), right = scored.filter((x) => x.points === 10).length;   // points and picks belong to one match
   return (
     <>
       <div className="me-card">
-        <div className="stats num"><div><small>Your points</small><b>{me?.points ?? 0}</b></div><div><small>Your rank</small><b>{me ? `${me.rank} of ${p.table!.players}` : '-'}</b></div></div>
+        <div className="stats num"><div><small>Your points</small><b>{me?.points ?? 0}</b></div><div><small>Right picks</small><b>{right}<i> of {scored.length}</i></b></div><div><small>Your rank</small><b>{me ? `${me.rank} of ${p.table!.players}` : '-'}</b></div></div>
         <div className="chase"><i style={{ width: me ? `${me.next ? Math.max(4, me.points / (me.next.points + 1) * 100) : 100}%` : '0%' }} /></div>
         {me && <p>{me.next ? `${plural(me.next.points - me.points + 1, 'point')} to pass ${me.next.name}` : "You're in the lead. Stay there!"}</p>}
       </div>
@@ -56,23 +54,13 @@ export function Predict({ p, state }: { p: Predictions; state: State }) {
         </div>
       </div>
       {p.current && <Track pick={p.current} state={state} />}
-      <h2>Your picks</h2>
-      <ul className="rows num">
-        {picks.map((x) => (
-          <li key={`${x.run}-${x.innings}-${x.over}`}>
-            <span className="grow">Over {x.over}<span className="muted">, {x.run > run ? 'next match' : `innings ${x.innings}`}</span></span>
-            <span className="muted">{x.bucket}{x.points !== null && `, got ${x.runs}`}</span>
-            <Won pick={x} missed={x.runs === null && x.run === run && x.innings < last.innings} />
-          </li>
-        ))}
-        {!picks.length && <li className="empty">Your picks will show here.</li>}
-      </ul>
+      <Ranks p={p} myId={myId} />
     </>
   );
 }
 
 /** Live standings. A row slides to its new place when the order changes. */
-export function Ranks({ p, myId }: { p: Predictions; myId: string }) {
+function Ranks({ p, myId }: { p: Predictions; myId: string }) {
   const list = useRef<HTMLOListElement>(null), tops = useRef(new Map<string, number>());
   const rows = p.table?.leaderboard ?? [], { me } = p.table ?? {}, order = rows.map((r) => `${r.userId}${r.points}`).join();
   useLayoutEffect(() => {
@@ -84,12 +72,10 @@ export function Ranks({ p, myId }: { p: Predictions; myId: string }) {
     }
     tops.current = now;
   }, [order]);
-  if (p.status === 'error') return <Failed retry={p.load} />;
-  if (p.status === 'loading') return <Loading what="the leaderboard" />;
   const row = (r: typeof rows[number]) => <li key={r.userId} data-id={r.userId} className={r.userId === myId ? 'me' : ''}><span className="rank">{r.rank}</span><span className="grow">{r.name}{r.userId === myId && ' (you)'}</span><b>{r.points}</b></li>;
   return (
     <>
-      <h1>Leaderboard</h1>
+      <h2>Leaderboard</h2>
       <p className="lead">{p.thisMatch || !rows.length ? 'Updates after every over. Each match starts from 0.' : 'Final table of the last match. The new one starts with the first scored over.'}</p>
       <ol ref={list} className="rows num" style={{ marginTop: 14 }}>
         {rows.map(row)}

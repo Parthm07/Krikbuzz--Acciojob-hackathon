@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useRef } from 'react';
-import type { Wrap } from '../../server/src/wrap.ts';
+import type { Summary, Wrap } from '../../server/src/wrap.ts';
 import type { LiveBall, State } from './feed';
 import { byOver, kind, label, overs, plural, sameOver, short, sum } from './format';
 
@@ -55,15 +55,23 @@ function Hot({ text }: { text: string }) {
   return <>{kept.sort((x, y) => x.from - y.from).map((k) => { const plain = text.slice(at, k.from); at = k.to; return <Fragment key={k.from}>{plain}<b>{text.slice(k.from, k.to)}</b></Fragment>; })}{text.slice(at)}</>;
 }
 
-/** Each style has its own look (styles.css). Two commentators ("A: ... B: ...") get a line each, and a joke or a DRS verdict comes last. */
+/** Every ball has the same layout: the headline, then the words. Only the headline's colour changes, with the result or the style (styles.css). Two commentators ("A: ... B: ...") get a line each. */
 function Words({ ball }: { ball: LiveBall }) {
-  const { commentary, headline, style } = ball, head = headline && <strong className="hl">{headline}{style === 'punch' && !/[.!?]$/.test(headline) && '.'}</strong>;
-  const body = /^A: .+ B: /.test(commentary) ? commentary.split(/ (?=[AB]: )/).map((said, i) => <p key={i} className="said"><Hot text={said.slice(3)} /></p>) : <p><Hot text={commentary} /></p>;
-  const last = style === 'humour' || style === 'suspense';
-  return <div className={`com t-${style} ${kind(ball) && `k${kind(ball)}`}`}>{!last && head}{body}{last && head}</div>;
+  const { commentary, headline, style } = ball, said = /^A: .+ B: /.test(commentary) ? commentary.split(/ (?=[AB]: )/).map((s) => s.slice(3)) : [commentary];
+  return <div className={`com t-${style} ${kind(ball) && `k${kind(ball)}`}`}>{headline && <strong className="hl">{headline}</strong>}{said.map((text, i) => <p key={i}><Hot text={text} /></p>)}</div>;
 }
 
 const Opening = ({ text }: { text: string }) => <li className="opening"><b>Before the first ball</b><p>{text}</p></li>;
+
+/** The story of an innings that has ended, and its three highlights. */
+export const Story = ({ summary: s, as: Tag = 'li' }: { summary: Summary; as?: 'li' | 'section' }) => (
+  <Tag className="wrap story">
+    <span className="tag">Innings summary</span>
+    <h3>{s.team}</h3>
+    <p className="tale">{s.text}</p>
+    <ol aria-label="Three highlights">{s.highlights.map((h, i) => <li key={i}><span className="n num" aria-hidden="true">{i + 1}</span><span><Hot text={h} /></span></li>)}</ol>
+  </Tag>
+);
 
 /** The end of a match: the result, both scores, the story and the player of the match. */
 const MatchWrap = ({ wrap }: { wrap: Wrap }) => (
@@ -90,7 +98,7 @@ interface OverProps { balls: LiveBall[]; open: boolean; ended: boolean; missed: 
 /** One over. The two newest always show every ball. The ones before them are one line each, and open with a tap. */
 const Over = memo(function Over({ balls, open, ended, missed, fresh, marks }: OverProps) {
   const b = balls[0]!, wickets = balls.filter((x) => x.wicket).length, runs = plural(sum(balls), 'run');
-  const rows = balls.map((x, i) => <Fragment key={x.seq}>{marks[x.seq] && <li className="gap num">{marks[x.seq]}</li>}{x.wrap && <MatchWrap wrap={x.wrap} />}<Row ball={x} fresh={fresh && i === 0} /></Fragment>);
+  const rows = balls.map((x, i) => <Fragment key={x.seq}>{marks[x.seq] && <li className="gap num">{marks[x.seq]}</li>}{x.wrap && <MatchWrap wrap={x.wrap} />}{open && x.summary && <Story summary={x.summary} />}<Row ball={x} fresh={fresh && i === 0} /></Fragment>);
   if (open) return <>{ended && <li className="sum num"><span>End of over {b.over}</span><span>{runs}, {b.totalRuns}/{b.totalWickets}</span></li>}{rows}</>;
   return (
     <li className="past">
@@ -107,18 +115,18 @@ function FeedList({ balls, marks, away, arrived, intro, lastWrap }: Pick<State, 
   const overs = byOver(balls), oldest = balls.at(-1)!;
   if (overs.length > ALWAYS_OPEN && (oldest.ball > 1)) overs.pop();   // we do not hold all of it yet
   return (
-    <ul id="feed">
+    <ul id="feed" aria-label="Commentary, newest ball first">
       {overs.map((over, i) => {
         const b = over[0]!, before = overs[i - 1]?.[0];
         return (
           <Fragment key={`${b.innings}-${b.over}`}>
-            {before && before.innings !== b.innings && <li className="sum num side"><span>{b.battingTeam}</span><span>{b.totalRuns}/{b.totalWickets}</span></li>}
+            {before && before.innings !== b.innings && <><li className="sum num side"><span>{b.battingTeam}</span><span>{b.totalRuns}/{b.totalWickets}</span></li>{i >= ALWAYS_OPEN && b.summary && <Story summary={b.summary} />}</>}
             <Over balls={over} open={i < ALWAYS_OPEN} ended={i > 0 || (b.ball === 6 && !b.extra)} missed={away.some(([from, to]) => from <= b.seq && over.at(-1)!.seq <= to)} fresh={i === 0 && arrived !== null} marks={marks} />
           </Fragment>
         );
       })}
       {intro && <Opening text={intro.text} />}
-      {lastWrap && <><li className="gap">The match before this one</li><MatchWrap wrap={lastWrap} /></>}
+      {lastWrap && <><li className="gap">The match before this one</li><MatchWrap wrap={lastWrap} />{lastWrap.summary && <Story summary={lastWrap.summary} />}</>}
     </ul>
   );
 }
@@ -141,7 +149,7 @@ export function Live({ state, retry, onCardGone, openCard }: { state: State; ret
   }, [ready]);
 
   if (status === 'error') return <div className="soon"><h1>Could not load the match</h1><p className="lead">Check your connection and try again.</p><button className="btn main" style={{ marginTop: 20 }} onClick={retry}>Try again</button></div>;
-  if (!match) return <div aria-label="Loading score">{[20, 52, 150, 220].map((height) => <div key={height} className="sk" style={{ height, marginTop: 16 }} />)}</div>;
+  if (!match) return <div role="status" aria-label="Loading score">{[20, 52, 150, 220].map((height) => <div key={height} className="sk" style={{ height, marginTop: 16 }} />)}</div>;
 
   const now = match.innings.at(-1)!, first = match.innings[0]!, second = match.innings.length === 2;
   const thisOver = last ? balls.filter((b) => sameOver(b, last)).reverse() : [];

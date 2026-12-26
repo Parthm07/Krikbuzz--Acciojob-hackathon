@@ -166,7 +166,9 @@ button:active{transform:scale(.97)}
 /* predict */
 .me-card{position:relative;overflow:hidden;background:var(--tint);border-radius:18px;padding:10px 16px 11px;transition:background .3s,color .3s}
 .stats{display:flex;justify-content:space-between;align-items:flex-end}
+.stats div+div{text-align:center}
 .stats div:last-child{text-align:right}
+.stats i{font-style:normal;font-size:15px;font-weight:600;letter-spacing:0;color:var(--muted)}
 .stats small{display:block;font-size:13px;color:var(--muted)}
 .stats b{font-size:27px;font-weight:780;line-height:1.1;letter-spacing:-1px;display:inline-block}
 .chase{height:8px;border-radius:8px;background:#cbd8fb;margin:7px 0 5px;overflow:hidden}
@@ -212,8 +214,6 @@ nav .open:after{content:"";position:absolute;top:8px;left:calc(50% + 9px);width:
 .zones .mine{color:#fff;font-weight:700}
 .zones .mine:before{background:var(--six)}
 .zones u{position:absolute;top:-7px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#e23640;border:3px solid #fff;transition:left .6s cubic-bezier(.3,1.3,.5,1)}
-.won{min-width:44px;text-align:center;border-radius:9px;padding:3px 8px;background:var(--soft)}
-.won.p10{background:var(--six);color:var(--on6)}.won.p3{background:#ffb81c;color:#3a2700}
 .rows li{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
 .rows li:first-child{border-top:0}
 .rows .grow{flex:1}
@@ -336,8 +336,6 @@ dialog[open]{animation:up .22s}
 .seg{display:flex;background:var(--soft);border-radius:12px;padding:3px}
 .seg button{font-size:14px;font-weight:600;color:var(--muted);padding:0 14px;min-height:38px;border-radius:9px}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--accent);box-shadow:0 1px 3px rgba(20,24,31,.16)}
-.said{padding-left:10px;border-left:3px solid var(--line)}
-.said+.said{margin-top:5px}
 .opening{background:var(--soft);border-radius:12px;padding:12px 14px;margin:8px 0}
 .opening p{margin-top:3px}
 /* small score over the Live page */
@@ -382,23 +380,20 @@ dialog[open]{animation:up .22s}
 .auth .field small{display:block;font-size:13px;margin-top:5px}
 .auth .err:empty{display:none}
 .btn:disabled{opacity:.6;cursor:default}
-/* one look for each style of commentary */
+/* one layout for every ball. Only the headline changes colour: with the style, and for a four, a six or a wicket with the result */
 .com b{font-weight:700}
 .com p{color:#333a45}
-.hl{display:block;font-size:16.5px;font-weight:750;line-height:1.3;letter-spacing:-.2px}
-.t-roar .hl,.t-heartbreak .hl{font-size:18px;font-weight:800;letter-spacing:-.5px;line-height:1.2;margin-bottom:2px}
-.t-roar.k4 .hl{color:#8a5a00}.t-roar.k6 .hl{color:#0f7a42}
-.t-heartbreak .hl{color:var(--wk)}
-.t-punch .hl{display:inline}.t-punch .hl:after{content:" "}
-.t-punch p{display:inline}
-.t-question .hl{color:var(--accent);font-style:italic}
-.t-analyst{border-left:3px solid var(--accent);padding-left:11px;margin-top:4px!important}
-.t-situation{background:var(--tint);border-radius:12px;padding:9px 12px;margin-top:5px!important}
-.t-humour .hl{margin-top:3px}
-.t-suspense .hl{display:inline-block;margin-top:6px;background:var(--text);color:#fff;border-radius:8px;padding:3px 10px}
-.t-suspense.kW .hl{background:var(--wk)}
-.t-voices .hl{margin-bottom:4px}
-.said:nth-of-type(even){border-color:var(--accent)}
+.com p+p{margin-top:3px}
+.hl{display:block;font-size:16.5px;font-weight:750;line-height:1.3;letter-spacing:-.2px;color:var(--text)}
+.t-question .hl,.t-voices .hl{color:var(--accent)}
+.t-analyst .hl{color:#6a3fc0}
+.t-situation .hl{color:#0b6b78}
+.t-humour .hl{color:#a03c7c}
+.k4 .hl{color:#8a5a00}.k6 .hl{color:#0f7a42}.kW .hl{color:var(--red)}
+/* innings summary */
+.story ol li{display:flex;gap:10px;padding:8px 0;border-top:1px solid #cfdcff}
+.story ol li:last-child{padding-bottom:0}
+.story .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12.5px;font-weight:700;display:grid;place-items:center}
 /* older overs */
 .past{border-top:1px solid var(--line)}
 .sum+.past{border-top:0}
@@ -410,5 +405,4 @@ dialog[open]{animation:up .22s}
 .past summary:after{content:"";width:8px;height:8px;margin:-4px 4px 0 0;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
 .past [open]>summary:after{transform:rotate(225deg);margin-top:4px}
 .side{margin-top:12px;background:var(--tint)}
-.rows .won{font-size:14px}
 .rows .grow{min-width:0;overflow-wrap:anywhere}
