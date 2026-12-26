@@ -88,7 +88,7 @@ Guardrails: predictions and abuse are refused before the AI is asked. A sentence
 
 "Best player" goes by points: runs, 1 per four, 2 per six, 25 per wicket and 10 per catch.
 
-**Voice** (`web/src/voice.ts`): tap the mic, ask in English or Hinglish, and the answer is shown and read aloud. The browser turns speech into text and text into speech, so the server gets the same request as for a typed question, and voice uses no AI limit. Of the browser's five guesses, the one that names a player or team of this match is used. The mic shows only in browsers that can listen, such as Chrome, Edge and Safari.
+**Voice** (`web/src/voice.ts`): tap the mic, ask in English or Hinglish, and the answer is shown and read aloud. The browser turns speech into text and text into speech, so the server gets the same request as for a typed question, and voice uses no AI limit. Of the browser's five guesses, the one that names a player or team of this match is used. The reading voice belongs to the phone or browser too: `speaker.ts` takes the best English one it has, and a button in Ask changes it. The mic shows only in browsers that can listen, such as Chrome, Edge and Safari.
 
 **Moderation** (`ai/moderation.ts`) checks every chat message before anyone sees it.
 

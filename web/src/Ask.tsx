@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { api } from './auth';
+import { nextVoice, useVoiceName } from './speaker';
 import { canListen, useVoice, type Voice } from './voice';
 
 export interface Message { id: number; mine?: boolean; text: string; failed?: boolean }
@@ -29,12 +30,13 @@ function Reply({ text }: { text: string }) {
 }
 
 export function Ask({ messages, ask }: Pick<ReturnType<typeof useAsk>, 'messages' | 'ask'>) {
-  const end = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null), voiceName = useVoiceName();
   useEffect(() => { if (messages.length) end.current?.scrollIntoView({ block: 'end' }); }, [messages]);
   return (
     <>
       <h1>Ask the match</h1><p className="lead">Answers come only from this match's data.</p>
       <div className="sugg">{IDEAS.map((q) => <button key={q} onClick={() => ask(q)}>{q}</button>)}</div>
+      {canListen && voiceName && <button className="more" onClick={nextVoice} aria-label={`${voiceName}. Change voice`}>{voiceName}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>}
       <ul className="msgs" aria-live="polite">
         {messages.map((m) => <li key={m.id} className={`msg ${m.mine ? 'mine' : ''} ${m.failed ? 'blocked' : ''}`}><div className="bub">{m.mine ? m.text : <Reply text={m.text} />}</div></li>)}
       </ul>

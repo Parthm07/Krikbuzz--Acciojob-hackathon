@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { hush, speak } from './speaker.ts';
 
 /**
- * Voice "Ask the match". The browser turns speech into text and reads the answer aloud, so our server only ever gets the text,
+ * Voice "Ask the match". The browser turns speech into text and reads the answer aloud (speaker.ts), so our server only ever gets the text,
  * exactly as if it had been typed. No AI limit is used for this, and a browser without speech simply has no mic button.
  */
 const LANGUAGE = 'en-IN';   // Indian English also writes Hinglish in English letters, which Ask understands
@@ -48,19 +49,16 @@ export function useVoice(names: string[], ask: (question: string) => Promise<str
     turn.current++;
     mic.current?.abort();
     mic.current = null;
-    window.speechSynthesis?.cancel();
+    hush();
     setState('idle');
     setHeard('');
   };
   useEffect(() => stop, []);   // leaving Ask turns the mic and the voice off
 
   const say = (text: string, mine: number) => {
-    if (!window.speechSynthesis || mine !== turn.current) return;
-    const words = new SpeechSynthesisUtterance(spoken(text));
-    words.lang = LANGUAGE;
-    words.onend = words.onerror = () => { if (mine === turn.current) setState('idle'); };
+    if (mine !== turn.current) return;
     setState('speaking');
-    speechSynthesis.speak(words);
+    speak(spoken(text), () => { if (mine === turn.current) setState('idle'); });
   };
 
   const listen = () => {
