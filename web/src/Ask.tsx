@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { api } from './auth';
 
 export interface Message { id: number; mine?: boolean; text: string; failed?: boolean }
@@ -40,12 +41,25 @@ export function Ask({ messages, ask }: Pick<ReturnType<typeof useAsk>, 'messages
   );
 }
 
-export function Composer({ placeholder, send }: { placeholder: string; send: (text: string) => void }) {
-  const [text, setText] = useState('');
+/** The box for writing a message. With `emojis` it also has a button that opens them. */
+export function Composer({ placeholder, send, emojis }: { placeholder: string; send: (text: string) => void; emojis?: string[] }) {
+  const [text, setText] = useState(''), [picking, setPicking] = useState(false), input = useRef<HTMLInputElement>(null);
+  const add = (emoji: string) => {
+    const { selectionStart, selectionEnd } = input.current!, at = selectionStart ?? text.length, next = text.slice(0, at) + emoji + text.slice(selectionEnd ?? at);
+    if (next.length > 200) return;
+    flushSync(() => setText(next));
+    input.current!.setSelectionRange(at + emoji.length, at + emoji.length);
+  };
   return (
-    <form className="composer" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { send(text.trim()); setText(''); } }}>
-      <div className="box"><input style={{ paddingLeft: 16 }} aria-label={placeholder} placeholder={placeholder} maxLength={200} enterKeyHint="send" value={text} onChange={(e) => setText(e.target.value)} /></div>
+    <>
+    <form className="composer" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { send(text.trim()); setText(''); setPicking(false); } }}>
+      <div className="box">
+        {emojis && <button type="button" className="smile" aria-label="Emojis" aria-expanded={picking} onClick={() => setPicking(!picking)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" /><path d="M8 14.2a4.600 4.600 0 0 0 8 0M9 9.500v.1M15 9.500v.1" /></svg></button>}
+        <input ref={input} style={emojis ? undefined : { paddingLeft: 16 }} aria-label={placeholder} placeholder={placeholder} maxLength={200} enterKeyHint="send" value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
       <button className="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5 21.5 12 3 3.5 3 10l11 2-11 2z" /></svg></button>
     </form>
+    {picking && <div className="emojis" role="group" aria-label="Emojis">{emojis!.map((e) => <button key={e} type="button" onClick={() => add(e)}>{e}</button>)}</div>}
+    </>
   );
 }

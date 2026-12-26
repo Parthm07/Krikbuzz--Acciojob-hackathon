@@ -262,7 +262,9 @@ nav .open:after{content:"";position:absolute;top:8px;left:calc(50% + 9px);width:
 .msg.blocked .bub{background:var(--redtint);color:var(--red)}
 .msg .src{font-size:12.5px;color:var(--muted);margin-top:4px}
 .msg.blocked .src{color:var(--red)}
-.sys{align-self:center;text-align:center;font-size:13px;color:var(--muted)}
+.msg.mine .src{text-align:right}
+.msg.sending{opacity:.65}
+.msg .src button{font-weight:650;text-decoration:underline;padding:6px 0 6px 4px}
 .sugg{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .sugg button{font-size:14px;padding:9px 13px;border-radius:12px;border:1px solid var(--line)}
 .composer{flex:none;display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
@@ -276,7 +278,6 @@ nav .open:after{content:"";position:absolute;top:8px;left:calc(50% + 9px);width:
 .composer .box input:focus{background:none}
 .smile{width:46px;height:46px;flex:none;display:grid;place-items:center;color:var(--muted);border-radius:50%}
 .smile[aria-expanded=true]{color:var(--accent)}
-.smile[hidden]+label+input{padding-left:16px!important}
 .smile svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .send{width:48px;height:48px;flex:none;border-radius:50%;background:var(--accent);display:grid;place-items:center}
 .send svg{width:22px;height:22px;fill:#fff;margin-left:3px}

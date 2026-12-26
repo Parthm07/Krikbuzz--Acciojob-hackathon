@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import type { Innings } from '../../server/src/scorer.ts';
 import { Ask, Composer, useAsk } from './Ask';
 import { checkSession, useUser } from './auth';
+import { Chat, EMOJIS, useChat } from './Chat';
 import { Feed, type LiveBall, type State } from './feed';
 import { overs, plural, shortTeam, sum } from './format';
 import { Chip, Live } from './Live';
@@ -95,10 +96,10 @@ export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
   const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false), [full, openCard, closeCard] = useScorecard();
   const user = useUser(), [sheet, setSheet] = useState<Tab | 'account' | null>(null);   // the sign in sheet remembers which tab was wanted
-  const predictions = usePredictions(user, state), { result, closeResult } = predictions;
+  const chat = useChat(feed, user, state), predictions = usePredictions(user, state), { result, closeResult } = predictions;
   useEffect(() => { feed.start(); checkSession(); return () => feed.stop(); }, []);
   useEffect(() => { if (!user) { setTab('live'); setSheet(null); asking.clear(); } }, [user?.id]);
-  useEffect(() => { main.current?.scrollTo(0, 0); }, [tab, full]);
+  useEffect(() => { main.current?.scrollTo(0, tab === 'chat' ? main.current.scrollHeight : 0); }, [tab, full]);
   const now = match?.innings.at(-1);
   const card = tab === 'live' && full && status !== 'error' && match, go = (to: Tab) => { closeCard(); setTab(to); };
   const open = (to: Tab) => (to === 'live' || user ? go(to) : setSheet(to));
@@ -125,11 +126,12 @@ export function App() {
             : tab === 'ask' ? <Ask {...asking} />
             : tab === 'predict' ? <Predict p={predictions} state={state} />
             : tab === 'ranks' ? <Ranks p={predictions} myId={user?.id ?? ''} />
-            : <div className="soon"><h1>{TABS[tab][0]}</h1><p className="lead">Coming soon.</p></div>}
+            : <Chat {...chat} myId={user?.id ?? ''} />}
         </section>
       </main>
       {tab === 'live' && <Alerts state={state} />}
       {tab === 'ask' && <Composer placeholder="Ask a question" send={asking.ask} />}
+      {tab === 'chat' && <Composer placeholder="Message" send={chat.send} emojis={EMOJIS} />}
       <nav aria-label="Main">
         {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} className={t === 'predict' && user && predictions.open ? 'open' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
       </nav>

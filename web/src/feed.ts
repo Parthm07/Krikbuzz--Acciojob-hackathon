@@ -1,5 +1,6 @@
 import type { Style } from '../../server/src/ai/styles.ts';
 import type { Intro } from '../../server/src/conditions.ts';
+import type { ChatMessage } from '../../server/src/chat.ts';
 import type { TableNews } from '../../server/src/predictions.ts';
 import type { Wrap } from '../../server/src/wrap.ts';
 import { matchOver, newMatch, play, type Ball, type Match } from '../../server/src/scorer.ts';   // the same scoring rules as the server
@@ -18,6 +19,7 @@ export interface State {
   away: [number, number][];        // the first and last seq of each time the phone was away
   missed: { balls: LiveBall[]; long: boolean } | null;   // what came back after the last disconnect
   news: TableNews | null;          // the newest leaderboard the server sent
+  chat: ChatMessage[];             // oldest first
   updatedAt: number;
 }
 
@@ -35,7 +37,7 @@ const paceFor = (n: number) => Math.min(SLOWEST, CATCH_UP * BALL_MS / (n * BALL_
 
 /** Keeps the live match on this phone. It loads the scorecard once, then applies each ball as it arrives. */
 export class Feed {
-  state: State = { status: 'loading', match: null, intro: null, lastWrap: null, balls: [], arrived: null, reviewing: false, marks: {}, away: [], missed: null, news: null, updatedAt: 0 };
+  state: State = { status: 'loading', match: null, intro: null, lastWrap: null, balls: [], arrived: null, reviewing: false, marks: {}, away: [], missed: null, news: null, chat: [], updatedAt: 0 };
   #listeners = new Set<() => void>();
   #ws: WebSocket | null = null;
   #queue: LiveBall[] = [];
@@ -121,8 +123,9 @@ export class Feed {
     };
     ws.onmessage = (e) => {
       this.#heard = Date.now();
-      const ball = JSON.parse(String(e.data)) as LiveBall | TableNews;
+      const ball = JSON.parse(String(e.data)) as LiveBall | TableNews | ChatMessage;
       if (ball.type === 'leaderboard') { this.#set({ news: ball }); return; }
+      if (ball.type === 'chat') { this.addChat([ball]); return; }
       if (ball.type !== 'ball' || ball.seq <= this.#lastQueued) return;   // never show a ball twice
       this.#lastQueued = ball.seq;
       this.#queue.push(ball);
@@ -130,6 +133,12 @@ export class Feed {
     };
     ws.onclose = () => { if (session === this.#session) this.#lost(); };
   }
+
+  /** The same message can come twice, from the API and over WebSocket. */
+  addChat = (messages: ChatMessage[]) => {
+    const all = new Map([...this.state.chat, ...messages].map((m) => [m.id, m]));
+    this.#set({ chat: [...all.values()].sort((a, b) => a.id - b.id).slice(-200) });
+  };
 
   /** Shows the waiting balls one at a time. */
   async #run() {

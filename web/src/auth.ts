@@ -14,7 +14,7 @@ function save(next: Session | null) {
   listeners.forEach((l) => l());
 }
 
-/** Calls the server with the token. A problem is thrown as an Error whose message can be shown to the fan. */
+/** Calls the server with the token. A problem is thrown as an Error whose message can be shown to the fan. status is the answer's code, or none without an answer. */
 export async function api<T>(path: string, body?: object, wait = 15_000): Promise<T> {
   const used = session?.token;
   let res: Response, answer: { error?: string };
@@ -26,7 +26,7 @@ export async function api<T>(path: string, body?: object, wait = 15_000): Promis
     answer = res.status === 204 ? {} : await res.json() as typeof answer;
   } catch { throw new Error('Could not reach the server. Please try again.'); }
   if (res.status === 401 && used && session?.token === used) save(null);   // the token has expired
-  if (!res.ok) throw new Error(answer.error ?? 'Something went wrong. Please try again.');
+  if (!res.ok) throw Object.assign(new Error(answer.error ?? 'Something went wrong. Please try again.'), { status: res.status });
   return answer as T;
 }
 

@@ -79,11 +79,12 @@ Guardrails: predictions and abuse are refused before the AI is asked. A sentence
 
 "Best player" goes by points: runs, 1 per four, 2 per six, 25 per wicket and 10 per catch.
 
-**Moderation** (`ai/moderation.ts`) will be used by chat.
+**Moderation** (`ai/moderation.ts`) checks every chat message before anyone sees it.
 
 - A word list blocks clear abuse in English and Hinglish at once, including spellings like `f.u.c.k`.
 - The AI judges the rest. Only the message is sent, never the name.
 - If no AI can be reached, the word list decides alone, so chat keeps working.
+- The word list also checks names at sign up, because everyone sees them.
 
 ## Accounts
 
@@ -115,6 +116,17 @@ Send the token as `Authorization: Bearer <token>`.
 - **Scoring** (`predictions.ts`) runs when an over ends, as one statement that gives points to every ended over without any. It is safe to repeat, so a restart loses nothing. 10 for the right bucket, 3 for the one beside it. An over cut short counts as it stands, and one that is never bowled gives nothing.
 - **Leaderboard:** each match has its own. The new table is sent to every fan over WebSocket as `"type": "leaderboard"`. The last match's table stays until the first over of the new one is scored.
 
+## Chat
+
+| Route | Does |
+|---|---|
+| `POST /api/matches/:id/chat` `{text}` | sends a message. 201, 422 when it is blocked, 429 when sent too fast |
+| `GET /api/matches/:id/chat` | the newest 50 messages |
+
+- **Order of the checks** (`chat.ts`): signed in, a real message of up to 500 characters, the limit, then moderation. Only then is it saved, and only a saved message is sent out.
+- **Live:** every fan gets it over WebSocket as `"type": "chat"`, on other servers through Redis. After a reconnect the app reads the newest messages again, so none is missing.
+- **Limit:** 5 messages in 10 seconds for each fan. Blocked messages count, so nobody can use up the free AI limit. The database counts too, so using two servers does not double it.
+
 ## Live updates
 
 | Route | Gives |
@@ -122,7 +134,7 @@ Send the token as `Authorization: Bearer <token>`.
 | `GET /api/matches` | all matches |
 | `GET /api/matches/:id` | the full scorecard now (every batter, bowler and fall of wicket), its `seq`, and the last 24 balls. The app then reads the earlier overs of the match, which it shows as one line each |
 | `GET /api/matches/:id/balls?since=<seq>` | every stored ball after `seq` |
-| `/ws?matchId=<id>&since=<seq>` | every ball after `seq`, then live balls as they happen, and the leaderboard after each scored over |
+| `/ws?matchId=<id>&since=<seq>` | every ball after `seq`, then live balls as they happen, chat messages, and the leaderboard after each scored over |
 
 - **New fan:** opens the scorecard, then connects with its `seq`. Without `since`, the feed starts from the next live ball.
 - **Reconnecting fan:** sends the last `seq` they saw. The server sends the missed balls in batches, and adds the fan to the live list in the same step as the last batch, so no ball is lost or repeated (`server/src/hub.ts`).
@@ -131,6 +143,6 @@ Send the token as `Authorization: Bearer <token>`.
 
 ## Status
 
-Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions and the live leaderboard.
-Next: chat, Google sign in and deployment.
+Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions and the live leaderboard, and match chat.
+Next: deployment and Google sign in.
 The mockup plays one match from the real engine in the browser. It does not use the server yet.
