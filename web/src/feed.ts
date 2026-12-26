@@ -35,6 +35,9 @@ const SILENT_MS = 10_000;   // no ball for this long means the connection is dea
 const CATCH_UP = 15_000, SLOWEST = 1500, SUMMARY_FROM = 18;   // 18 legal balls = 3 overs
 const paceFor = (n: number) => Math.min(SLOWEST, CATCH_UP * BALL_MS / (n * BALL_MS + CATCH_UP));
 
+/** How long to wait before connecting again. It doubles each time, and is random, so fans who were all cut off together do not all come back together. */
+export const retryIn = (tries: number, random = Math.random()) => Math.min(10_000, 1000 * 2 ** tries) * (0.5 + random);
+
 /** Keeps the live match on this phone. It loads the scorecard once, then applies each ball as it arrives. */
 export class Feed {
   state: State = { status: 'loading', match: null, intro: null, lastWrap: null, balls: [], arrived: null, reviewing: false, marks: {}, away: [], missed: null, news: null, chat: [], updatedAt: 0 };
@@ -193,7 +196,7 @@ export class Feed {
     this.#close();
     const last = this.state.balls[0], { marks } = this.state;
     this.#set({ status: 'offline', reviewing: false, missed: null, marks: last ? { ...marks, [last.seq]: `Connection lost at ${last.over - 1}.${last.ball}` } : marks });
-    if (!this.#off) this.#retry = window.setTimeout(this.reconnect, Math.min(10_000, 1000 * 2 ** this.#tries++));
+    if (!this.#off) this.#retry = window.setTimeout(this.reconnect, retryIn(this.#tries++));
   };
   #online = () => { if (!this.#off && this.state.status === 'offline') this.reconnect(); };
 
