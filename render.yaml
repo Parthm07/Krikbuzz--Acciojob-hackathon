@@ -1,0 +1,23 @@
+# The live link: one free server on Render. Secrets are typed into Render and never stored here.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: free
+    region: singapore          # the free region nearest to India
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/src/index.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 26.5.0
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL      # Supabase, session pooler
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

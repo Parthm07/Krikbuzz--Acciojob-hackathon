@@ -9,7 +9,10 @@
     "typecheck": "tsc",
     "admin": "node --env-file-if-exists=../.env scripts/admin.ts",
     "fans": "node scripts/fans.ts",
+    "check": "node scripts/check.ts",
     "library": "node --env-file-if-exists=../.env scripts/library.ts",
+    "live:library": "node --env-file=../.env.live scripts/library.ts upload",
+    "live:admin": "node --env-file=../.env.live scripts/admin.ts",
     "test": "node --env-file-if-exists=../.env --test \"test/*.test.ts\""
   },
   "dependencies": {

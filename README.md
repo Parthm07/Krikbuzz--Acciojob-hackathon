@@ -24,6 +24,7 @@ npm run dev:web      # http://localhost:5173, in a second terminal
 npm run typecheck
 npm test             # needs the database and Redis running
 npm run fans -w server -- http://localhost:3000 50 30   # 50 fans for 30 seconds, also works on a live link
+npm run check -w server -- http://localhost:3000         # every address in the problem statement, also on a live link
 ```
 
 Add a database change as a new numbered file in `server/migrations/`. Never edit one that has already run.
@@ -141,8 +142,23 @@ Send the token as `Authorization: Bearer <token>`.
 - **Several servers:** the one that bowls publishes each ball on Redis. A server that misses a message, or has no Redis, reads the database twice a second instead.
 - **Slow fans:** a connection with too much data waiting is dropped. The app reconnects and catches up.
 
+## Live link
+
+One free server on Render (`render.yaml`) serves the app, the API and the WebSocket. The database is Supabase.
+
+1. **Supabase:** make a project in Singapore. Copy the **Session pooler** address (port 5432). The match lock belongs to one connection, so the transaction pooler (port 6543) does not work.
+2. Put `DATABASE_URL=<that address>` in a new file `.env.live`. Git ignores it.
+3. `npm run live:library -w server` makes the tables and uploads the matches in `server/library/`.
+4. **Render:** New > Blueprint > this repository. It asks for `DATABASE_URL`, `GEMINI_API_KEY` and `GROQ_API_KEY`.
+5. Check it: `npm run check -w server -- https://<your-app>.onrender.com`
+6. For an admin: sign up in the app, then `npm run live:admin -w server -- name@example.com`
+
+- **Encrypted database link:** the server checks Supabase's own certificate (`server/certs/`).
+- **Staying awake:** Render's free plan stops a server that nobody calls for 15 minutes, so the server calls itself every 10.
+- **Limits per person** use the fan's own address, which Cloudflare, in front of Render, gives us.
+
 ## Status
 
 Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions and the live leaderboard, and match chat.
-Next: deployment and Google sign in.
+Ready to deploy, not live yet. Next: the live link and Google sign in.
 The mockup plays one match from the real engine in the browser. It does not use the server yet.
