@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Innings } from '../../server/src/scorer.ts';
-import { Ask, Composer, useAsk } from './Ask';
+import { Ask, AskBox, Composer, useAsk } from './Ask';
 import { checkSession, useUser } from './auth';
 import { Chat, EMOJIS, useChat } from './Chat';
 import { Feed, type LiveBall, type State } from './feed';
@@ -132,7 +132,7 @@ export function App() {
         </section>
       </main>
       {tab === 'live' && <Alerts state={state} />}
-      {tab === 'ask' && <Composer placeholder="Ask a question" send={asking.ask} />}
+      {tab === 'ask' && <AskBox ask={asking.ask} names={(match?.innings ?? []).flatMap((i) => [...[...i.batters, ...i.bowlers].map((p) => p.name.split(' ').at(-1)!), ...i.battingTeam.split(' '), ...i.bowlingTeam.split(' ')])} />}
       {tab === 'chat' && <Composer placeholder="Message" send={chat.send} emojis={EMOJIS} />}
       <nav aria-label="Main">
         {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} className={t === 'predict' && user && predictions.open ? 'open' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
