@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { after, before, beforeEach, test } from 'node:test';
+import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import { buildApp } from '../src/app.ts';
@@ -20,6 +20,9 @@ before(async () => {
   await pool.query("INSERT INTO matches (id, name, team_a, team_b) VALUES ($1, 't', 'A', 'B') ON CONFLICT DO NOTHING", [ID]);
 });
 beforeEach(clear);
+// A test that fails half way leaves its match and servers running, and the run would never end.
+const running = new Set<() => Promise<unknown>>();
+afterEach(async () => { for (const stop of running) await stop(); running.clear(); });
 after(async () => {
   await clear();
   await pool.query('DELETE FROM matches WHERE id = $1', [ID]);
@@ -42,14 +45,15 @@ async function server(bus: Bus = noBus) {
   const sockets = attachWebSockets(app.server, hubs, fail);
   await app.listen({ port: 0, host: '127.0.0.1' });
   const host = `127.0.0.1:${(app.server.address() as AddressInfo).port}`;
-  return {
-    hub, host,
-    get: (path: string) => fetch(`http://${host}${path}`),
-    close: async () => { hub.stop(); sockets.close(); await app.close(); bus.close(); },
-  };
+  const close = async () => { if (!running.delete(close)) return; hub.stop(); sockets.close(); await app.close(); bus.close(); };
+  running.add(close);
+  return { hub, host, get: (path: string) => fetch(`http://${host}${path}`), close };
 }
-const bowl = (ballMs: number, ...tell: ((b: SavedBall) => void)[]) =>
-  startEngine({ matchId: ID, ballMs, library: async () => [], onBall: (b) => tell.forEach((t) => t(b)), onError: fail });
+const bowl = (ballMs: number, ...tell: ((b: SavedBall) => void)[]) => {
+  const engine = startEngine({ matchId: ID, ballMs, library: async () => [], onBall: (b) => tell.forEach((t) => t(b)), onError: fail });
+  running.add(engine.stop);
+  return engine;
+};
 
 async function fan(host: string, since?: number) {
   const ws = new WebSocket(`ws://${host}/ws?matchId=${ID}${since === undefined ? '' : `&since=${since}`}`);
