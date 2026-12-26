@@ -186,7 +186,7 @@ test('AI writes fresh lines for the 60% of balls that matter most, also across t
   const ends = a.balls.filter((b, i) => a.balls[i + 1] && a.balls[i + 1]!.run !== b.run);
   assert.ok(ends.length && ends.every((b) => b.wrap?.text.endsWith('Enjoy the wrap.')));
   assert.equal(a.balls.filter((b) => b.wrap).length, ends.length);
-  assert.ok(ai.calls < a.balls.length / 25);   // free limits count requests
+  assert.ok(ai.calls <= 2 * Math.ceil(a.balls.length / 50) + 2 * a.balls.at(-1)!.run, `${ai.calls} requests for ${a.balls.length} balls`);   // two for every 50 balls, and an opening and a wrap for each match
   checkSequence(await saved());
 });
 
