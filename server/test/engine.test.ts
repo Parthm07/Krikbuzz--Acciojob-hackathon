@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { brief } from '../src/ai/commentary.ts';
-import { liveCommentary } from '../src/ai/live.ts';
+import { liveCommentary, weight } from '../src/ai/live.ts';
 import { AiUnavailable, type Ask, type Request } from '../src/ai/llm.ts';
 import { type SavedBall } from '../src/balls.ts';
 import { pool } from '../src/db.ts';
 import { startEngine, type Planned } from '../src/engine.ts';
-import { savedLibrary, type Library, type LibraryBall } from '../src/library.ts';
+import { keepLines, savedLibrary, type Library, type LibraryBall } from '../src/library.ts';
 import { migrate } from '../src/migrate.ts';
 import { matchOver, newMatch, play } from '../src/scorer.ts';
 import { randomOutcome } from '../src/simulator.ts';
@@ -166,14 +166,17 @@ const fakeAi = () => {
   return ask;
 };
 
-test('AI writes fresh lines for coming balls, also across the end of a match', async () => {
-  const errors: unknown[] = [], ai = fakeAi();
-  const a = run(1, { library, onUpcoming: liveCommentary(ai, () => true, (e) => errors.push(e)) });
+test('AI writes fresh lines for the 60% of balls that matter most, also across the end of a match', async () => {
+  const errors: unknown[] = [], ai = fakeAi(), written: Planned[] = [];
+  const a = run(1, { library, onUpcoming: liveCommentary(ai, () => true, (e) => errors.push(e), (lines) => written.push(...lines)) });
   await until(() => (a.balls.at(-1)?.run ?? 0) >= 2 && a.balls.at(-1)!.over >= 2);
   await a.stop();
   assert.deepEqual([...errors, ...a.errors], []);
-  const later = a.balls.slice(60);
-  assert.ok(later.filter((b) => /^(A: )?Now /.test(b.commentary)).length > later.length * 0.9);
+  const later = a.balls.slice(60), fresh = later.filter((b) => /^(A: )?Now /.test(b.commentary)), share = fresh.length / later.length;
+  assert.ok(share > 0.5 && share < 0.7, `AI wrote ${share}`);
+  const big = later.filter((b) => b.wicket || b.runsBat >= 4 || b.review);
+  assert.ok(big.filter((b) => fresh.includes(b)).length > big.length * 0.9);
+  assert.ok(written.length && written.every((b) => b.index === null || matches[(b.ball.run - 1) % 2]![b.index]!.detail === b.ball.detail));   // each knows its place in the library
   // Only the first ball of a match has an intro. The first match started too soon for the AI, so it has the plain one.
   const intros = (await pool.query<{ innings: number; over: number; ball: number; text: string }>("SELECT innings, over, ball, intro->>'text' AS text FROM balls WHERE match_id = $1 AND intro IS NOT NULL ORDER BY seq", [ID])).rows;
   assert.equal(intros.length, a.balls.at(-1)!.run);
@@ -183,7 +186,7 @@ test('AI writes fresh lines for coming balls, also across the end of a match', a
   const ends = a.balls.filter((b, i) => a.balls[i + 1] && a.balls[i + 1]!.run !== b.run);
   assert.ok(ends.length && ends.every((b) => b.wrap?.text.endsWith('Enjoy the wrap.')));
   assert.equal(a.balls.filter((b) => b.wrap).length, ends.length);
-  assert.ok(ai.calls < a.balls.length / 15);   // free limits count requests
+  assert.ok(ai.calls < a.balls.length / 25);   // free limits count requests
   checkSequence(await saved());
 });
 
@@ -200,6 +203,39 @@ test('the match never waits for AI: slow, failing or not needed, it uses the sav
   }
   assert.equal(errors.length, 1);   // it failed once, then paused instead of asking after every ball
   assert.equal(ai.calls, 0);        // nobody watching, nothing asked
+});
+
+test('of two equal balls, the one whose saved line can still get better is written', () => {
+  const { ball } = play(newMatch(1), { ...matches[0]![0]!, runsBat: 0, extra: null, wicket: null, review: null });
+  const story = { mood: 'building', facts: '', meaning: '', words: '' } as const;
+  assert.ok(weight({ ball, story, improved: false }) > weight({ ball, story, improved: true }));
+  assert.ok(weight({ ball: { ...ball, runsBat: 6 }, story, improved: true }) > weight({ ball, story, improved: false }));
+});
+
+test('lines written live are saved in the library and used, with their style, when the match is played again', async () => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM library');
+    for (const id of [1, 2]) await client.query('INSERT INTO library VALUES ($1, $2)', [id, JSON.stringify(matches[id - 1])]);
+    // keepLines has a transaction of its own. Here it runs inside this one, which is undone below.
+    const inside = { query: (sql: string, values?: unknown[]) => (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql) ? null : client.query(sql, values)), release: () => {} };
+    const db = { connect: async () => inside } as unknown as typeof pool;
+    const line = (run: number, index: number | null, from: LibraryBall) => ({ index, ball: { ...play(newMatch(run), from).ball, run }, commentary: 'A: New line. B: Yes.', headline: 'New', style: 'voices' as const });
+    await keepLines(db, [line(3, 0, matches[0]![0]!), line(2, 0, matches[0]![0]!), line(1, null, matches[0]![1]!)]);   // match 3 is library match 1 again
+    const [first, second] = [await savedLibrary(client, 1), await savedLibrary(client, 2)];
+    assert.deepEqual(first[0], { ...matches[0]![0]!, commentary: 'A: New line. B: Yes.', headline: 'New', style: 'voices' });
+    assert.deepEqual(first.slice(1), matches[0]!.slice(1));
+    assert.deepEqual(second, matches[1]);   // that line was about another ball, so it is not kept
+    await clear();
+    const a = run(1, { library: async () => [...first] });
+    await until(() => a.balls.length >= 2);
+    await a.stop();
+    assert.deepEqual([a.balls[0]!.commentary, a.balls[0]!.headline, a.balls[0]!.style], ['A: New line. B: Yes.', 'New', 'voices']);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
 });
 
 test('library matches come from the database in turn, and an odd one out is not used', async () => {

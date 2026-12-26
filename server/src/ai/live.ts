@@ -4,26 +4,40 @@ import type { Ask } from './llm.ts';
 import { writeWrap } from './wrap.ts';
 
 const SOON = 4;        // balls about to be bowled. The AI could not answer in time
-const AHEAD = 48;      // two minutes of play
-const BATCH = 30;      // one request writes this many lines, because free limits count requests
+const AHEAD = 68;      // almost three minutes of play
+const GROUP = 50;      // of this many balls in a row...
+const BATCH = 30;      // ...the AI writes the 30 that matter most (60%), all in one request, because free limits count requests
 const TRIES = 3;
 const PAUSE_MS = 30_000;
 
+/** How much a ball deserves a fresh line. Most other balls are plain dots and singles, which have a saved one. */
+export function weight({ ball, story, improved }: Pick<Planned, 'ball' | 'story' | 'improved'>): number {
+  let w = 0;
+  if (ball.wicket || ball.review || ball.runsBat >= 4) w += 4;
+  if (ball.ball === 6 && !ball.extra) w += 2;                               // the end of an over
+  if (['last over', 'tense', 'desperate'].includes(story.mood)) w += 2;     // a close finish
+  if (story.facts) w += 1;                                                  // it means something for the match
+  return improved ? w : w + 0.5;                                            // of two equal balls, the one whose saved line can still get better
+}
+
 /**
  * Has the AI write commentary during the match, its wrap, and the opening of the next one, a minute or two before each ball is bowled.
- * The match never waits for it: a ball whose line is not ready uses its saved line.
+ * It writes for the 60% of balls that matter most. The others use their saved line, and so does a ball whose line is not ready, because the match never waits.
  * Call the result after every ball with the balls still to come.
  */
-export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: unknown) => void, onWritten: (lines: number, balls: number) => void = () => {}) {
-  const tries = new WeakMap<Planned, number>(), stories = new WeakMap<object, number>(), fresh = new WeakSet<Planned>();
+export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: unknown) => void, onWritten: (written: Planned[], asked: number) => void = () => {}) {
+  const tries = new WeakMap<Planned, number>(), stories = new WeakMap<object, number>(), settled = new WeakSet<Planned>();   // settled: no line needed any more
   let busy = false, resumeAt = 0;
 
   return async (upcoming: Planned[]) => {
     if (busy || Date.now() < resumeAt || !watched()) return;
     // An opening or a wrap that still needs its words.
     const story = upcoming.slice(SOON).flatMap((b) => [b.intro, b.wrap]).find((s) => s && !s.text && (stories.get(s) ?? 0) < TRIES);
-    const todo = upcoming.slice(SOON, AHEAD).filter((b) => !fresh.has(b) && (tries.get(b) ?? 0) < TRIES).slice(0, BATCH);
-    if (!story && todo.length < BATCH) return;   // wait until a request is worth making
+    const waiting = upcoming.slice(SOON, AHEAD).filter((b) => !settled.has(b)), again = waiting.filter((b) => tries.has(b));   // again: their line was rejected
+    const group = waiting.filter((b) => !tries.has(b)).slice(0, GROUP);
+    if (!story && group.length < GROUP) return;   // wait until a request is worth making
+    const best = group.toSorted((a, b) => weight(b) - weight(a)).slice(0, BATCH - again.length);
+    const todo = waiting.filter((b) => again.includes(b) || best.includes(b));   // in the order they are bowled
     busy = true;
     try {
       if (story) {
@@ -32,14 +46,15 @@ export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: 
         return;   // the lines are written after the next ball
       }
       const lines = await writeCommentary(ask, todo, 2, undefined, 30_000);   // rejected lines are asked for once more right away
+      for (const ball of group) if (!best.includes(ball)) settled.add(ball);
       todo.forEach((ball, i) => {
         tries.set(ball, (tries.get(ball) ?? 0) + 1);   // a rejected line is asked for again with the next batch
+        if (lines[i] || tries.get(ball)! >= TRIES) settled.add(ball);
         if (!lines[i]) return;
         ball.commentary = lines[i].text;
         ball.headline = lines[i].headline;
-        fresh.add(ball);
       });
-      onWritten(lines.filter(Boolean).length, todo.length);
+      onWritten(todo.filter((_, i) => lines[i]), todo.length);
     } catch (err) {
       resumeAt = Date.now() + PAUSE_MS;
       onError(err);

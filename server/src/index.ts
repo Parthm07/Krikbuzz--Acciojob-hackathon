@@ -5,6 +5,7 @@ import { noBus, redisBus } from './bus.ts';
 import { pool } from './db.ts';
 import { startEngine } from './engine.ts';
 import { Hub } from './hub.ts';
+import { keepLines } from './library.ts';
 import { migrate } from './migrate.ts';
 import { overEnds } from './over-rules.ts';
 import { scorePredictions, tableNews } from './predictions.ts';
@@ -41,7 +42,10 @@ const engine = startEngine({
     bus.publish('demo', ball);     // fans on the others
     if (overEnds(ball)) endOver(ball.run).catch(onError);
   },
-  onUpcoming: liveCommentary(writer, () => demo.watched(), onError, (lines, balls) => app.log.info(`AI wrote ${lines} of ${balls} commentary lines`)),
+  onUpcoming: liveCommentary(writer, () => demo.watched(), onError, (written, asked) => {
+    app.log.info(`AI wrote ${written.length} of ${asked} commentary lines`);
+    keepLines(pool, written).catch(onError);   // for the next time this match is played
+  }),
   onError,
 });
 
