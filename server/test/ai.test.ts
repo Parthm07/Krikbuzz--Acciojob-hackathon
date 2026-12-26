@@ -3,11 +3,12 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { answer, planProblem, REFUSAL } from '../src/ai/ask.ts';
-import { brief, describe, describeConditions, openingProblem, problemWith, reword, shout, withoutSpeed, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
+import { brief, describe, describeConditions, isReport, openingProblem, problemWith, reword, shout, withoutSpeed, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
 import { AiUnavailable, createAsk, type Ask } from '../src/ai/llm.ts';
 import { moderate } from '../src/ai/moderation.ts';
 import { runQuery } from '../src/ai/query.ts';
 import { describeWrap, wrapOf, wrapProblem, writeWrap, type WrapFacts } from '../src/ai/wrap.ts';
+import { factsOf, withFact } from '../src/ai/facts.ts';
 import { MOODS, tellStory } from '../src/ai/story.ts';
 import { pickStyle, STYLES, type Style } from '../src/ai/styles.ts';
 import { tables } from '../src/ai/tables.ts';
@@ -87,6 +88,54 @@ test('true AI lines pass and invented facts do not', () => {
   const caught = one({ wicket: 'caught' });
   assert.equal(wrong(caught, 'Short from Bala, Mehra pulls it in the air, and Pillai takes the catch at deep mid-wicket. Mehra is out, caught.'), null);
   assert.match(wrong(caught, 'Short from Bala, Mehra pulls it in the air towards deep mid-wicket, and Pillai fields it well there.') ?? '', /wicket missing/);
+});
+
+test('a no-ball is never told as no run, and boundaries by two batters are not given to one', () => {
+  const noBall = one({ extra: 'no_ball' });
+  assert.ok(!describe(noBall.ball, noBall.after).includes('No run'));
+  assert.match(wrong(noBall, 'A: Bala oversteps for a no-ball. B: And Mehra finds the fielder, so no runs added.')!, /an extra is a run/);
+  assert.equal(wrong(noBall, 'Bala oversteps for a no-ball. No run off the bat, but the extra counts.'), null);
+  const first = one({ runsBat: 4 }), second = one({ runsBat: 4 });
+  const same = tellStory(second.ball, second.after, [first.ball]), other = tellStory(second.ball, second.after, [{ ...first.ball, striker: 'A. Pillai' }]);
+  const line = 'Mehra pulls it for four. Back-to-back boundaries for the set batter.';
+  const check = (facts: string) => problemWith(line, second.ball, `${describe(second.ball, second.after)} ${facts}`);
+  assert.equal(check(same.facts), null);
+  assert.match(check(other.facts)!, /two batters/);
+});
+
+test('every added fact is right, and no two lines in a row get a small one', () => {
+  let balls: Ball[] = [], added = 0, n = 0;
+  const recent: string[] = [], kinds = new Set<string>();
+  for (let match = newMatch(1); n < 6000; n++) {
+    if (matchOver(match)) { match = newMatch(match.run + 1); balls = []; }
+    const next = play(match, randomOutcome(match));
+    match = next.match;
+    const facts = factsOf(next.ball, match, balls);
+    balls.push(next.ball);
+    // Counted again here from the balls alone, in the plainest way.
+    const all = balls.filter((b) => b.innings === next.ball.innings), team = all.reduce((t, b) => t + b.runsBat + b.extras, 0), legal = all.filter((b) => !b.extra).length;
+    const faced = all.filter((b) => b.striker === next.ball.striker), scored = faced.reduce((t, b) => t + b.runsBat, 0), target = balls.filter((b) => b.innings === 1).reduce((t, b) => t + b.runsBat + b.extras, 0) + 1;
+    for (const { kind, text } of facts) {
+      kinds.add(kind);
+      const numbers = text.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+      if (kind === 'need') assert.deepEqual(numbers, [target - team, 120 - legal], text);
+      if (kind === 'batter' || kind === 'slow') assert.deepEqual(numbers, [scored, faced.filter((b) => b.extra !== 'wide').length], text);
+      if (kind === 'target') assert.deepEqual(numbers, [team + 1], text);
+      if (kind === 'over') assert.ok(numbers.includes(all.filter((b) => b.over === next.ball.over).reduce((t, b) => t + b.runsBat + b.extras, 0)) || text.includes(`${team}/`), text);
+      if (kind === 'stand') assert.equal(numbers[0], all.slice(all.slice(0, -1).findLastIndex((b) => b.wicket) + 1).reduce((t, b) => t + b.runsBat + b.extras, 0), text);
+    }
+    const before = recent.at(-1), line = withFact('A line.', facts, recent), kind = recent.at(-1)!;
+    if (line !== 'A line.') { added++; assert.ok(!before || facts.some((f) => f.big && f.kind === kind)); }
+  }
+  assert.ok(added / n > 0.35 && added / n < 0.7, `${added / n}`);
+  assert.ok(kinds.size >= 14, [...kinds].join());
+  assert.equal(withFact('Bala needs help.', [{ kind: 'batter', big: true, text: 'Mehra has 34 off 22 now.' }], []), 'Bala needs help. Mehra has 34 off 22 now.');
+  assert.equal(withFact('Mehra moves to 34 off 22.', [{ kind: 'batter', big: true, text: 'Mehra has 34 off 22 now.' }], []), 'Mehra moves to 34 off 22.');
+});
+
+test('a line that reads like a report is not used', () => {
+  assert.ok(isReport('Pawar bowls a fast good length ball on the pads, and Raman plays a leg glance while Desai fields at square leg for 1 run.'));
+  assert.ok(!isReport('Raman glances it fine and they jog a single.'));
 });
 
 test('a line that fails is asked for again, and none is used if it keeps failing', async () => {

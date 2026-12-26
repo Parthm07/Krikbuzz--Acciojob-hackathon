@@ -38,6 +38,8 @@ export function describe(ball: Ball, after: Match): string {
   else if (ball.review) s.push(`It hits ${batter} on the pad. No run.`);
   else s.push(`It beats the bat of ${batter} and goes to wicketkeeper ${fielder}. No run.`);
 
+  if (ball.extra === 'no_ball' && !ball.runsBat && !ball.wicket) s[s.length - 1] = s.at(-1)!.replace('No run.', 'Nothing off the bat, but the no-ball itself is an extra for the batting side.');   // "no run" would be wrong
+
   if (ball.review === 'out') s.push('The DRS review says out.');
   if (ball.review === 'not_out') s.push('The DRS review says not out, because the ball was missing the stumps.');
   if (ball.wicket) s.push(`${batter} is out, ${ball.wicket}, for ${runs} off ${plural(balls, 'ball')}. The score is ${ball.totalRuns}/${ball.totalWickets}.`);
@@ -118,7 +120,7 @@ const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seven
 /** What is wrong with a line (the headline and the text together), or null when it only says what the description says. It may leave out small facts, but not say anything untrue. */
 export function problemWith(line: string, ball: Ball, truth: string, words = ''): string | null {
   // Harmless words that look like a shot, a length or the wickets.
-  let text = line.replace(/\bcuts? (it|this|that|the ball) off\b/gi, 'stops it').replace(/\b(down the pitch|out of this world|closing out|close this out|out of the deal|at this point|every single (?=ball|delivery|run)|(?:push\w*|runs?) hard (?=for)|out there|(?:time|overs|balls) (?:is |are )?run(?:s|ning)? out|driver's seat|pushing(?= (?:Mumbai|Chennai|the score)))\b/gi, '').replace(/\bfull (advantage|face|control|power)\b/gi, '$1').replace(/\bswings (and|but) misses\b/gi, 'misses');
+  let text = line.replace(/\bcuts? (it|this|that|the ball) off\b/gi, 'stops it').replace(/\b(down the pitch|out of this world|closing out|close this out|out of the deal|at this point|every single (?=ball|delivery|run)|(?:push\w*|runs?) hard (?=for)|out there|(?:time|overs|balls) (?:is |are )?run(?:s|ning)? out|driver's seat|pushing(?= (?:Mumbai|Chennai|the score)))\b/gi, '').replace(/\bfull (advantage|face|control|power)\b/gi, '$1').replace(/\bswings (and|but) misses\b/gi, 'misses').replace(/\bw[io]ns? (?=(?:this|that|the) (?:one|round|(?:\w+ )?(?:battle|duel))\b)/gi, 'takes ');
   if (ball.runsBat < 4) text = text.replace(/\b(needs?|wants?|find|finding|looking for) (a|the|that|another) boundary\b/gi, '$1 more');   // wishing for one is not claiming one
   if (truth.includes('beats the bat') || truth.includes('misses it')) text = text.replace(/\b(past|beats) (the|his|\w+'s) (outside |inside )?edge\b/gi, '$1');
   if (truth.includes('wicketkeeper')) text = text.replace(/\bbehind the stumps\b/gi, 'behind');
@@ -174,6 +176,9 @@ export function problemWith(line: string, ball: Ball, truth: string, words = '')
   // The result must be there, and no other result may be. Runs of a whole over are not the result.
   rest = rest.replace(/\b\w+ runs?(?: (?:have )?(?:come|coming|added|taken))? (?=(?:from|off|in) (?:it|this over|the over)|this over|already|added)|\b(?:by|of) \w+ runs?\b|\b\w+ dots?\b/g, ' ');
   const says = (re: RegExp) => re.test(rest);
+  if (ball.extra && (/\b(no|without|zero) (?:\w+ ){0,2}runs?\b(?! (?:off|from) the bat)|\bnothing (?:added|for the batting side)\b|\bdot ball\b/).test(low)) return 'an extra is a run';
+  // Boundaries by two batters must not be given to one of them.
+  if (facts.includes('for the team') && new RegExp(`\\b(?:back-to-back|in a row|consecutive|successive|another|again)\\b[^.!?]*\\bfor (?:him|${batter.toLowerCase()}|the (?:\\w+ )?(?:batter|batsman|man))\\b|\\b(?:he|${batter.toLowerCase()})\\b[^.!?]*\\b(?:back-to-back|in a row|again)\\b`).test(low)) return 'boundaries of two batters';
   if (says(/\bfours?\b/) !== (ball.runsBat === 4) && !(ball.runsBat === 4 && says(/\b(boundary|rope|fence)\b/))) return 'four';
   if (says(/\b(six|sixes|maximum)\b/) !== (ball.runsBat === 6)) return 'six';
   if (says(/\b(boundary|rope)\b/) && ball.runsBat < 4) return 'boundary';
@@ -192,6 +197,11 @@ export function problemWith(line: string, ball: Ball, truth: string, words = '')
   if (/\b(won|wins?|winning|victory)\b/.test(facts.includes('to win') ? rest.replace(/\b(to win|(closer to|towards?|until|near) (the|a|their) (\w+ )?(win|victory))\b/g, '') : rest) && !facts.includes('win the match')) return 'false win';
   return null;
 }
+
+/** A list of length, line, shot and fielder. All of it is true, and nobody enjoys reading it. */
+export const isReport = (line: string) => /\b(?:bowls|delivers|fires|sends down|sends|hurls)\b[^.!?]*\b(?:length|yorker|full|short)\b[^.!?]*\b(?:plays|fields?|fielding|hits|defends|pulls|drives|cuts|flicks)\b|\bplays an? [^.!?]*\b(?:while|and) \w+ (?:fields|is fielding)\b|\bresulting in\b|\b\w+ fields (?:it )?at\b/i.test(line);
+/** Remarks that fit any ball. One in a request is fine, but not one in every third line. */
+const WORN = [/score ?(?:board)? (?:moving|ticking)|board (?:moving|ticking)/i, /rotat\w+ the strike/i, /\bin (?:great|fine|good) touch\b/i, /\bmomentum\b/i, /\bsteady progress\b/i, /\bpressure (?:is )?(?:building|mounting)|pressure on\b/i, /\btight\b/i];
 
 const SYSTEM = `You write ball-by-ball commentary for a cricket app that people read on a phone, in simple English and the present tense. It must be quick to read and fun: catchy, lively, never a report.
 You get a true description of each ball. In brackets are the style to tell it in and the mood of the match. After the ball itself come one to three sentences about the match and what this ball means for it. For each ball write:
@@ -213,6 +223,10 @@ Rules:
 - Give the chase numbers only when they are given to you. The last match sentence is only a hint of the feeling: say it in a fresh way or leave it out.
 - Never give the speed of the ball. The app shows it.
 - Keep your words fresh. Never write a headline about the rope, such as "finds the rope" or "clears the rope", and use the word rope in at most one text out of four. Fours and sixes happen all the time, so tell each one in its own way.
+- Write like a fan with a sharp eye, never like a report. Never list the length, line, shot and fielder one after another, and never write "bowls a good length ball", "plays a pull while Rao fields" or "resulting in no run". Begin with what is most interesting, not with the bowler every time, and give each line its own shape.
+- No empty remarks that fit any ball, such as "keeping the scoreboard moving", "rotating the strike", "looking in great touch", "steady progress" or "keeping the pressure on". Say something about this very ball instead.
+- A wide or a no-ball always gives the batting side a run, so never say "no run" about one.
+- The app itself adds the batter's score, the runs needed and other figures after your text. Use a number only when it is the point of the line.
 - Do not use the words crowd, start, next ball or off the mark.
 - Say that the over ends only when you are told so. Only the text of the voices style has "A:" and "B:", never a headline.
 - No emojis, no style or mood names, no asterisks.
@@ -256,14 +270,15 @@ export async function writeCommentary(ask: Ask, items: Item[], tries = 4, onReje
       maxTokens: 110 * todo.length + 100,
       timeoutMs,
     });
+    const worn = new Set(WORN.filter((re) => all.some((x) => x.lines && re.test(x.lines.text))));
     const used = new Set(all.flatMap((x) => (x.lines ? [x.lines.headline.toLowerCase()] : [])));
     todo.forEach((x, k) => {
       const headline = clean(balls[k]?.headline ?? '').replace(/(?<!\.)\.$/, ''), text = clean(balls[k]?.text ?? '');
       const words = (s: string) => s.split(' ').length;
       const check = (head: string) => problemWith(`${head}${/[.!?]$/.test(head) ? '' : '.'} ${text}`, x.ball, x.truth, x.story.words);
-      const badText = words(text) < 6 || words(text) > 36 ? `length ${words(text)}` : /^A: .+ B: ./.test(text) !== (x.style === 'voices') ? 'voices' : null;
+      const badText = words(text) < 6 || words(text) > 36 ? `length ${words(text)}` : /^A: .+ B: ./.test(text) !== (x.style === 'voices') ? 'voices' : isReport(text) ? 'reads like a report' : WORN.some((re) => worn.has(re) && re.test(text)) ? 'worn out words' : null;
       const badHeadline = !/[a-z]/i.test(headline) || /\b[AB]: /.test(headline) || words(headline) > 10 ? 'headline length' : /\bropes?\b/i.test(headline) ? 'worn out headline' : used.has(headline.toLowerCase()) ? 'headline used twice' : check(headline);
-      if (!badText && !badHeadline) { x.lines = { headline, text }; used.add(headline.toLowerCase()); return; }
+      if (!badText && !badHeadline) { x.lines = { headline, text }; used.add(headline.toLowerCase()); for (const re of WORN) if (re.test(text)) worn.add(re); return; }
       onReject?.(badText ?? badHeadline!, `${headline} | ${text}`);
       const spare = shout(x.ball, used);
       if (!badText && !check(spare)) { x.lines = { headline: spare, text }; used.add(spare.toLowerCase()); }   // a good line is not thrown away for a bad headline

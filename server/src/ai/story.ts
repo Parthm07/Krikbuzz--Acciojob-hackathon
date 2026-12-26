@@ -48,6 +48,7 @@ export function tellStory(ball: Ball, after: Match, earlier: Ball[]): Story {
   const over = all.filter((b) => b.over === ball.over), last = ball.over === 20, ended = inningsOver(after);
   const chasing = ball.innings === 2, need = first.runs + 1 - now.runs, left = 120 - now.legalBalls, rate = need / left;   // runs needed off every ball
   const dots = streak(all, dot), hits = streak(all, boundary), quiet = before.length - 1 - before.findLastIndex(boundary);
+  const byBoth = hits >= 2 && all.at(-2)!.striker !== ball.striker;   // the last two boundaries came from different batters
   const lately = all.slice(-12).filter((b) => b.wicket).length;
 
   const mood: Mood = last ? 'last over'
@@ -69,8 +70,8 @@ export function tellStory(ball: Ball, after: Match, earlier: Ball[]): Story {
     chasing && !ended && (last || ball.ball === 6 || ((ball.over >= 15 || need <= 30) && (ball.ball === 3 || kindOf(ball) === 'wicket' || boundary(ball)))) && `${team} need ${need} more to win from ${plural(left, 'ball')}.`,
     ball.wicket !== null && lately >= 2 && `That is ${lately} wickets in the last ${plural(Math.min(all.length, 12), 'ball')}.`,
     ball.wicket !== null && partnership(all) >= 30 && `It ends a partnership of ${partnership(all)} runs.`,
-    boundary(ball) && hits === 2 && 'That is back-to-back boundaries.',
-    boundary(ball) && hits > 2 && `That is ${hits} boundaries in a row.`,
+    boundary(ball) && hits === 2 && (byBoth ? 'That is back-to-back boundaries for the team, one from each batter.' : `That is back-to-back boundaries for ${name}.`),
+    boundary(ball) && hits > 2 && `That is ${hits} boundaries in a row${byBoth ? ' for the team' : ''}.`,
     boundary(ball) && hits === 1 && quiet >= 10 && `It is the first boundary in ${quiet + 1} balls, so it eases the pressure.`,
     dots >= 3 && `That is ${dots} dot balls in a row, so the pressure is building.`,
     !ball.extra && ball.ball === 6 && !ended && `That is the end of over ${ball.over}, with ${plural(runs(over), 'run')} from it. ${team} are ${ball.totalRuns}/${ball.totalWickets}.`,
@@ -83,7 +84,7 @@ export function tellStory(ball: Ball, after: Match, earlier: Ball[]): Story {
   const words = [
     ball.over <= 6 && 'powerplay', ball.over >= 17 && 'death overs', last && 'last over final over', chasing && 'target required', ball.detail.position === 'wicketkeeper' && 'gloves',
     ['last over', 'tense', 'desperate', 'pressure'].includes(mood) && 'pressure', (ball.over <= 2 || ball.ball === 1) && 'start starts begins',
-    before.length && kindOf(before.at(-1)!) === kind && before.at(-1)!.runsBat === ball.runsBat && 'another', dots >= 2 && 'in a row back-to-back',
+    before.length && kindOf(before.at(-1)!) === kind && before.at(-1)!.runsBat === ball.runsBat && before.at(-1)!.striker === ball.striker && 'another', dots >= 2 && 'in a row back-to-back',
   ];
   return { mood, facts: facts.filter(Boolean).slice(0, 2).join(' '), meaning, words: words.filter(Boolean).join(' ') };
 }
