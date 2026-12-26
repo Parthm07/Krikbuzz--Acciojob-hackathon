@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Innings } from '../../server/src/scorer.ts';
-import { useAlerts } from './alerts';
+import { canInvite, inviteShown, useAlerts } from './alerts';
 import { Ask, AskBox, Composer, useAsk } from './Ask';
 import { checkSession, useUser } from './auth';
 import { Chat, EMOJIS, useChat } from './Chat';
@@ -92,13 +92,20 @@ const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () 
 
 export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
-  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false);
+  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false);
   const user = useUser(), [sheet, setSheet] = useState<Tab | 'account' | 'alerts' | null>(null);   // the sign in sheet remembers which tab was wanted
-  const alerts = useAlerts();
+  const alerts = useAlerts(), asking = useAsk(away, user?.id, match?.run);
   const chat = useChat(feed, user, state), predictions = usePredictions(user, state), { result, closeResult } = predictions;
   useEffect(() => { feed.start(); checkSession(); return () => feed.stop(); }, []);
-  useEffect(() => { if (!user) { setTab('live'); setSheet(null); asking.clear(); } }, [user?.id]);
+  useEffect(() => { if (!user) { setTab('live'); setSheet(null); } }, [user?.id]);
   useEffect(() => { main.current?.scrollTo(0, tab === 'chat' ? main.current.scrollHeight : 0); }, [tab]);
+  // Once per phone: offer the wicket alerts, when nothing else is on the screen. The browser itself may only ask after a tap.
+  const [invited, setInvited] = useState(false), quiet = status === 'live' && tab === 'live' && !sheet && !result && !state.missed;
+  useEffect(() => {
+    if (!quiet || !canInvite()) return;
+    const t = setTimeout(() => { inviteShown(); setInvited(true); }, 3000);
+    return () => clearTimeout(t);
+  }, [quiet]);
   const now = match?.innings.at(-1);
   const open = (to: Tab) => (to === 'live' || to === 'card' || user ? setTab(to) : setSheet(to));
   const covered = tab === 'live' && gone && Boolean(now);   // scrolled down on Live, the small score takes the place of the top bar
@@ -135,6 +142,13 @@ export function App() {
       <nav aria-label="Main">
         {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} className={t === 'predict' && user && predictions.open ? 'open' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
       </nav>
+      {invited && !alerts.on && (
+        <Sheet title="Never miss a wicket" lead="Get a notification for each wicket, even when the app is closed. They stop an hour after you last opened the app." close={() => setInvited(false)}>
+          <p className="err" role="alert" style={{ marginTop: 12 }}>{alerts.problem}</p>
+          <button className="btn main" disabled={alerts.busy} onClick={alerts.change}>{alerts.busy ? 'Please wait…' : 'Turn on'}</button>
+          <button className="btn line" style={{ marginTop: 10 }} onClick={() => setInvited(false)}>Not now</button>
+        </Sheet>
+      )}
       {sheet === 'alerts' && (
         <Sheet title="Wicket alerts" lead={alerts.on ? 'On. You get a notification for each wicket, for an hour after you last opened the app.' : 'Get a notification for each wicket, even when the app is closed. They stop an hour after you last opened the app.'} close={() => setSheet(null)}>
           <p className="err" role="alert" style={{ marginTop: 12 }}>{alerts.problem}</p>

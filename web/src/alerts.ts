@@ -8,6 +8,13 @@ const isIPhone = () => /iPhone|iPad/.test(navigator.userAgent);
 const wanted = () => { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } };
 const want = (on: boolean) => { try { if (on) localStorage.setItem(KEY, 'on'); else localStorage.removeItem(KEY); } catch { /* private mode */ } };
 
+const INVITED = 'alerts-invited';
+/** Only where it can work, and only a fan who was never asked. */
+export function canInvite() {
+  try { return ready() && Notification.permission === 'default' && !localStorage.getItem(INVITED); } catch { return false; }   // private mode would ask on every visit
+}
+export const inviteShown = () => { try { localStorage.setItem(INVITED, 'yes'); } catch { /* not asked at all in private mode */ } };
+
 /** The browser's own record of the alerts, if they are on. */
 async function current() {
   const worker = await navigator.serviceWorker.getRegistration();

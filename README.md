@@ -84,6 +84,8 @@ The library is not in Git, because it holds the results of matches that fans wil
 
 **The pitch and kinds of ball:** each pitch has its advice saved with it (`conditions.ts`), and code adds how that kind of ball has really done in this match. "How many yorkers and good length balls has Rao played?" is counted by code, without AI (`ai/ball-counts.ts`), but only when it understands every word. Otherwise the AI gets the question.
 
+Memory: the app keeps the Ask chat of this match on the phone and sends the last 10 messages with a question. The server passes them to the AI only when the question leans on them, such as "what about his strike rate?" (`leansOn`). They only tell the AI who is meant: every figure is still counted again from the balls. A new match starts an empty chat.
+
 Guardrails: predictions and abuse are refused before the AI is asked. A sentence with its own numbers, a player the question did not name, or a result written into the query is rejected. The AI gets one chance to fix a mistake, then the question is refused. Mistakes are logged. Usual questions need no AI, others need it once, and each person can ask 15 a minute.
 
 "Best player" goes by points: runs, 1 per four, 2 per six, 25 per wicket and 10 per catch.
@@ -158,7 +160,7 @@ Send the token as `Authorization: Bearer <token>`.
 ## Without internet, and wicket alerts
 
 - **Offline scorecard:** a service worker (`web/public/sw.js`) keeps the app's files on the phone, and the app saves the match every 10 seconds (`web/src/saved.ts`). Without internet it opens on that match, says how old it is, and goes live again by itself. With internet the newest version always opens.
-- **Wicket alerts** (`server/src/alerts.ts`): tap the bell. No account is needed. The browser gives the server a private address for that phone, and each wicket is sent there after the ball has gone out, even when the app is closed. Alerts end an hour after the app was last open, because the demo match never ends. Only the real push services are accepted as addresses, and the server's keys are made once and kept in the database.
+- **Wicket alerts** (`server/src/alerts.ts`): tap the bell, or "Turn on" in the popup that is shown once per phone. No account is needed. The browser gives the server a private address for that phone, and each wicket is sent there after the ball has gone out, even when the app is closed. Alerts end an hour after the app was last open, because the demo match never ends. Only the real push services are accepted as addresses, and the server's keys are made once and kept in the database.
 - **On iPhone**, alerts work only after adding the app to the Home Screen. That is Apple's rule.
 - Both need the built app: `npm run build`, then open http://localhost:3000.
 

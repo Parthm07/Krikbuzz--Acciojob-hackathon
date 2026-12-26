@@ -1,25 +1,48 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { api } from './auth';
+import { lastSaid, type Message } from './said';
 import { nextVoice, useVoiceName } from './speaker';
 import { canListen, useVoice, type Voice } from './voice';
 
-export interface Message { id: number; mine?: boolean; text: string; failed?: boolean }
 const IDEAS = ['Who is the best player so far?', 'Who is the top scorer?', 'Which ball suits this pitch?', 'kitne chhakke lage?', 'What lengths have been bowled?', 'Who will win?'];
+const KEY = 'ask-1';
 let id = 0;
 
+/** What this fan has asked about this match, kept on the phone so it is still there after a reload. */
+function saved(userId: string, run: number): Message[] {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { userId: string; run: number; messages: Message[] } | null;
+    return kept?.userId === userId && kept.run === run ? kept.messages.map((m) => ({ ...m, id: ++id })) : [];
+  } catch { return []; }
+}
+
 /** Questions go to the server, which answers only from this match's saved balls. */
-export function useAsk(offline: boolean) {
-  const [messages, setMessages] = useState<Message[]>([]);
+export function useAsk(offline: boolean, userId: string | undefined, run: number | undefined) {
+  const [messages, setMessages] = useState<Message[]>([]), latest = useRef(messages), owner = useRef('');
+  latest.current = messages;
+  // A new match or another fan starts with an empty chat.
+  useEffect(() => {
+    if (!userId) { owner.current = ''; setMessages([]); try { localStorage.removeItem(KEY); } catch { /* private mode */ } return; }
+    if (run === undefined) return;
+    owner.current = '';   // nothing is saved until the kept messages are shown
+    setMessages(saved(userId, run));
+  }, [userId, run]);
+  useEffect(() => {
+    if (!userId || run === undefined) return;
+    const now = `${userId} ${run}`;
+    if (owner.current !== now) { owner.current = now; return; }
+    try { localStorage.setItem(KEY, JSON.stringify({ userId, run, messages: messages.filter((m, i) => !m.waiting && !messages[i + 1]?.waiting).slice(-60) })); } catch { /* private mode: kept until the page is closed */ }
+  }, [messages]);
   /** Shows the question and its answer, and gives the answer back so that it can be read aloud. */
   const ask = async (question: string): Promise<string> => {
-    const reply = ++id, away = "You're offline. Reconnect and try again.";
+    const reply = ++id, history = lastSaid(latest.current), away = "You're offline. Reconnect and try again.";
     if (offline) { setMessages((m) => [...m, { id: ++id, mine: true, text: question }, { id: reply, text: away, failed: true }]); return away; }
-    setMessages((m) => [...m, { id: ++id, mine: true, text: question }, { id: reply, text: 'Checking the match data…' }]);
+    setMessages((m) => [...m, { id: ++id, mine: true, text: question }, { id: reply, text: 'Checking the match data…', waiting: true }]);
     const show = (text: string, failed = false) => { setMessages((m) => m.map((x) => (x.id === reply ? { id: reply, text, failed } : x))); return text; };
-    try { return show((await api<{ answer: string }>('/api/matches/demo/ask', { question }, 30_000)).answer); } catch (err) { return show((err as Error).message, true); }
+    try { return show((await api<{ answer: string }>('/api/matches/demo/ask', { question, history }, 30_000)).answer); } catch (err) { return show((err as Error).message, true); }
   };
-  return { messages, ask, clear: () => setMessages([]) };
+  return { messages, ask };
 }
 
 /** A reply is one sentence, or a heading, group names and lines that start with a bullet. */
