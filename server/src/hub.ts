@@ -18,6 +18,7 @@ export class Hub {
   #bus: Bus;
   #onError: (err: unknown) => void;
   #fans = new Set<WebSocket>();
+  #away = new WeakSet<WebSocket>();                 // fans whose app is open but not on their screen
   #last = 0;                                        // seq of the newest ball sent to live fans
   #balls: string[] = [];                            // every stored ball, already written as JSON. The newest is #last
   #lastAt = 0;
@@ -60,9 +61,14 @@ export class Hub {
     for (const fan of this.#fans) if (fan.bufferedAmount <= TOO_SLOW) fan.send(json);
   }
 
-  /** Is anyone following on this server, over WebSocket or by reading the API in the last minute? */
+  /** The app tells us when it goes off the screen and when it is back. Balls are sent either way. */
+  looking(fan: WebSocket, yes: boolean) {
+    if (yes) this.#away.delete(fan); else this.#away.add(fan);
+  }
+
+  /** Is anyone looking on this server, or reading the API in the last minute? A fan who never says is counted as looking. */
   watched(): boolean {
-    return this.#fans.size > 0 || Date.now() - this.#readAt < 60_000;
+    return [...this.#fans].some((fan) => !this.#away.has(fan)) || Date.now() - this.#readAt < 60_000;
   }
 
   /** Every ball after `since`, ready to send. */

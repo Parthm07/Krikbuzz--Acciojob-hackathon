@@ -64,13 +64,18 @@ export class Feed {
     }, 2000);
     window.addEventListener('offline', this.#lost);
     window.addEventListener('online', this.#online);
+    document.addEventListener('visibilitychange', this.#tellLooking);
   }
   stop() {
     clearInterval(this.#timer);
     this.#close();
     window.removeEventListener('offline', this.#lost);
     window.removeEventListener('online', this.#online);
+    document.removeEventListener('visibilitychange', this.#tellLooking);
   }
+
+  /** The server asks AI for new commentary only while someone has the app on their screen. */
+  #tellLooking = () => { if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(document.visibilityState); };
 
   /** The scorecard as it is now. Live balls carry on from its seq, so none is missed in between. */
   load = async () => {
@@ -110,6 +115,7 @@ export class Feed {
     ws.onopen = () => {
       this.#heard = Date.now();
       this.#tries = 0;
+      this.#tellLooking();
       if (!again) { this.#set({ status: 'live' }); void this.#run(); return; }
       setTimeout(() => { if (session === this.#session) { this.#set({ status: 'syncing' }); void this.#run(); } }, COLLECT_MS);
     };

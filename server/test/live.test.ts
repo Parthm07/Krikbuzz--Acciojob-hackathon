@@ -218,6 +218,23 @@ test('a second server still gets every ball within a second without Redis', asyn
   await b.close();
 });
 
+test('AI is not needed while every open app is off the screen, but the balls still come', async () => {
+  const s = await server();
+  assert.equal(s.hub.watched(), false);
+  const a = await fan(s.host), b = await fan(s.host);   // b never says anything, like a simple client
+  await until(() => s.hub.watched());
+  a.ws.send('hidden');
+  b.ws.close();
+  await until(() => !s.hub.watched());
+  const engine = bowl(5, (ball) => s.hub.receive(ball));
+  await until(() => a.balls.length >= 5);
+  await engine.stop();
+  assert.equal(s.hub.watched(), false);
+  a.ws.send('visible');
+  await until(() => s.hub.watched());
+  await s.close();
+});
+
 test('bad WebSocket addresses are refused', async () => {
   const s = await server();
   for (const path of ['/ws?matchId=nope', '/ws', `/ws?matchId=${ID}&since=abc`, `/other?matchId=${ID}`]) {

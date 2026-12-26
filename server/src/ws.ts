@@ -12,7 +12,7 @@ export function parseSince(value: string | null | undefined): number | null | un
 
 /** /ws?matchId=<id>&since=<seq> */
 export function attachWebSockets(server: Server, hubs: Map<string, Hub>, onError: (err: unknown) => void) {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });   // fans only listen here
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });   // fans only listen here, and say if they are looking
 
   server.on('upgrade', (req, socket, head) => {
     const refuse = (status: string) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
@@ -25,6 +25,7 @@ export function attachWebSockets(server: Server, hubs: Map<string, Hub>, onError
     if (since === undefined) return refuse('400 Bad Request');
     wss.handleUpgrade(req, socket, head, (fan) => {
       wss.emit('connection', fan, req);
+      fan.on('message', (data) => { const said = String(data); if (said === 'hidden' || said === 'visible') hub.looking(fan, said === 'visible'); });
       hub.join(fan, socket, since).catch((err) => { onError(err); fan.close(1011); });   // they reconnect and try again
     });
   });
