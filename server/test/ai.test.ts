@@ -14,7 +14,8 @@ import { MOODS, tellStory } from '../src/ai/story.ts';
 import { pickStyle, STYLES, type Style } from '../src/ai/styles.ts';
 import { tables } from '../src/ai/tables.ts';
 import type { SavedBall } from '../src/balls.ts';
-import { conditionsOf } from '../src/conditions.ts';
+import { countBalls } from '../src/ai/ball-counts.ts';
+import { adviceFor, conditionsOf } from '../src/conditions.ts';
 import { matchOver, newMatch, play, type Ball, type Match, type Outcome } from '../src/scorer.ts';
 import { randomOutcome, type Detail } from '../src/simulator.ts';
 
@@ -467,4 +468,40 @@ test('a question that names a team is remembered only for that match', async () 
   assert.equal(asked, 1);
   assert.equal(await answer(ask, 'How is Jaipur doing now?', at(3)), REFUSAL);   // Pune play now. The AI wrote a team that the question does not name
   assert.equal(asked, 3);
+});
+
+test('balls of a kind are counted by code, and only when every word is understood', () => {
+  const ball = (striker: string, bowler: string, length: string, more: Record<string, unknown> = {}, shot: string | null = null) => ({ innings: 1, striker, bowler, runsBat: 0, extras: 0, extra: null, wicket: null, detail: { length, shot }, ...more }) as unknown as SavedBall;
+  const balls = [ball('K. Rao', 'K. Bala', 'yorker'), ball('K. Rao', 'K. Bala', 'good length', { runsBat: 4 }, 'flick'), ball('K. Rao', 'J. Siva', 'good length'), ball('K. Rao', 'J. Siva', 'good length', { extra: 'wide', extras: 1 }),
+    ball('A. Mehra', 'K. Bala', 'yorker', { wicket: 'bowled' }), ball('V. Desai', 'K. Bala', 'short', { runsBat: 6 }, 'pull')];
+  const said: [string, string | null][] = [
+    ['how many yorkers and how many good length balls has rao played', 'K. Rao has faced 1 yorker (0 runs) and 2 good length balls (4 runs).'],   // the wide is not faced
+    ['rao ne kitni good length ball kheli', 'K. Rao has faced 2 good length balls (4 runs).'],
+    ['how many yorkers were bowled to mehra', 'A. Mehra has faced 1 yorker (0 runs, out).'],
+    ['how many yorkers did bala bowl', 'K. Bala has bowled 2 yorkers (0 runs, 1 wicket).'],
+    ['how many good length balls has siva bowled', 'J. Siva has bowled 2 good length balls (1 run).'],
+    ['how many pull shots has desai played', 'V. Desai has played 1 pull (6 runs).'],
+    ['how many short balls has shetty faced', 'R. Shetty has not faced a ball yet.'],
+    ['how many yorkers have been bowled', 'So far in this match: 2 yorkers (0 runs, 1 wicket).'],
+    ['how many yorkers how many good length played by batsman', 'Balls faced in this innings\n• K. Rao: 1 yorker (0 runs) and 2 good length balls (4 runs)\n• A. Mehra: 1 yorker (0 runs, out) and no good length balls\n• V. Desai: no yorkers and no good length balls'],
+    ['how many yorkers went for four', null], ['how many yorkers did bala bowl to rao', null], ['how many yorkers in the last over', null], ['how many sixes', null], ['who bowled the best yorker', null],
+  ];
+  for (const [question, answer] of said) assert.equal(countBalls(question, balls), answer, question);
+});
+
+test('pitch answers are the saved advice and what that ball has really done', async () => {
+  for (let run = 1; run <= 40; run++) assert.ok(adviceFor(conditionsOf(run).pitch));
+  let match = newMatch(1); const balls: SavedBall[] = [];
+  const pitch = 'dry with a few cracks, so spinners should enjoy it', at = async () => ({ match, balls });
+  const bowl = (style: Detail['style'], length: string, more: Partial<Outcome>) => {
+    const next = play(match, { runsBat: 0, extra: null, wicket: null, review: null, ...more, detail: { ...randomOutcome(match).detail, style, length } });
+    match = next.match;
+    balls.push({ ...next.ball, seq: balls.length + 1, intro: balls.length ? null : { ...conditionsOf(1), pitch, text: '' } } as unknown as SavedBall);
+  };
+  bowl('off spin', 'good length', { runsBat: 1 });
+  assert.match(await answer(noAi, 'Which ball suits this pitch?', at), /^Spinners should bowl a good length here.+ too early/);
+  for (let i = 0; i < 5; i++) bowl('off spin', 'good length', i ? {} : { wicket: 'bowled' });
+  for (let i = 0; i < 6; i++) bowl('fast', 'full', { runsBat: 2 });
+  assert.match(await answer(noAi, 'Who will the pitch help?', at), /good length balls from the spinners have taken 1 wicket in 6 balls, at 1\.0 runs an over\. All other balls: 0 wickets in 6 balls, at 12\.0 runs an over\.$/);
+  assert.match(await answer(noAi, 'What lengths have been bowled?', at), /• Good length: 6 balls, 1 run, 1 wicket/);
 });

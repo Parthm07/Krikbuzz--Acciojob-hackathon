@@ -1,4 +1,5 @@
 import type { SavedBall } from '../balls.ts';
+import { adviceFor } from '../conditions.ts';
 import { matchOver, type Match } from '../scorer.ts';
 
 /**
@@ -6,7 +7,7 @@ import { matchOver, type Match } from '../scorer.ts';
  * Keep SCHEMA and tables() the same.
  */
 export const SCHEMA = `conditions: one row about the match, known before the first ball
-  ground, city, pitch (a description), weather (a description), square_boundary (metres), straight_boundary (metres), toss_winner (team), toss_decision ('bat' or 'field')
+  ground, city, pitch (a description), pitch_advice (a sentence: who the pitch helps, which ball to bowl on it, why), pitch_so_far (a sentence: how that ball has really done in this match), weather (a description), square_boundary (metres), straight_boundary (metres), toss_winner (team), toss_decision ('bat' or 'field')
 innings: one row per innings that has started
   innings (1 or 2), current (1 for the innings being played or played last, else 0), team, opponent, runs, wickets, overs (text such as '12.3'), run_rate, extras, fours, sixes, target, runs_needed, balls_left, required_rate (these four are null in innings 1), match_status ('in progress' or 'finished'), winner (null until the match is finished, 'tie' if level)
 batting: one row per batter who has come in
@@ -18,7 +19,7 @@ players: what each player did in one innings, for "best player", "man of the mat
 partnerships: one row per pair of batters
   innings, team, wicket_number (1 for the opening pair), batter_1, batter_2, runs (with extras), balls, unbroken (1 if still batting together, else 0)
 balls: one row per ball
-  seq (order), innings, over (1 to 20), ball (1 to 6), team (batting), batter, bowler, runs (off the bat), extras, total (runs + extras), extra_type ('wide', 'no_ball' or null), wicket (how, or null), player_out, review (DRS: 'out', 'not_out' or null), bowling_style, speed (km/h), length, line, shot, position (where it was fielded), fielder, team_runs and team_wickets (score after the ball), commentary`;
+  seq (order), innings, over (1 to 20), ball (1 to 6), team (batting), batter, bowler, runs (off the bat), extras, total (runs + extras), extra_type ('wide', 'no_ball' or null), wicket (how, or null), player_out, review (DRS: 'out', 'not_out' or null), bowling_style ('fast', 'medium pace', 'off spin' or 'leg spin'), speed (km/h), length ('yorker', 'full', 'good length', 'back of a length' or 'short'), line ('on off stump', 'on middle stump', 'outside off', 'on the pads', 'down the leg side' or 'far outside off'), shot ('cover drive', 'straight drive', 'square cut', 'late cut', 'pull', 'flick', 'leg glance', 'lofted drive', 'slog sweep', 'defensive push', or null when the bat did not touch it), position (where it was fielded), fielder, team_runs and team_wickets (score after the ball), commentary`;
 
 type Value = string | number | null;
 export interface Table { name: string; columns: string[]; rows: Value[][] }
@@ -26,12 +27,25 @@ export interface Table { name: string; columns: string[]; rows: Value[][] }
 const overs = (balls: number) => `${Math.floor(balls / 6)}.${balls % 6}`;
 const rate = (a: number, b: number, times: number) => (b ? Math.round(a / b * times * 100) / 100 : null);
 
+/** How the ball that suits this pitch has done so far, next to all the others. */
+function soFar(pitch: string, balls: SavedBall[]): string {
+  const advice = adviceFor(pitch), suits = (b: SavedBall) => advice!.styles.includes(b.detail.style) && advice!.lengths.includes(b.detail.length);
+  const figures = (of: SavedBall[]) => {
+    const legal = of.filter((b) => !b.extra).length, wickets = of.filter((b) => b.wicket && b.wicket !== 'run out').length;
+    return { legal, text: `${wickets} ${wickets === 1 ? 'wicket' : 'wickets'} in ${legal} balls, at ${(of.reduce((n, b) => n + b.runsBat + b.extras, 0) / legal * 6).toFixed(1)} runs an over` };
+  };
+  if (!advice) return 'There is no advice saved for this pitch.';
+  const these = figures(balls.filter(suits)), rest = figures(balls.filter((b) => !suits(b)));
+  if (these.legal < 6 || rest.legal < 6) return `It is too early to say how ${advice.ball} are doing.`;
+  return `In this match ${advice.ball} have taken ${these.text}. All other balls: ${rest.text}.`;
+}
+
 export function tables(match: Match, balls: SavedBall[]): Table[] {
   const rows: Record<string, Record<string, Value>[]> = { conditions: [], innings: [], batting: [], bowling: [], players: [], partnerships: [], balls: [] };
   const first = match.innings[0]!, over = matchOver(match);
 
   const c = balls[0]?.intro;   // saved with the first ball
-  if (c) rows.conditions!.push({ ground: c.ground, city: c.city, pitch: c.pitch, weather: c.weather, square_boundary: c.squareBoundary, straight_boundary: c.straightBoundary, toss_winner: c.tossWinner, toss_decision: c.tossDecision });
+  if (c) rows.conditions!.push({ ground: c.ground, city: c.city, pitch: c.pitch, pitch_advice: adviceFor(c.pitch)?.advice ?? null, pitch_so_far: soFar(c.pitch, balls), weather: c.weather, square_boundary: c.squareBoundary, straight_boundary: c.straightBoundary, toss_winner: c.tossWinner, toss_decision: c.tossDecision });
 
   match.innings.forEach((side, i) => {
     const innings = i + 1, of = balls.filter((b) => b.innings === innings), now = i === match.innings.length - 1;
