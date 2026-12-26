@@ -388,7 +388,7 @@ test('strike rotations are the odd runs the batters ran', async () => {
 
 test('Ask remembers what was said, but only for a question that needs it', async () => {
   const history = [{ from: 'fan', text: 'Who is the top scorer?' }, { from: 'app', text: 'A. Mehra of Jaipur Jets is the top scorer, with 7 off 2 balls.' }] as const;
-  const seen: string[] = [], his = plan("SELECT player, strike_rate FROM batting WHERE player LIKE '%Mehra%'", '{player} has a strike rate of {strike_rate}.');
+  const seen: string[] = [], his = plan("SELECT player, strike_rate FROM batting WHERE player LIKE '%Mehra%'", '{player} has a strike rate of {strike_rate} runs per 100 balls.');
   const ask = (async ({ user }: { user: string }) => { seen.push(user); return his; }) as unknown as Ask;
   const say = (q: string, before: readonly Said[] = history) => answer(ask, q, read, () => {}, [...before]);
   assert.equal(await say('What is his strike rate?'), 'A. Mehra has a strike rate of 350.');

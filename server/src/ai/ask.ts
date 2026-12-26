@@ -166,6 +166,8 @@ export async function answer(ask: Ask, question: string, read: () => Promise<{ m
     });
     const remember = (value: Plan | null) => { if (!leans && known.size < 5000) known.set(key, value); };   // "his strike rate" means someone else next time
     if (reply.can_answer !== true) { remember(null); return REFUSAL; }
+    // "A strike rate of {strike_rate} runs per 100 balls" only explains the word, so it is left out and is not taken for a made up number.
+    for (const part of ['answer', 'item'] as const) reply[part] = reply[part].replace(/(?:,? runs)? (?:per|every) (?:100|hundred) balls\b/gi, '');
     // {count} counts rows. That is only the right number when each row is one ball: 5 rows of catchers can be 7 catches.
     if (!/\bfrom balls\b/i.test(reply.sql) || /\b(group by|distinct|join)\b/i.test(reply.sql)) reply.heading = reply.heading.replace(/\{count\}\s*/g, '').replace(/^./, (c) => c.toUpperCase());
     problem = planProblem(reply, question, teams, before) ?? '';
