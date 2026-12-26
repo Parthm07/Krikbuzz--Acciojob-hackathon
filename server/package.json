@@ -11,6 +11,8 @@
     "fans": "node scripts/fans.ts",
     "check": "node scripts/check.ts",
     "library": "node --env-file-if-exists=../.env scripts/library.ts",
+    "polish": "node --env-file-if-exists=../.env scripts/polish.ts",
+    "live:polish": "node --env-file=../.env --env-file=../.env.live scripts/polish.ts",
     "live:library": "node --env-file=../.env.live scripts/library.ts upload",
     "live:admin": "node --env-file=../.env.live scripts/admin.ts",
     "test": "node --env-file-if-exists=../.env --test \"test/*.test.ts\""

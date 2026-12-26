@@ -58,14 +58,16 @@ How each line is made
 - **Every ball** gets a catchy headline of a few words and one or two short sentences (`headline` and `commentary`). The app makes the key facts bold. The speed of the ball is left out, because the score card shows it.
 - **Match story** (`ai/story.ts`): code counts true facts from the balls so far, such as runs still needed, dots in a row, back-to-back boundaries or a partnership, and picks one of nine moods (powerplay, building, pressure, charge, death, tense, desperate, cruising, last over). So a single in the last over sounds different from one in over 9, and the AI never has to work out the state of the match.
 - **Nine styles** (`ai/styles.ts`): code picks one that suits the ball and has not been used in this over yet, so a wicket never gets a joke and an over does not sound the same twice. The app also lays each style out differently (`style`).
+- **One true fact** (`ai/facts.ts`): after about half of the lines, code adds a figure it counted itself, such as `Rao has 34 off 22 now.` or `Mumbai need 48 from 36 balls.` AI has no part in it, so it cannot be wrong. Milestones, wickets and the runs needed after an over come first, a smaller one comes at most every second ball, and nothing the line already says is repeated.
 - **Opening:** the ground, pitch, weather and toss are saved with ball 1 (`conditions.ts`). AI turns them into the opening, and Ask can answer about them.
 - **Match wrap** (`ai/wrap.ts`): code counts the result, both scores, the best batter and bowler of each innings, the winner's biggest over and the player of the match (the same points as Ask). AI tells it as a story, which is sent with the last ball. The next match starts on time, and the wrap stays in the feed below it.
-- **Checks:** the AI is given only a plain description of the ball and its story, and code compares every line with it. A wrong number, player, shot, position or result, or something we do not know, such as crowd noise, is rejected and asked for again.
+- **Checks:** the AI is given only a plain description of the ball and its story, and code compares every line with it. A wrong number, player, shot, position or result, or something we do not know, such as crowd noise, is rejected and asked for again. So is a line that reads like a report, a no-ball told as "no run", or boundaries by two batters given to one of them.
 
 
 ```
 npm run library -w server -- 74        # write commentary for 74 matches. Stop and carry on at any time
 npm run library -w server -- upload    # put them in the database in DATABASE_URL
+npm run polish -w server -- 10         # have AI rewrite the plain saved lines of the next 10 matches
 ```
 
 The library is not in Git, because it holds the results of matches that fans will predict.
