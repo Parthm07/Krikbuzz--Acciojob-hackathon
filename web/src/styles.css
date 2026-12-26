@@ -25,6 +25,7 @@ header{flex:none;background:#1b3a8f;color:#fff;padding:0 8px;position:relative;z
 .wifi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
 .wifi circle{fill:currentColor;stroke:none}
 .wifi .cut{display:none}
+.wifi+.wifi{margin-left:0}.bell.on path{fill:currentColor}
 .wifi.off{background:var(--wk)}.wifi.off .cut{display:block}
 .avatar{width:30px;height:30px;border-radius:50%;background:#fff;color:#1b3a8f;font-weight:750;font-size:12px}
 header :focus-visible,.card :focus-visible{outline-color:#fff}

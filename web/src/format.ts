@@ -1,6 +1,11 @@
 import type { LiveBall } from './feed';
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** '40 seconds', '5 minutes', '3 hours' or '2 days'. */
+export function ago(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? plural(s, 'second') : s < 3600 ? plural(Math.floor(s / 60), 'minute') : s < 86_400 ? plural(Math.floor(s / 3600), 'hour') : plural(Math.floor(s / 86_400), 'day');
+}
 export const overs = (legalBalls: number) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 export const label = (b: LiveBall) => `${b.over - 1}.${b.ball}`;
 export const total = (b: LiveBall) => b.runsBat + b.extras;

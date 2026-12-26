@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { signIn, signOut, type User } from './auth';
 
-function Sheet({ title, lead, close, children }: { title: string; lead: string; close: () => void; children: ReactNode }) {
+export function Sheet({ title, lead, close, children }: { title: string; lead: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
   return (

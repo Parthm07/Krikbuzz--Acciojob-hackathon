@@ -155,6 +155,13 @@ Send the token as `Authorization: Bearer <token>`.
 - **Repeat visits:** a browser keeps the app's code for good, because its file name changes with every update.
 - **Slow fans:** a connection with too much data waiting is dropped. The app reconnects and catches up.
 
+## Without internet, and wicket alerts
+
+- **Offline scorecard:** a service worker (`web/public/sw.js`) keeps the app's files on the phone, and the app saves the match every 10 seconds (`web/src/saved.ts`). Without internet it opens on that match, says how old it is, and goes live again by itself. With internet the newest version always opens.
+- **Wicket alerts** (`server/src/alerts.ts`): tap the bell. No account is needed. The browser gives the server a private address for that phone, and each wicket is sent there after the ball has gone out, even when the app is closed. Alerts end an hour after the app was last open, because the demo match never ends. Only the real push services are accepted as addresses, and the server's keys are made once and kept in the database.
+- **On iPhone**, alerts work only after adding the app to the Home Screen. That is Apple's rule.
+- Both need the built app: `npm run build`, then open http://localhost:3000.
+
 ## Live link
 
 One free server on Render (`render.yaml`) serves the app, the API and the WebSocket. The database is Supabase.
@@ -172,6 +179,6 @@ One free server on Render (`render.yaml`) serves the app, the API and the WebSoc
 
 ## Status
 
-Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions, the live leaderboard, match chat, innings summaries, and asking by voice.
+Done: clickable mobile design, database schema, health check, local setup, match engine, live updates over WebSocket, AI commentary, Ask the match, moderation, the live web app, full scorecard, accounts and roles, predictions, the live leaderboard, match chat, innings summaries, asking by voice, the offline scorecard, and wicket alerts.
 Live at https://krikbuzz-live-sjqt.onrender.com/. Next: Google sign in.
 The mockup plays one match from the real engine in the browser. It does not use the server yet.

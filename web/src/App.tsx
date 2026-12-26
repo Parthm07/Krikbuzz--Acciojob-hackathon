@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Innings } from '../../server/src/scorer.ts';
+import { useAlerts } from './alerts';
 import { Ask, AskBox, Composer, useAsk } from './Ask';
 import { checkSession, useUser } from './auth';
 import { Chat, EMOJIS, useChat } from './Chat';
 import { Feed, type LiveBall, type State } from './feed';
-import { overs, plural, shortTeam, sum, sameOver } from './format';
+import { ago, overs, plural, shortTeam, sum, sameOver } from './format';
 import { Chip, Live, Slots } from './Live';
 import { Predict, Verdict } from './Predict';
 import { usePredictions } from './predictions';
 import { Scorecard } from './Scorecard';
-import { Account, SignIn } from './SignIn';
+import { Account, Sheet, SignIn } from './SignIn';
 
 const TABS = {
   live: ['Live', <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M12 5v14M6.5 12h2M15.5 12h2" /></>],
@@ -28,7 +29,7 @@ function Banner({ state }: { state: State }) {
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
   const { status, missed, updatedAt } = state;
   useEffect(() => { if (missed && !missed.long) { const t = setTimeout(feed.clearMissed, 4500); return () => clearTimeout(t); } }, [missed]);
-  if (status === 'offline') return <div className="banner off" role="status"><div><b>You're offline</b><span>Last update {plural(Math.round((Date.now() - updatedAt) / 1000), 'second')} ago</span></div><button onClick={feed.reconnect}>Reconnect</button></div>;
+  if (status === 'offline') return <div className="banner off" role="status"><div><b>You're offline</b><span>Last update {ago(Date.now() - updatedAt)} ago</span></div><button onClick={feed.reconnect}>Reconnect</button></div>;
   if (status === 'connecting') return <div className="banner sync" role="status"><div><b>Reconnecting</b><span>Getting the balls you missed</span></div></div>;
   if (status === 'syncing') return <div className="banner sync" role="status"><div><b>Catching up</b><span>Playing the balls you missed</span></div><button onClick={feed.skip}>Skip to live</button></div>;
   if (missed) return <div className="banner ok" role="status"><div><b>You're back live</b>{missed.balls.length ? `You missed ${plural(missed.balls.length, 'ball')}: ${plural(sum(missed.balls), 'run')}, ${plural(missed.balls.filter((b) => b.wicket).length, 'wicket')}.` : 'You missed nothing.'}</div></div>;
@@ -92,7 +93,8 @@ const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () 
 export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
   const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false);
-  const user = useUser(), [sheet, setSheet] = useState<Tab | 'account' | null>(null);   // the sign in sheet remembers which tab was wanted
+  const user = useUser(), [sheet, setSheet] = useState<Tab | 'account' | 'alerts' | null>(null);   // the sign in sheet remembers which tab was wanted
+  const alerts = useAlerts();
   const chat = useChat(feed, user, state), predictions = usePredictions(user, state), { result, closeResult } = predictions;
   useEffect(() => { feed.start(); checkSession(); return () => feed.stop(); }, []);
   useEffect(() => { if (!user) { setTab('live'); setSheet(null); asking.clear(); } }, [user?.id]);
@@ -107,6 +109,9 @@ export function App() {
           <div className="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#e23640" /><path d="M9.5 1.5q5 11.5 0 23M16.5 1.5q-5 11.5 0 23" transform="rotate(35 13 13)" fill="none" stroke="#fff" strokeWidth="1.7" strokeDasharray="2.4 1.6" /></svg>Krikbuzz</div>
           <button className={`wifi ${status === 'offline' ? 'off' : ''}`} aria-label={status === 'offline' ? 'Turn wifi on' : 'Turn wifi off'} disabled={!match} onClick={status === 'offline' ? feed.reconnect : feed.disconnect}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.7 12.700a9.300 9.300 0 0 1 12.600 0M8.900 16.300a4.700 4.700 0 0 1 6.200 0" /><circle cx="12" cy="19.6" r="1.3" /><path className="cut" d="M4 3l16 18" /></svg>
+          </button>
+          <button className={`wifi bell ${alerts.on ? 'on' : ''}`} aria-label={`Wicket alerts: ${alerts.on ? 'on' : 'off'}`} onClick={() => setSheet('alerts')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 21h4" /></svg>
           </button>
           {user ? <button className="avatar" aria-label={`Account: ${user.name}`} onClick={() => setSheet('account')}>{[...user.name].slice(0, 2).join('').toUpperCase()}</button>
             : <button className="signin" onClick={() => setSheet('live')}>Sign in</button>}
@@ -130,7 +135,13 @@ export function App() {
       <nav aria-label="Main">
         {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} className={t === 'predict' && user && predictions.open ? 'open' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
       </nav>
-      {sheet === 'account' ? user && <Account user={user} close={() => setSheet(null)} />
+      {sheet === 'alerts' && (
+        <Sheet title="Wicket alerts" lead={alerts.on ? 'On. You get a notification for each wicket, for an hour after you last opened the app.' : 'Get a notification for each wicket, even when the app is closed. They stop an hour after you last opened the app.'} close={() => setSheet(null)}>
+          <p className="err" role="alert" style={{ marginTop: 12 }}>{alerts.problem}</p>
+          <button className={`btn ${alerts.on ? 'line' : 'main'}`} disabled={alerts.busy} onClick={alerts.change}>{alerts.busy ? 'Please wait…' : alerts.on ? 'Turn off' : 'Turn on'}</button>
+        </Sheet>
+      )}
+      {sheet === 'alerts' ? null : sheet === 'account' ? user && <Account user={user} close={() => setSheet(null)} />
         : sheet && <SignIn why={WHY[sheet] ?? 'Predict, chat and ask about the match.'} done={() => { setTab(sheet); setSheet(null); }} close={() => setSheet(null)} />}
       {result && !state.missed?.long && <Verdict key={`${result.pick.run}-${result.pick.innings}-${result.pick.over}`} result={result} close={closeResult} again={() => { closeResult(); setTab('predict'); }} />}
       {state.missed?.long && <Away balls={state.missed.balls} />}

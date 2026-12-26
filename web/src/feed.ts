@@ -3,6 +3,7 @@ import type { Intro } from '../../server/src/conditions.ts';
 import type { ChatMessage } from '../../server/src/chat.ts';
 import type { TableNews } from '../../server/src/predictions.ts';
 import type { Summary, Wrap } from '../../server/src/wrap.ts';
+import { savedMatch, saveMatch } from './saved.ts';
 import { matchOver, newMatch, play, type Ball, type Match } from '../../server/src/scorer.ts';   // the same scoring rules as the server
 
 export type LiveBall = Ball & { type: 'ball'; seq: number; at: string; commentary: string; headline: string; style: Style; intro: Intro | null; wrap: Wrap | null; summary: Summary | null };
@@ -27,6 +28,7 @@ const ID = 'demo';
 const BALL_MS = 2500;       // how often the server bowls
 const REVIEW_MS = 1400;     // shorter than BALL_MS, so the next ball is never late
 const COLLECT_MS = 400;     // missed balls all arrive at once. This is long enough to have them all
+const SAVE_MS = 10_000;     // how often the match is saved on the phone, for opening it offline
 const SILENT_MS = 10_000;   // no ball for this long means the connection is dead, even if it looks open
 /* After a disconnect the server sends every missed ball at once, in order. Only the screen is paced:
    - fewer than 3 overs missed: they play back quickly, reaching live in about 15 seconds
@@ -54,6 +56,8 @@ export class Feed {
   #timer: number | undefined;
   #wake = () => {};
   #hurry = false;
+  #stale = false;        // the match on screen is a saved one, from an earlier visit
+  #savedAt = 0;
 
   subscribe = (listener: () => void) => { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; };
   get = () => this.state;
@@ -80,7 +84,7 @@ export class Feed {
   }
 
   /** The server asks AI for new commentary only while someone has the app on their screen. */
-  #tellLooking = () => { if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(document.visibilityState); };
+  #tellLooking = () => { if (document.visibilityState === 'hidden') this.#save(); if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(document.visibilityState); };
 
   /** The scorecard as it is now. Live balls carry on from its seq, so none is missed in between. */
   load = async () => {
@@ -92,11 +96,17 @@ export class Feed {
       if (!res.ok) throw new Error(String(res.status));
       const { scorecard: s } = await res.json() as { scorecard: { firstSeq: number; run: number; innings: Match['innings']; intro: Intro | null; lastWrap: Wrap | null; recent: LiveBall[] } };
       if (session !== this.#session) return;
+      this.#stale = false;
       this.#set({ match: { run: s.run, innings: s.innings }, intro: s.intro, lastWrap: s.lastWrap, balls: s.recent.reverse(), arrived: null, updatedAt: Date.now() });
       this.#connect(false);
       void this.#earlier(s.run, s.firstSeq);
     } catch {
-      if (session === this.#session) this.#set({ status: 'error' });
+      if (session !== this.#session) return;
+      const saved = this.state.match ? {} : savedMatch();
+      if (!saved) { this.#set({ status: 'error' }); return; }
+      this.#stale = true;   // show the saved match, and keep trying
+      this.#set({ ...saved, status: 'offline' });
+      this.#retry = window.setTimeout(this.reconnect, retryIn(this.#tries++));
     }
   };
 
@@ -110,6 +120,13 @@ export class Feed {
       const { state } = this;
       if (state.match?.run === run && state.balls.at(-1)?.seq === oldest) this.#set({ balls: [...state.balls, ...balls.filter((b) => b.run === run && b.seq < oldest).reverse()] });
     } catch { /* the live feed works without them */ }
+  }
+
+  /** Keeps the match on the phone. A saved copy is never saved again, so it always tells its true age. */
+  #save() {
+    if (this.#stale || !this.state.match) return;
+    this.#savedAt = Date.now();
+    saveMatch(this.state);
   }
 
   #connect(again: boolean) {
@@ -176,6 +193,7 @@ export class Feed {
     // A new match starts with an empty feed. Only the wrap of the last one stays, below it.
     const feed = ball.run === before.run ? { intro: state.intro ?? ball.intro, balls: [ball, ...state.balls] } : { intro: ball.intro, lastWrap: state.balls[0]?.wrap ? { ...state.balls[0].wrap, summary: state.balls[0].summary } : null, balls: [ball], marks: {}, away: [] };
     this.#set({ ...feed, match, arrived, reviewing: false, updatedAt: Date.now() });
+    if (Date.now() - this.#savedAt > SAVE_MS) this.#save();
     return true;
   }
 
@@ -194,11 +212,12 @@ export class Feed {
   #lost = () => {
     if (!this.state.match || this.state.status === 'error') return;
     this.#close();
+    this.#save();
     const last = this.state.balls[0], { marks } = this.state;
     this.#set({ status: 'offline', reviewing: false, missed: null, marks: last ? { ...marks, [last.seq]: `Connection lost at ${last.over - 1}.${last.ball}` } : marks });
     if (!this.#off) this.#retry = window.setTimeout(this.reconnect, retryIn(this.#tries++));
   };
-  #online = () => { if (!this.#off && this.state.status === 'offline') this.reconnect(); };
+  #online = () => { if (this.state.status === 'error') void this.load(); else if (!this.#off && this.state.status === 'offline') this.reconnect(); };
 
   /** The wifi button, for showing what happens when a phone loses its connection. */
   disconnect = () => { this.#off = true; this.#lost(); };
@@ -207,7 +226,8 @@ export class Feed {
     clearTimeout(this.#retry);
     if (this.state.status !== 'offline') return;
     this.#set({ status: 'connecting' });
-    this.#connect(true);
+    if (this.#stale) void this.load();   // it may be hours old, so start again instead of replaying every ball since
+    else this.#connect(true);
   };
   clearMissed = () => this.#set({ missed: null });
 }
