@@ -6,6 +6,8 @@ import { byOver, kind, label, overs, plural, sameOver, short, sum } from './form
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export const Chip = ({ ball, pop }: { ball: LiveBall; pop?: boolean }) => <span className={`chip num ${kind(ball) && `c${kind(ball)}`} ${pop ? 'pop' : ''}`}>{short(ball)}</span>;
+/** Empty places for the balls of this over still to come. */
+export const Slots = ({ over }: { over: LiveBall[] }) => <>{Array.from({ length: 6 - over.filter((b) => !b.extra).length }, (_, i) => <i key={i} className="slot" />)}</>;
 export const Stumps = () => <svg className="stumps" viewBox="0 0 64 60" aria-hidden="true"><path d="M16 58V14" /><path className="s2" d="M32 58V14" /><path d="M48 58V14" /><path className="b1" d="M17 9h12" /><path className="b2" d="M35 9h12" /></svg>;
 export const Bat = () => <svg className="bat" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><rect x="10.7" y="-2" width="2.6" height="9" rx="1.3" fill="#1b3a8f" /><path d="M8.5 9.5Q8.5 7 12 6.5Q15.5 7 15.5 9.5V23Q15.5 25.5 12 25.5Q8.5 25.5 8.5 23Z" fill="#d9973f" /></g></svg>;
 const Leather = () => <svg className="bat" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#d8343c" /><path d="M9.5 2.5q4.5 9.5 0 19M14.5 2.5q-4.5 9.5 0 19" transform="rotate(35 12 12)" fill="none" stroke="#fff" strokeWidth="1.5" strokeDasharray="2.4 1.6" /></svg>;
@@ -165,7 +167,7 @@ export function Live({ state, retry, onCardGone, openCard }: { state: State; ret
           <p><span className="dim">Over {last?.over ?? 1}</span><span className="num">{plural(sum(thisOver), 'run')}</span></p>
           <div>
             {thisOver.map((b) => <Chip key={b.seq} ball={b} pop={move && b === last} />)}
-            {Array.from({ length: 6 - thisOver.filter((b) => !b.extra).length }, (_, i) => <i key={i} className="slot" />)}
+            <Slots over={thisOver} />
           </div>
         </div>
         <div className="other dim num"><span>{now.bowlingTeam}</span><span>{second ? `${first.runs}/${first.wickets}` : 'Yet to bat'}</span></div>

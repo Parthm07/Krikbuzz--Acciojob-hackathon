@@ -29,12 +29,15 @@ header{flex:none;background:#1b3a8f;color:#fff;padding:0 8px;position:relative;z
 .avatar{width:30px;height:30px;border-radius:50%;background:#fff;color:#1b3a8f;font-weight:750;font-size:12px}
 header :focus-visible,.card :focus-visible{outline-color:#fff}
 .mini{width:100%;display:flex;align-items:center;gap:10px;background:#0d1f56;border-radius:14px;padding:6px 12px;margin-bottom:8px;text-align:left;font-size:14px;animation:page .28s ease-out}
-.mini i{width:8px;height:8px;border-radius:50%;background:#ff5a63;animation:pulse 1.6s infinite}
-.offline .mini i{background:#8d97b3;animation:none}
+.mini>i{width:8px;height:8px;border-radius:50%;background:#ff5a63;animation:pulse 1.6s infinite}
+.offline .mini>i{background:#8d97b3;animation:none}
 .mini b{font-size:20px;letter-spacing:-.4px}
-.mini .sc{flex:1;display:flex;align-items:baseline;gap:7px}
+.mini .sc{flex:1 0 auto;display:flex;align-items:baseline;gap:7px}
 .mini small{font-size:13px;color:#c3d0f2}
-.mini .chip{min-width:26px;height:26px;font-size:12px;padding:0 5px;background:#ffffff26}
+/* The whole over. With many extras it runs out of room, and then the newest balls stay in view. */
+.mini .now{flex:0 1 auto;min-width:0;display:flex;justify-content:flex-end;gap:4px;overflow:hidden}
+.mini .slot{flex:none;width:23px;height:23px;border-radius:50%;border:1.5px dashed #ffffff40}
+.mini .chip{flex:none;min-width:23px;height:23px;font-size:11.5px;padding:0 4px;background:#ffffff26}
 .mini .c4{background:var(--four)}.mini .c6{background:var(--six)}.mini .cW{background:var(--wk)}
 .banner{flex:none;padding:12px 20px;font-size:13.5px;display:flex;align-items:center;gap:12px}
 .banner b{display:block;font-size:14.5px}

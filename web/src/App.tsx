@@ -4,8 +4,8 @@ import { Ask, Composer, useAsk } from './Ask';
 import { checkSession, useUser } from './auth';
 import { Chat, EMOJIS, useChat } from './Chat';
 import { Feed, type LiveBall, type State } from './feed';
-import { overs, plural, shortTeam, sum } from './format';
-import { Chip, Live } from './Live';
+import { overs, plural, shortTeam, sum, sameOver } from './format';
+import { Chip, Live, Slots } from './Live';
 import { Predict, Ranks, Verdict } from './Predict';
 import { usePredictions } from './predictions';
 import { Scorecard } from './Scorecard';
@@ -79,11 +79,15 @@ function Alerts({ state }: { state: State }) {
 }
 
 /** The small score: on the other tabs, and on Live once the big one is scrolled away. */
-const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () => void }) => (
+const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () => void }) => {
+  const over = balls.filter((b) => sameOver(b, balls[0]!)).reverse();
+  return (
   <button className="mini num" onClick={open} aria-label={`${now.battingTeam} ${now.runs} for ${now.wickets}, ${overs(now.legalBalls)} overs. Open live score`}>
-    <i />{shortTeam(now.battingTeam)} <span className="sc"><b>{now.runs}/{now.wickets}</b><small>{overs(now.legalBalls)}</small></span>{balls.slice(0, 3).reverse().map((b) => <Chip key={b.seq} ball={b} />)}
+    <i />{shortTeam(now.battingTeam)} <span className="sc"><b>{now.runs}/{now.wickets}</b><small>{overs(now.legalBalls)}</small></span>
+    <span className="now">{over.map((b) => <Chip key={b.seq} ball={b} />)}<Slots over={over} /></span>
   </button>
-);
+  );
+};
 
 /** The full scorecard is part of Live, with its own address so the phone's back button closes it. */
 function useScorecard() {
