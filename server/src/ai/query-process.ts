@@ -6,10 +6,12 @@ import { constants, DatabaseSync } from 'node:sqlite';
 import type { Table } from './tables.ts';
 
 const { SQLITE_OK, SQLITE_DENY, SQLITE_SELECT, SQLITE_READ, SQLITE_FUNCTION } = constants;
+const MEMORY = 32 * 1024 * 1024;   // a match needs less than 1 MB
 
 process.on('message', ({ tables, sql }: { tables: Table[]; sql: string }) => {
-  const db = new DatabaseSync(':memory:');
+  const db = new DatabaseSync(':memory:', { limits: { length: 100_000 } });   // the longest text it may make
   try {
+    db.exec(`PRAGMA hard_heap_limit = ${MEMORY}`);   // a fan can talk the AI into a query that fills the memory, and the whole server would go down with it
     for (const { name, columns, rows } of tables) {
       db.exec(`CREATE TABLE ${name} (${columns.join(', ')})`);
       const insert = db.prepare(`INSERT INTO ${name} VALUES (${columns.map(() => '?').join()})`);

@@ -451,6 +451,12 @@ test('a query can only read the match, and a slow one is stopped', async () => {
   assert.deepEqual(await runQuery(data, 'SELECT count(*) AS n FROM balls; DROP TABLE balls').then((r) => r.map((x) => x.n)), [6]);
   const slow = `SELECT count(*) FROM ${'abcdefghijklmnop'.split('').map((x) => `balls ${x}`).join(', ')}`;
   await assert.rejects(runQuery(data, slow), /too long/);
+  // Nor can it fill the memory, which would take the whole server down.
+  for (const sql of ["SELECT length(printf('%.*c', 900000000, 'x')) AS n", 'SELECT hex(randomblob(400000000)) AS n', 'SELECT group_concat(a.commentary || b.commentary || c.commentary || d.commentary || e.commentary || f.commentary || g.commentary) AS n FROM balls a, balls b, balls c, balls d, balls e, balls f, balls g']) {
+    const started = Date.now();
+    await assert.rejects(runQuery(data, sql), /too big|memory/);
+    assert.ok(Date.now() - started < 1500, 'refused at once, not after the time limit');
+  }
   assert.equal((await runQuery(data, 'SELECT runs FROM innings'))[0]!.runs, 14);   // the next one works again
 });
 

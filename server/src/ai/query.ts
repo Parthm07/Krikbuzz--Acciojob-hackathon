@@ -12,7 +12,7 @@ let child: ChildProcess | null = null;
 let last: Promise<unknown> = Promise.resolve();
 
 function start() {
-  const c = fork(FILE, { env: {}, serialization: 'advanced', stdio: 'ignore' });   // no environment, so no keys
+  const c = fork(FILE, { env: {}, execArgv: ['--max-old-space-size=64'], serialization: 'advanced', stdio: 'ignore' });   // no environment, so no keys
   c.unref();
   c.channel?.unref();   // it must not keep the server open
   c.once('exit', () => { if (child === c) child = null; });
