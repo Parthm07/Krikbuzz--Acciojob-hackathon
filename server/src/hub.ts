@@ -5,7 +5,7 @@ import type { Bus, Message, News } from './bus.ts';
 import { pool } from './db.ts';
 import { forgetTable } from './predictions.ts';
 
-const KEEP = 20_000;         // more than the engine ever stores (about 18,000 balls), and only about 6 MB
+const KEEP = 3000;           // about 2 hours, like the engine keeps in the database. A longer history makes since=0 a very big answer
 const BATCH = 500;           // replayed balls sent to a fan in one go
 const TOO_SLOW = 1_000_000;  // bytes waiting for one fan before we drop them. They reconnect and catch up
 const CHECK_MS = 500;
@@ -17,24 +17,26 @@ export class Hub {
   newest: SavedBall | null = null;
   #bus: Bus;
   #onError: (err: unknown) => void;
+  #keep: number;
   #fans = new Set<WebSocket>();
   #away = new WeakSet<WebSocket>();                 // fans whose app is open but not on their screen
   #last = 0;                                        // seq of the newest ball sent to live fans
-  #balls: string[] = [];                            // every stored ball, already written as JSON. The newest is #last
+  #balls: string[] = [];                            // the newest balls, already written as JSON. The newest is #last
   #lastAt = 0;
   #readAt = 0;
   #told = new Set<number>();                        // ids of the newest chat messages sent
   #reading: Promise<void> | null = null;
   #timer: NodeJS.Timeout | undefined;
 
-  constructor(matchId: string, bus: Bus, onError: (err: unknown) => void) {
+  constructor(matchId: string, bus: Bus, onError: (err: unknown) => void, keep = KEEP) {
     this.matchId = matchId;
     this.#bus = bus;
     this.#onError = onError;
+    this.#keep = keep;
   }
 
   async start() {
-    this.#last = Math.max(0, ((await lastBall(pool, this.matchId))?.seq ?? 0) - KEEP);
+    this.#last = Math.max(0, ((await lastBall(pool, this.matchId))?.seq ?? 0) - this.#keep);
     await this.#read();   // fills #balls
     this.#bus.subscribe(this.matchId, (message: Message) => (message.type === 'ball' ? this.receive(message) : this.tell(message)));
     // Safety net: read the database when Redis is not connected, or when it has gone quiet.
@@ -116,7 +118,7 @@ export class Hub {
     this.newest = ball;
     this.#lastAt = Date.now();
     this.#balls.push(json);
-    if (this.#balls.length > KEEP) this.#balls.shift();
+    if (this.#balls.length > this.#keep) this.#balls.shift();
     for (const fan of this.#fans) {
       if (fan.bufferedAmount > TOO_SLOW) fan.terminate();
       else fan.send(json);

@@ -38,8 +38,8 @@ async function until(done: () => boolean, ms = 20_000) {
   }
 }
 /** One whole server: web, WebSocket and hub. */
-async function server(bus: Bus = noBus) {
-  const hub = new Hub(ID, bus, fail), hubs = new Map([[ID, hub]]);
+async function server(bus: Bus = noBus, keep?: number) {
+  const hub = new Hub(ID, bus, fail, keep), hubs = new Map([[ID, hub]]);
   const app = buildApp({ hubs });
   await hub.start();
   const sockets = attachWebSockets(app.server, hubs, fail);
@@ -182,6 +182,25 @@ test('a scorecard plus the balls after it gives the live score', async () => {
   assert.equal(scorecard.recent.at(-1)!.seq, scorecard.seq);
   assert.equal(scorecard.recent.length, 24);
   assert.ok(scorecard.intro.ground && scorecard.intro.text && scorecard.recent.every((b) => b.headline && b.style));
+  await s.close();
+});
+
+test('only the newest balls are kept: older ones are left out, and the rest still come in order', async () => {
+  const s = await server(noBus, 50);
+  const engine = bowl(2, (b) => s.hub.receive(b));
+  const watcher = await fan(s.host, 0);
+  await until(() => watcher.last() >= 120);
+  const { balls } = await (await s.get(`/api/matches/${ID}/balls?since=0`)).json() as { balls: SavedBall[] };
+  assert.equal(balls.length, 50);
+  checkFrom(balls, balls[0]!.seq - 1);
+  const f = await fan(s.host, 3);   // away for too long
+  await until(() => f.balls.length >= 60);
+  await engine.stop();
+  assert.ok(f.balls[0]!.seq > 60);
+  checkFrom(f.balls, f.balls[0]!.seq - 1);
+  const again = await server(noBus, 50);   // a restart keeps the same number
+  assert.equal(((await (await again.get(`/api/matches/${ID}/balls`)).json()) as { balls: SavedBall[] }).balls.length, 50);
+  await again.close();
   await s.close();
 });
 

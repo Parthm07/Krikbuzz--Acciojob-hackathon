@@ -186,6 +186,8 @@ export class Feed {
 
   /** Works out the new scorecard. If it ever differs from the server's own total, the scorecard is loaded again. */
   #apply(ball: LiveBall, arrived: State['arrived']): boolean {
+    const last = this.state.balls[0]?.seq;
+    if (last && ball.seq !== last + 1) { void this.load(); return false; }   // away for so long that the server no longer has the balls in between
     const before = this.state.match!, from = ball.run === before.run ? before : newMatch(ball.run);
     const match = matchOver(from) ? null : play(from, ball).match;
     if (match?.innings.at(-1)!.runs !== ball.totalRuns) { void this.load(); return false; }

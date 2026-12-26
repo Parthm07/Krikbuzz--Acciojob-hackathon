@@ -38,7 +38,7 @@ interface Options {
   onUpcoming?: (balls: Planned[]) => unknown;   // called after each ball with the balls still to come. Never waited for
   ballMs?: number;        // the brief asks for at least one ball every 3 seconds
   library?: Library;      // where to get matches written in advance
-  keepRuns?: number;      // older matches to keep. 74 is about 12 hours
+  keepRuns?: number;      // older matches to keep. 12 is about 2 hours
 }
 
 const LOCK = 727002;
@@ -54,7 +54,7 @@ const RETRY_MS = 250;   // a standby server must take over inside the 3 second l
  * Matches come from the library, whose saved AI lines are used when a fresh one is not ready.
  * After the last one it starts again from the first, as new matches with new seq and run numbers.
  */
-export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 2500, library = savedLibrary, keepRuns = 74 }: Options) {
+export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 2500, library = savedLibrary, keepRuns = 12 }: Options) {
   const stop = new AbortController();
   const wait = (ms: number, also?: AbortSignal) => sleep(ms, undefined, { signal: also ? AbortSignal.any([stop.signal, also]) : stop.signal }).catch(() => {});
   let bowling = false, hurried = 0, hurry = new AbortController();   // balls an admin asked for right away

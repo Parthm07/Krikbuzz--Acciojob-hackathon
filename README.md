@@ -94,7 +94,7 @@ The `demo` match never stops. Every 2.5 seconds the server:
 - **Restarts:** the server scores the saved balls of the current match again and carries on.
 - **Several servers:** a Postgres advisory lock lets one of them bowl. Another takes over if it stops.
 - **Library:** matches are played in advance with backup commentary, then bowled live one ball at a time. After the last one they start again as new matches, with new `seq` numbers. Without a library the server makes up each ball as it goes.
-- **History:** balls older than 74 matches (about 12 hours) are deleted, so `since=0` returns about the last 12 hours.
+- **History:** the last 12 matches (about 2 hours) are kept, so `since=0` returns about 3,000 balls and not a huge list. An app that was away for longer loads the scorecard again.
 - **DRS:** a reviewed ball is saved with its final decision. The app holds the result back for a moment. Play never pauses.
 
 ## AI

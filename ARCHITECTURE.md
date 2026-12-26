@@ -118,7 +118,7 @@ The database itself guards the rules that matter:
 | Choice | Why | What it costs |
 |---|---|---|
 | Save a ball, then announce it | A fan can never see a ball that a replay does not have | Each ball waits for one database write |
-| Balls in memory (up to 20,000, about 6 MB) | A replay needs no database, even when everyone reconnects at once | Memory on each server |
+| The last 3,000 balls in memory (about 2 hours) | A replay needs no database, even when everyone reconnects at once | Memory on each server. A fan away for longer gets the scorecard again, not every ball |
 | Plain `ws`, not Socket.IO | The contract is a plain WebSocket, and every ball is made into JSON once for all fans | We wrote reconnect and replay ourselves. A network that blocks WebSocket gets no live balls |
 | A PostgreSQL lock picks the server that bowls | No extra service, and it is freed by itself if that server dies | Needs a session connection, so not Supabase's transaction pooler |
 | Redis pub/sub, with the database as the safety net | Fast, and a lost message is found by its `seq` | Without Redis, other servers are up to half a second behind |
