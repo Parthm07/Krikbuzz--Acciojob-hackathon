@@ -15,11 +15,11 @@ batting: one row per batter who has come in
 bowling: one row per bowler who has bowled
   innings, team (the bowling team), player, overs (text), balls, runs, wickets, economy, dot_balls, wides, no_balls
 players: what each player did in one innings, for "best player", "man of the match" and fielding questions
-  innings, team, player, runs, wickets, catches, points (runs + 1 per four + 2 per six + 25 per wicket + 10 per catch)
+  innings, team, player, runs, wickets, catches, did (text: all the player has done in the whole match, such as '54 runs, 2 wickets'), points (only for ordering, never shown to fans)
 partnerships: one row per pair of batters
   innings, team, wicket_number (1 for the opening pair), batter_1, batter_2, runs (with extras), balls, unbroken (1 if still batting together, else 0)
 balls: one row per ball
-  seq (order), innings, over (1 to 20), ball (1 to 6), team (batting), batter, bowler, runs (off the bat), extras, total (runs + extras), extra_type ('wide', 'no_ball' or null), wicket (how, or null), player_out, review (DRS: 'out', 'not_out' or null), bowling_style ('fast', 'medium pace', 'off spin' or 'leg spin'), speed (km/h), length ('yorker', 'full', 'good length', 'back of a length' or 'short'), line ('on off stump', 'on middle stump', 'outside off', 'on the pads', 'down the leg side' or 'far outside off'), shot ('cover drive', 'straight drive', 'square cut', 'late cut', 'pull', 'flick', 'leg glance', 'lofted drive', 'slog sweep', 'defensive push', or null when the bat did not touch it), position (where it was fielded), fielder, team_runs and team_wickets (score after the ball), commentary`;
+  seq (order), innings, over (1 to 20), ball (1 to 6), team (batting), batter, bowler (there is no player column here: use one of these two), runs (off the bat), extras, total (runs + extras), extra_type ('wide', 'no_ball' or null), wicket (how, or null), player_out, strike_rotated (1 if the batters ran an odd number of runs and so changed ends, else 0), review (DRS: 'out', 'not_out' or null), bowling_style ('fast', 'medium pace', 'off spin' or 'leg spin'), speed (km/h), length ('yorker', 'full', 'good length', 'back of a length' or 'short'), line ('on off stump', 'on middle stump', 'outside off', 'on the pads', 'down the leg side' or 'far outside off'), shot ('cover drive', 'straight drive', 'square cut', 'late cut', 'pull', 'flick', 'leg glance', 'lofted drive', 'slog sweep', 'defensive push', or null when the bat did not touch it), position (where it was fielded), fielder, team_runs and team_wickets (score after the ball), commentary`;
 
 type Value = string | number | null;
 export interface Table { name: string; columns: string[]; rows: Value[][] }
@@ -89,15 +89,22 @@ export function tables(match: Match, balls: SavedBall[]): Table[] {
     }
 
     const add = (team: string, player: string, runs: number, wickets: number, catches: number, more = 0) =>
-      rows.players!.push({ innings, team, player, runs, wickets, catches, points: runs + more + 25 * wickets + 10 * catches });
+      rows.players!.push({ innings, team, player, runs, wickets, catches, points: runs + more + 25 * wickets + 10 * catches });   // 1 more per four and 2 per six
     for (const b of side.batters) if (b.balls) add(side.battingTeam, b.name, b.runs, 0, 0, b.fours + 2 * b.sixes);
     const fielders = new Set([...of.map((b) => b.bowler), ...of.filter((b) => b.wicket).map((b) => b.detail.fielder)]);
     for (const name of fielders) if (name) add(side.bowlingTeam, name, 0, side.bowlers.find((b) => b.name === name)?.wickets ?? 0, of.filter((b) => b.wicket?.startsWith('caught') && b.detail.fielder === name).length);
   });
 
+  // A player bats in one innings and fields in the other, so what they did is added up over both.
+  for (const p of rows.players!) {
+    const total = (key: 'runs' | 'wickets' | 'catches') => rows.players!.filter((x) => x.player === p.player).reduce((n, x) => n + Number(x[key]), 0);
+    const parts = ([['runs', 'run', 'runs'], ['wickets', 'wicket', 'wickets'], ['catches', 'catch', 'catches']] as const).map(([key, one, many]) => [total(key), one, many] as const).filter(([n]) => n);
+    p.did = parts.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(', ') || '0 runs';
+  }
+
   for (const b of balls) rows.balls!.push({
     seq: b.seq, innings: b.innings, over: b.over, ball: b.ball, team: b.battingTeam, batter: b.striker, bowler: b.bowler, runs: b.runsBat, extras: b.extras, total: b.runsBat + b.extras,
-    extra_type: b.extra, wicket: b.wicket, player_out: b.playerOut, review: b.review, bowling_style: b.detail.style, speed: b.detail.speed, length: b.detail.length, line: b.detail.line,
+    extra_type: b.extra, wicket: b.wicket, player_out: b.playerOut, strike_rotated: b.runsBat % 2 === 1 && !b.wicket ? 1 : 0, review: b.review, bowling_style: b.detail.style, speed: b.detail.speed, length: b.detail.length, line: b.detail.line,
     shot: b.detail.shot, position: b.detail.position, fielder: b.detail.fielder, team_runs: b.totalRuns, team_wickets: b.totalWickets, commentary: b.commentary,
   });
 

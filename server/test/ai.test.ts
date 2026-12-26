@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { answer, planProblem, REFUSAL } from '../src/ai/ask.ts';
+import { answer, leansOn, planProblem, REFUSAL, type Said } from '../src/ai/ask.ts';
 import { brief, describe, describeConditions, isReport, openingProblem, problemWith, reword, shout, withoutSpeed, writeCommentary, writeOpening } from '../src/ai/commentary.ts';
 import { AiUnavailable, createAsk, type Ask } from '../src/ai/llm.ts';
 import { moderate } from '../src/ai/moderation.ts';
@@ -335,10 +335,10 @@ test('common questions are answered from the stored balls without AI', async () 
 });
 
 test('the AI writes the query, our data fills the gaps, and the AI is asked only once', async () => {
-  const best = plan('SELECT player, points, runs FROM players WHERE points = (SELECT max(points) FROM players)', '{player} is the best player by points, with {points}: {runs} runs.');
+  const best = plan('SELECT player, did FROM players WHERE points = (SELECT max(points) FROM players)', '{player} is the best player so far, with {did}.');
   assert.equal(await answer(says(plan('SELECT wickets, runs FROM innings', '{wickets} wickets, {runs} runs')), 'Wickets down?', read), '1 wicket, 14 runs');
   const ask = says(best);
-  assert.equal(await answer(ask, 'Best player of the innings?', read), 'K. Bala is the best player by points, with 25: 0 runs.');
+  assert.equal(await answer(ask, 'Best player of the innings?', read), 'K. Bala is the best player so far, with 1 wicket.');
   const later = saved(start.match, [1, 2, 3, 4, 5, 6].map(() => hit(6)));
   const now = { match: later.match, balls: [...start.balls, ...later.balls] };
   assert.match(await answer(ask, 'best player of the innings', async () => now), /^A. Mehra is the best player/);
@@ -366,13 +366,44 @@ test('one result is a sentence, and several are a heading with a list', async ()
     assert.equal(lines.length > 1, count > 1);
   }
   for (const q of ['Which over had the most runs?', 'Who is the best player so far?', 'What is the biggest partnership?']) assert.match(await answer(noAi, q, whole), /\d/);
-  const catchers = plan('SELECT player, points FROM players WHERE points > 0', '{player}: {points}', 'None.', '{count} catches taken');
+  const catchers = plan('SELECT player, catches FROM players WHERE catches > 0', '{player}: {catches}', 'None.', '{count} catches taken');
   assert.match(await answer(says(catchers), 'Who took catches?', whole), /^Catches taken\n/);   // rows here are players, so their number is not shown
   assert.match(planProblem(plan('SELECT innings, runs FROM balls WHERE runs = 4 AND extras = 0', '{runs}'), 'List the fours')!, /no-ball/);
   for (const [q, value] of [['How is the pitch?', conditionsOf(2).pitch], ['Who won the toss?', conditionsOf(2).tossWinner], ['Where is the match?', conditionsOf(2).ground]] as const) assert.ok((await answer(noAi, q, whole)).includes(value));
   const lazy = { ...plan('SELECT over, ball, total, innings FROM balls WHERE total > 3 ORDER BY seq', 'unused'), answer: '', item: 'Over {over} of innings {innings}: {total}\nOver {over}: {total}' };
   assert.equal(await answer(says(lazy), 'Which were fours or more?', read), '2 found\n• Over 1: 6\n• Over 1: 4');
   assert.match(planProblem(plan('SELECT runs FROM innings', '{runs}', 'x', '{runs} runs'), 'q')!, /heading/);
+});
+
+test('points choose the best player but are never shown', async () => {
+  assert.equal(await answer(noAi, 'Who is the best player so far?', read), 'K. Bala is the best player so far, with 1 wicket.');
+  const shown = plan('SELECT player, points FROM players', '{player} has {points} points.');
+  assert.match(planProblem(shown, 'Who is the man of the match?')!, /points/);
+  assert.equal(planProblem(shown, 'How many points does each player have?'), null);
+});
+
+test('strike rotations are the odd runs the batters ran', async () => {
+  assert.equal(await answer(noAi, 'How many strike rotations were done in this match?', read), 'Jaipur Jets have rotated the strike 1 time so far, by running a single or a three.');
+});
+
+test('Ask remembers what was said, but only for a question that needs it', async () => {
+  const history = [{ from: 'fan', text: 'Who is the top scorer?' }, { from: 'app', text: 'A. Mehra of Jaipur Jets is the top scorer, with 7 off 2 balls.' }] as const;
+  const seen: string[] = [], his = plan("SELECT player, strike_rate FROM batting WHERE player LIKE '%Mehra%'", '{player} has a strike rate of {strike_rate}.');
+  const ask = (async ({ user }: { user: string }) => { seen.push(user); return his; }) as unknown as Ask;
+  const say = (q: string, before: readonly Said[] = history) => answer(ask, q, read, () => {}, [...before]);
+  assert.equal(await say('What is his strike rate?'), 'A. Mehra has a strike rate of 350.');
+  assert.match(seen[0]!, /Said just before: .*A\. Mehra of Jaipur Jets/);
+  await say('What is his strike rate?');
+  assert.equal(seen.length, 2);   // "his" can be someone else next time, so this answer is not remembered
+  assert.equal(await say('What is his strike rate?', []), REFUSAL);   // nobody was named, so the AI may not pick a player
+  seen.length = 0;
+  await say('What strike rate does Mehra have today');
+  assert.ok(!seen[0]!.includes('Said just before'));   // clear by itself
+  assert.equal(await say('score'), 'Jaipur Jets: 14/1 in 0.5 overs');   // a usual question stays one
+  const others = plan("SELECT player, runs FROM bowling WHERE team LIKE '%Nanded%'", '{player}: {runs}');
+  assert.equal(await answer(says(others), 'and for the other team?', read, () => {}, [...history]), 'K. Bala: 14');
+  for (const q of ['and in the second innings', 'who got him out', 'uska strike rate kya hai', 'strike rate']) assert.ok(leansOn(q), q);
+  for (const q of ['how many sixes has rao hit', 'which over had the most runs', 'who won the toss in this match']) assert.ok(!leansOn(q), q);
 });
 
 test('the tables add up at every stage of a match', () => {

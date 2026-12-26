@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { answer } from './ai/ask.ts';
+import { answer, type Said } from './ai/ask.ts';
 import { AiUnavailable, type Ask } from './ai/llm.ts';
 import { requireAdmin } from './auth.ts';
 import { loadMatch, wrapOfRun } from './balls.ts';
@@ -62,14 +62,17 @@ export async function matchRoutes(app: FastifyInstance, { hubs, ask, bowlNow }: 
     return { simulating: true, balls };
   });
 
-  app.post<{ Params: { id: string }; Body: { question: string } }>('/api/matches/:id/ask', {
-    schema: { body: { type: 'object', required: ['question'], properties: { question: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' } } } },
+  app.post<{ Params: { id: string }; Body: { question: string; history?: Said[] } }>('/api/matches/:id/ask', {
+    schema: { body: { type: 'object', required: ['question'], properties: {
+      question: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
+      history: { type: 'array', maxItems: 10, items: { type: 'object', required: ['from', 'text'], properties: { from: { enum: ['fan', 'app'] }, text: { type: 'string', maxLength: 300 } } } },   // the last messages, so "what about his strike rate?" works
+    } } },
   }, async (req, reply) => {
     const { id } = req.params;
     if (!hubs.has(id)) return reply.code(404).send({ error: 'Match not found' });
     if (!mayAsk(addressOf(req))) return reply.code(429).send({ error: 'That is a lot of questions. Please wait a minute.' });
     try {
-      return { answer: await answer(ask, req.body.question, () => loadMatch(pool, id), (problem) => req.log.warn({ problem }, 'Ask: the AI made a mistake')) };
+      return { answer: await answer(ask, req.body.question, () => loadMatch(pool, id), (problem) => req.log.warn({ problem }, 'Ask: the AI made a mistake'), req.body.history) };
     } catch (err) {
       if (!(err instanceof AiUnavailable)) throw err;
       return reply.code(503).send({ error: 'Ask is busy right now. Please try again in a minute.' });
