@@ -6,7 +6,7 @@ import { writeWrap } from './wrap.ts';
 const SOON = 4;        // balls about to be bowled. The AI could not answer in time
 const AHEAD = 68;      // almost three minutes of play
 const GROUP = 50;      // of this many balls in a row...
-const BATCH = 30;      // ...the AI writes the 30 that matter most (60%), all in one request, because free limits count requests
+const BATCH = 40;      // ...the AI is asked for the 40 that matter most, all in one request, because free limits count requests. Some lines fail the checks, so at least 70% of all balls get a new one
 const TRIES = 3;
 const PAUSE_MS = 30_000;
 
@@ -22,7 +22,7 @@ export function weight({ ball, story, improved }: Pick<Planned, 'ball' | 'story'
 
 /**
  * Has the AI write commentary during the match, its wrap, and the opening of the next one, a minute or two before each ball is bowled.
- * It writes for the 60% of balls that matter most. The others use their saved line, and so does a ball whose line is not ready, because the match never waits.
+ * At least 70% of balls get a new line, those that matter most first. The others use their saved line, and so does a ball whose line is not ready, because the match never waits.
  * Call the result after every ball with the balls still to come.
  */
 export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: unknown) => void, onWritten: (written: Planned[], asked: number) => void = () => {}) {
@@ -45,7 +45,7 @@ export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: 
         story.text = 'ground' in story ? await writeOpening(ask, story) : await writeWrap(ask, story);
         return;   // the lines are written after the next ball
       }
-      const lines = await writeCommentary(ask, todo, 2, undefined, 30_000);   // rejected lines are asked for once more right away
+      const lines = await writeCommentary(ask, todo, 2, undefined, 20_000);   // 40 lines take 6 to 12 seconds. Rejected lines are asked for once more right away
       for (const ball of group) if (!best.includes(ball)) settled.add(ball);
       todo.forEach((ball, i) => {
         tries.set(ball, (tries.get(ball) ?? 0) + 1);   // a rejected line is asked for again with the next batch

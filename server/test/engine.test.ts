@@ -166,14 +166,14 @@ const fakeAi = () => {
   return ask;
 };
 
-test('AI writes fresh lines for the 60% of balls that matter most, also across the end of a match', async () => {
+test('AI writes fresh lines for at least 70% of balls, those that matter most first, also across the end of a match', async () => {
   const errors: unknown[] = [], ai = fakeAi(), written: Planned[] = [];
   const a = run(1, { library, onUpcoming: liveCommentary(ai, () => true, (e) => errors.push(e), (lines) => written.push(...lines)) });
   await until(() => (a.balls.at(-1)?.run ?? 0) >= 2 && a.balls.at(-1)!.over >= 2);
   await a.stop();
   assert.deepEqual([...errors, ...a.errors], []);
   const later = a.balls.slice(60), fresh = later.filter((b) => /^(A: )?Now /.test(b.commentary)), share = fresh.length / later.length;
-  assert.ok(share > 0.5 && share < 0.7, `AI wrote ${share}`);
+  assert.ok(share > 0.7 && share < 0.9, `AI wrote ${share}`);
   const big = later.filter((b) => b.wicket || b.runsBat >= 4 || b.review);
   assert.ok(big.filter((b) => fresh.includes(b)).length > big.length * 0.9);
   assert.ok(written.length && written.every((b) => b.index === null || matches[(b.ball.run - 1) % 2]![b.index]!.detail === b.ball.detail));   // each knows its place in the library
