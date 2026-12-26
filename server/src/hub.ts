@@ -23,6 +23,7 @@ export class Hub {
   #last = 0;                                        // seq of the newest ball sent to live fans
   #balls: string[] = [];                            // the newest balls, already written as JSON. The newest is #last
   #lastAt = 0;
+  #ownAt = 0;                                       // when this server last bowled a ball itself
   #readAt = 0;
   #told = new Set<number>();                        // ids of the newest chat messages sent
   #reading: Promise<void> | null = null;
@@ -38,9 +39,11 @@ export class Hub {
   async start() {
     this.#last = Math.max(0, ((await lastBall(pool, this.matchId))?.seq ?? 0) - this.#keep);
     await this.#read();   // fills #balls
-    this.#bus.subscribe(this.matchId, (message: Message) => (message.type === 'ball' ? this.receive(message) : this.tell(message)));
+    this.#bus.subscribe(this.matchId, (message: Message) => (message.type === 'ball' ? this.receive(message, false) : this.tell(message)));
     // Safety net: read the database when Redis is not connected, or when it has gone quiet.
+    // Not while this server bowls: it has every ball already, and asking anyway used most of the free traffic.
     this.#timer = setInterval(() => {
+      if (Date.now() - this.#ownAt < QUIET_MS) return;
       if (!this.#bus.ready() || Date.now() - this.#lastAt > QUIET_MS) void this.#read().catch(this.#onError);
     }, CHECK_MS);
   }
@@ -51,7 +54,8 @@ export class Hub {
   }
 
   /** A new ball from this server's engine or from Redis. It is always in the database already. */
-  receive(ball: SavedBall) {
+  receive(ball: SavedBall, own = true) {
+    if (own) this.#ownAt = Date.now();
     if (ball.seq <= this.#last) return;                                          // already sent
     if (ball.seq === this.#last + 1) this.#send(ball);
     else void this.#read().catch(this.#onError);                                 // we missed some, so read them all

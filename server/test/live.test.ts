@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { after, afterEach, before, beforeEach, test } from 'node:test';
+import { after, afterEach, before, beforeEach, mock, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import { buildApp } from '../src/app.ts';
@@ -201,6 +201,21 @@ test('only the newest balls are kept: older ones are left out, and the rest stil
   const again = await server(noBus, 50);   // a restart keeps the same number
   assert.equal(((await (await again.get(`/api/matches/${ID}/balls`)).json()) as { balls: SavedBall[] }).balls.length, 50);
   await again.close();
+  await s.close();
+});
+
+test('a server that bowls does not ask the database for its own balls, and asks again when they stop', async () => {
+  const s = await server(), asked = mock.method(pool, 'query');
+  const reads = () => asked.mock.calls.filter((c) => String(c.arguments[0]).includes('seq > $2')).length;
+  const engine = bowl(100, (b) => s.hub.receive(b));
+  const f = await fan(s.host, 0);
+  await until(() => f.last() >= 3);
+  const before = reads();
+  await until(() => f.last() >= 20);
+  assert.equal(reads(), before);
+  await engine.stop();
+  await until(() => reads() > before);   // another server may be bowling now
+  mock.restoreAll();
   await s.close();
 });
 
