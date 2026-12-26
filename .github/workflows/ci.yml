@@ -1,0 +1,41 @@
+# Runs on every push: types, build, every test, then the checks a judge would make on a running server.
+# Postgres and Redis are made for this run only. It never touches the live database and has no AI keys.
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: krikbuzz, POSTGRES_PASSWORD: krikbuzz, POSTGRES_DB: krikbuzz }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U krikbuzz" --health-interval 2s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 20
+    env:
+      DATABASE_URL: postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.5.0   # the same as on Render
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build       # before the tests, because one of them asks for the built files
+      - run: npm test
+      - name: Every address in the problem statement, on a running server
+        run: |
+          npm start > server.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/api/health
+          npm run check -w server -- http://localhost:3000 || { cat server.log; exit 1; }

@@ -27,6 +27,8 @@ npm run fans -w server -- http://localhost:3000 50 30   # 50 fans for 30 seconds
 npm run check -w server -- http://localhost:3000         # every address in the problem statement, also on a live link
 ```
 
+GitHub runs all of this on every push (`.github/workflows/ci.yml`), with its own empty database.
+
 Add a database change as a new numbered file in `server/migrations/`. Never edit one that has already run.
 
 ## Match engine
@@ -148,6 +150,9 @@ Send the token as `Authorization: Bearer <token>`.
 - **New fan:** opens the scorecard, then connects with its `seq`. Without `since`, the feed starts from the next live ball.
 - **Reconnecting fan:** sends the last `seq` they saw. The server sends the missed balls in batches, and adds the fan to the live list in the same step as the last batch, so no ball is lost or repeated (`server/src/hub.ts`).
 - **Several servers:** the one that bowls publishes each ball on Redis. A server that misses a message, or has no Redis, reads the database twice a second instead.
+- **Everyone cut off at once**, as in an update: each phone waits a random time before it connects again, and longer each time (`retryIn` in `web/src/feed.ts`), so they do not all come back in the same moment.
+- **Slow database:** nothing waits longer than 10 seconds for it. The fan gets a 503 that says to try again, and the match carries on from the last saved ball (`server/src/db.ts`).
+- **Repeat visits:** a browser keeps the app's code for good, because its file name changes with every update.
 - **Slow fans:** a connection with too much data waiting is dropped. The app reconnects and catches up.
 
 ## Live link
