@@ -40,12 +40,12 @@ function Side({ side, playing }: { side: Innings; playing: boolean }) {
 }
 
 /** Every batter and bowler of the match. It is counted from the balls on this phone, so it is live and still opens offline. */
-export function Scorecard({ match, balls, close }: { match: Match; balls: LiveBall[]; close: () => void }) {
+export function Scorecard({ match, balls }: { match: Match; balls: LiveBall[] }) {
   const [picked, setPicked] = useState<number | null>(null);   // null follows the innings being played
   const latest = match.innings.length - 1, shown = picked ?? latest, first = match.innings[0]!, side = match.innings[shown], summary = balls.find((b) => b.innings === shown + 1 && b.summary)?.summary;
   return (
     <>
-      <div className="back"><button onClick={close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Live</button><h1>Scorecard</h1></div>
+      <h1>Scorecard</h1>
       <div className="seg sides num" role="group" aria-label="Innings">
         {[first.battingTeam, first.bowlingTeam].map((team, i) => {
           const s = match.innings[i];

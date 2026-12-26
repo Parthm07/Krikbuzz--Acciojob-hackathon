@@ -190,7 +190,7 @@ export function Live({ state, retry, onCardGone, openCard }: { state: State; ret
         </ul>
         {bowler && <ul aria-label="Bowling"><li><span>{bowler.name}<Leather /></span><span aria-hidden="true"><b>{bowler.wickets}/{bowler.runs}</b> ({overs(bowler.balls)})</span><span className="sr">{plural(bowler.wickets, 'wicket')} for {bowler.runs} in {overs(bowler.balls)} overs</span></li></ul>}
       </div>
-      <div className="fh"><h2>Ball by ball</h2><button className="more" onClick={openCard}>Full scorecard<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button></div>
+      <div className="fh"><h2>Commentary</h2><button className="more" onClick={openCard}>Full scorecard<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button></div>
       {balls.length ? <FeedList {...state} /> : <p className="empty">The first ball is on its way.</p>}
     </>
   );

@@ -4,7 +4,7 @@ import { api } from './auth';
 import { canListen, useVoice, type Voice } from './voice';
 
 export interface Message { id: number; mine?: boolean; text: string; failed?: boolean }
-const IDEAS = ['Who is the best player so far?', 'Who is the top scorer?', 'What is the biggest partnership?', 'kitne chhakke lage?', 'Which over had the most runs?', 'Who will win?'];
+const IDEAS = ['Who is the best player so far?', 'Who is the top scorer?', 'Which ball suits this pitch?', 'kitne chhakke lage?', 'What lengths have been bowled?', 'Who will win?'];
 let id = 0;
 
 /** Questions go to the server, which answers only from this match's saved balls. */

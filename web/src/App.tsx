@@ -13,12 +13,13 @@ import { Account, SignIn } from './SignIn';
 
 const TABS = {
   live: ['Live', <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M12 5v14M6.5 12h2M15.5 12h2" /></>],
+  card: ['Scorecard', <><rect x="4" y="3.500" width="16" height="17" rx="2.500" /><path d="M4 9h16M8 13h4M8 16.500h4M16 13v.1M16 16.500v.1" /></>],
   predict: ['Predict', <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /></>],
   chat: ['Chat', <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.200A8 8 0 1 1 20 12Z" />],
   ask: ['Ask', <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.500 2.500 0 1 1 3.600 2.200c-.8.4-1.100.9-1.100 1.800M12 16.800v.1" /></>],
 } satisfies Record<string, [string, ReactNode]>;
 type Tab = keyof typeof TABS;
-/** Live is open to everyone. The rest needs an account, and this says why. */
+/** Live and Scorecard are open to everyone. The rest needs an account, and this says why. */
 const WHY: Partial<Record<Tab, string>> = { predict: 'Sign in to predict the next over and join the leaderboard.', chat: 'Sign in to chat with other fans.', ask: 'Sign in to ask about the match.' };
 const feed = new Feed();
 
@@ -88,24 +89,16 @@ const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () 
   );
 };
 
-/** The full scorecard is part of Live, with its own address so the phone's back button closes it. */
-function useScorecard() {
-  const at = () => location.hash === '#scorecard', [shown, setShown] = useState(at);
-  useEffect(() => { const change = () => setShown(at()); window.addEventListener('popstate', change); return () => window.removeEventListener('popstate', change); }, []);
-  return [shown, () => { history.pushState(null, '', '#scorecard'); setShown(true); }, () => { if (at()) history.replaceState(null, '', location.pathname); setShown(false); }] as const;
-}
-
 export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
-  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false), [full, openCard, closeCard] = useScorecard();
+  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), asking = useAsk(away), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false);
   const user = useUser(), [sheet, setSheet] = useState<Tab | 'account' | null>(null);   // the sign in sheet remembers which tab was wanted
   const chat = useChat(feed, user, state), predictions = usePredictions(user, state), { result, closeResult } = predictions;
   useEffect(() => { feed.start(); checkSession(); return () => feed.stop(); }, []);
   useEffect(() => { if (!user) { setTab('live'); setSheet(null); asking.clear(); } }, [user?.id]);
-  useEffect(() => { main.current?.scrollTo(0, tab === 'chat' ? main.current.scrollHeight : 0); }, [tab, full]);
+  useEffect(() => { main.current?.scrollTo(0, tab === 'chat' ? main.current.scrollHeight : 0); }, [tab]);
   const now = match?.innings.at(-1);
-  const card = tab === 'live' && full && status !== 'error' && match, go = (to: Tab) => { closeCard(); setTab(to); };
-  const open = (to: Tab) => (to === 'live' || user ? go(to) : setSheet(to));
+  const open = (to: Tab) => (to === 'live' || to === 'card' || user ? setTab(to) : setSheet(to));
   const covered = tab === 'live' && gone && Boolean(now);   // scrolled down on Live, the small score takes the place of the top bar
   return (
     <div style={{ display: 'contents' }} className={away ? 'offline' : status === 'syncing' ? 'syncing' : ''}>
@@ -118,14 +111,14 @@ export function App() {
           {user ? <button className="avatar" aria-label={`Account: ${user.name}`} onClick={() => setSheet('account')}>{[...user.name].slice(0, 2).join('').toUpperCase()}</button>
             : <button className="signin" onClick={() => setSheet('live')}>Sign in</button>}
         </div>
-        {(tab !== 'live' || card) && now && <Mini now={now} balls={balls} open={() => go('live')} />}
+        {tab !== 'live' && now && <Mini now={now} balls={balls} open={() => setTab('live')} />}
       </header>
       <Banner state={state} />
       {covered && <div className="peek"><Mini now={now!} balls={balls} open={() => main.current?.scrollTo(0, 0)} /></div>}
       <main ref={main}>
-        <section key={card ? 'card' : tab} aria-label={card ? 'Scorecard' : TABS[tab][0]}>
-          {card ? <Scorecard key={card.run} match={card} balls={balls} close={closeCard} />
-            : tab === 'live' ? <Live state={state} retry={feed.load} onCardGone={setGone} openCard={openCard} />
+        <section key={tab} aria-label={TABS[tab][0]}>
+          {tab === 'card' && match && status !== 'error' ? <Scorecard key={match.run} match={match} balls={balls} />
+            : tab === 'live' || tab === 'card' ? <Live state={state} retry={feed.load} onCardGone={setGone} openCard={() => setTab('card')} />
             : tab === 'ask' ? <Ask {...asking} />
             : tab === 'predict' ? <Predict p={predictions} state={state} myId={user?.id ?? ''} />
             : <Chat {...chat} myId={user?.id ?? ''} />}
@@ -138,8 +131,8 @@ export function App() {
         {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} className={t === 'predict' && user && predictions.open ? 'open' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
       </nav>
       {sheet === 'account' ? user && <Account user={user} close={() => setSheet(null)} />
-        : sheet && <SignIn why={WHY[sheet] ?? 'Predict, chat and ask about the match.'} done={() => { go(sheet); setSheet(null); }} close={() => setSheet(null)} />}
-      {result && !state.missed?.long && <Verdict key={`${result.pick.run}-${result.pick.innings}-${result.pick.over}`} result={result} close={closeResult} again={() => { closeResult(); go('predict'); }} />}
+        : sheet && <SignIn why={WHY[sheet] ?? 'Predict, chat and ask about the match.'} done={() => { setTab(sheet); setSheet(null); }} close={() => setSheet(null)} />}
+      {result && !state.missed?.long && <Verdict key={`${result.pick.run}-${result.pick.innings}-${result.pick.over}`} result={result} close={closeResult} again={() => { closeResult(); setTab('predict'); }} />}
       {state.missed?.long && <Away balls={state.missed.balls} />}
     </div>
   );
