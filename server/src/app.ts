@@ -5,6 +5,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { createAsk, type Ask } from './ai/llm.ts';
 import { authRoutes } from './auth.ts';
+import { chatRoutes } from './chat.ts';
 import type { Hub } from './hub.ts';
 import { matchRoutes } from './matches.ts';
 import { predictionRoutes } from './predictions.ts';
@@ -30,11 +31,13 @@ export function buildApp(opts: Options = {}) {
   });
   app.register(fastifyCompress, { encodings: ['gzip'] });
 
+  const hubs = opts.hubs ?? new Map<string, Hub>(), ask = opts.ask ?? createAsk([]);
   app.register(async (api) => {
     api.get('/api/health', async () => ({ status: 'ok' }));
     await api.register(authRoutes);
-    await api.register(predictionRoutes, { hubs: opts.hubs ?? new Map() });
-    await api.register(matchRoutes, { hubs: opts.hubs ?? new Map(), ask: opts.ask ?? createAsk([]), bowlNow: opts.bowlNow ?? (() => false) });
+    await api.register(predictionRoutes, { hubs });
+    await api.register(chatRoutes, { hubs, ask });
+    await api.register(matchRoutes, { hubs, ask, bowlNow: opts.bowlNow ?? (() => false) });
   });
 
   // In production this one service also serves the built web app.

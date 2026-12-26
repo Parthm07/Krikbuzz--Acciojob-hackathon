@@ -37,7 +37,7 @@ export async function moderate(ask: Ask, text: string, onError: (err: unknown) =
   const key = plain(text).replace(/\s+/g, ' ').trim(), hit = seen.get(key);
   if (hit) return hit;
   try {
-    const { allowed, reason } = await ask<{ allowed: boolean; reason: string }>({ system: SYSTEM, user: `Message: ${JSON.stringify(text)}`, schema: SCHEMA, maxTokens: 200, timeoutMs: 5000 });
+    const { allowed, reason } = await ask<{ allowed: boolean; reason: string }>({ system: SYSTEM, user: `Message: ${JSON.stringify(text)}`, schema: SCHEMA, maxTokens: 200, timeoutMs: 3000 });
     const verdict: Verdict = allowed === true ? { allowed: true, reason: null } : { allowed: false, reason: reason && reason !== 'none' ? reason : 'other' };
     if (seen.size > 5000) seen.delete(seen.keys().next().value!);
     seen.set(key, verdict);

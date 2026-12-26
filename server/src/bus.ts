@@ -1,11 +1,14 @@
 import { createClient } from 'redis';
 import type { SavedBall } from './balls.ts';
+import type { ChatMessage } from './chat.ts';
 import type { TableNews } from './predictions.ts';
 
 /** What fans are told over WebSocket. */
-export type Message = SavedBall | TableNews;
+export type Message = SavedBall | News;
+/** Anything that is not a ball. */
+export type News = TableNews | ChatMessage;
 
-/** Tells the other servers about each new ball and leaderboard. */
+/** Tells the other servers about each new ball, leaderboard and chat message. */
 export interface Bus {
   ready: () => boolean;
   publish: (matchId: string, message: Message) => void;

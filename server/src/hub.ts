@@ -1,9 +1,9 @@
 import type { Duplex } from 'node:stream';
 import type { WebSocket } from 'ws';
 import { ballsAfter, lastBall, type SavedBall } from './balls.ts';
-import type { Bus, Message } from './bus.ts';
+import type { Bus, Message, News } from './bus.ts';
 import { pool } from './db.ts';
-import { forgetTable, type TableNews } from './predictions.ts';
+import { forgetTable } from './predictions.ts';
 
 const KEEP = 20_000;         // more than the engine ever stores (about 18,000 balls), and only about 6 MB
 const BATCH = 500;           // replayed balls sent to a fan in one go
@@ -23,6 +23,7 @@ export class Hub {
   #balls: string[] = [];                            // every stored ball, already written as JSON. The newest is #last
   #lastAt = 0;
   #readAt = 0;
+  #told = new Set<number>();                        // ids of the newest chat messages sent
   #reading: Promise<void> | null = null;
   #timer: NodeJS.Timeout | undefined;
 
@@ -55,10 +56,20 @@ export class Hub {
   }
 
   /** Anything that is not a ball. It has no seq and is not replayed: a fan who was away asks the API. */
-  tell(news: TableNews) {
-    forgetTable(this.matchId);
+  tell(news: News) {
+    if (news.type === 'chat') {
+      if (this.#told.has(news.id)) return;   // Redis also brings back our own messages
+      this.#told.add(news.id);
+      if (this.#told.size > 500) this.#told.delete(this.#told.values().next().value!);
+    } else forgetTable(this.matchId);
     const json = JSON.stringify(news);
     for (const fan of this.#fans) if (fan.bufferedAmount <= TOO_SLOW) fan.send(json);
+  }
+
+  /** Tells the fans here and on every other server. */
+  share(news: News) {
+    this.tell(news);
+    this.#bus.publish(this.matchId, news);
   }
 
   /** The app tells us when it goes off the screen and when it is back. Balls are sent either way. */

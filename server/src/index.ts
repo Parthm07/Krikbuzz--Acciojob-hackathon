@@ -30,9 +30,7 @@ const writer = createAsk(providers.filter((p) => !p.name.startsWith('groq')), on
 /** Scores the over that has just ended and shows everyone the new table. The match does not wait for it. */
 async function endOver(run: number) {
   if (!await scorePredictions('demo', run)) return;
-  const news = await tableNews('demo');
-  demo.tell(news);
-  bus.publish('demo', news);
+  demo.share(await tableNews('demo'));
 }
 
 const engine = startEngine({

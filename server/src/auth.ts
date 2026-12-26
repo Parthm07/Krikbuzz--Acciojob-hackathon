@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { isAbusive } from './ai/moderation.ts';
 import { pool } from './db.ts';
 import { limiter } from './limit.ts';
 import { checkPassword, hashPassword } from './password.ts';
@@ -49,6 +50,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (!mayTry(req.ip)) return reply.code(429).send(busy);
     const email = cleanEmail(req.body.email), { password } = req.body, name = req.body.name.replace(/[\p{C}\s]+/gu, ' ').trim();
     const problem = !name || name.length > 40 ? 'Enter a name of up to 40 letters.'
+      : isAbusive(name) ? 'Please use another name.'   // everyone sees it in the chat and the leaderboard
       : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ? 'Enter a valid email.'
       : password.length < 8 || password.length > 128 ? 'Use 8 to 128 characters for the password.' : null;
     if (problem) return reply.code(400).send({ error: problem });
