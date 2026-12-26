@@ -5,7 +5,7 @@ import { requireAdmin } from './auth.ts';
 import { loadMatch, wrapOfRun } from './balls.ts';
 import { pool } from './db.ts';
 import type { Hub } from './hub.ts';
-import { limiter } from './limit.ts';
+import { addressOf, limiter } from './limit.ts';
 import { parseSince } from './ws.ts';
 
 interface MatchRow { id: string; name: string; teamA: string; teamB: string }
@@ -65,7 +65,7 @@ export async function matchRoutes(app: FastifyInstance, { hubs, ask, bowlNow }: 
   }, async (req, reply) => {
     const { id } = req.params;
     if (!hubs.has(id)) return reply.code(404).send({ error: 'Match not found' });
-    if (!mayAsk(req.ip)) return reply.code(429).send({ error: 'That is a lot of questions. Please wait a minute.' });
+    if (!mayAsk(addressOf(req))) return reply.code(429).send({ error: 'That is a lot of questions. Please wait a minute.' });
     try {
       return { answer: await answer(ask, req.body.question, () => loadMatch(pool, id), (problem) => req.log.warn({ problem }, 'Ask: the AI made a mistake')) };
     } catch (err) {

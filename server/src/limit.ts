@@ -1,3 +1,11 @@
+import type { FastifyRequest } from 'fastify';
+
+/** The fan's own address. Render sits behind Cloudflare, which always sets this header itself, so a fan cannot fake it there. Anywhere else it could be faked and is ignored. */
+export function addressOf(req: FastifyRequest): string {
+  const fromCloudflare = process.env.RENDER && req.headers['cf-connecting-ip'];
+  return typeof fromCloudflare === 'string' ? fromCloudflare : req.ip;
+}
+
 /** Allows `max` actions per key in any `ms` milliseconds. `forget` starts a key again from zero. */
 export function limiter(max: number, ms: number) {
   const times = new Map<string, number[]>();

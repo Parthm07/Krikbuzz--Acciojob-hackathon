@@ -47,6 +47,10 @@ const engine = startEngine({
   onError,
 });
 
+// Render's free plan stops a server that nobody has called for 15 minutes, and fans who only watch send nothing.
+const address = process.env.RENDER_EXTERNAL_URL;
+if (address) setInterval(() => { fetch(`${address}/api/health`).catch(onError); }, 10 * 60_000).unref();
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     await engine.stop();   // first, so another server takes over straight away

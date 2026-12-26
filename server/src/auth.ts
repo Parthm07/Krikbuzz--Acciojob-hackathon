@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isAbusive } from './ai/moderation.ts';
 import { pool } from './db.ts';
-import { limiter } from './limit.ts';
+import { addressOf, limiter } from './limit.ts';
 import { checkPassword, hashPassword } from './password.ts';
 
 export interface User { id: string; email: string; name: string; role: 'fan' | 'admin' }
@@ -47,7 +47,7 @@ export async function authRoutes(app: FastifyInstance) {
   const busy = { error: 'Too many tries. Please wait a few minutes.' };
 
   app.post<{ Body: Login & { name: string } }>('/api/auth/signup', body('email', 'password', 'name'), async (req, reply) => {
-    if (!mayTry(req.ip)) return reply.code(429).send(busy);
+    if (!mayTry(addressOf(req))) return reply.code(429).send(busy);
     const email = cleanEmail(req.body.email), { password } = req.body, name = req.body.name.replace(/[\p{C}\s]+/gu, ' ').trim();
     const problem = !name || name.length > 40 ? 'Enter a name of up to 40 letters.'
       : isAbusive(name) ? 'Please use another name.'   // everyone sees it in the chat and the leaderboard
@@ -61,8 +61,8 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.post<{ Body: Login }>('/api/auth/login', body('email', 'password'), async (req, reply) => {
-    const email = cleanEmail(req.body.email), key = `${req.ip} ${email}`;
-    if (!mayTry(req.ip) || !mayGuess(key)) return reply.code(429).send(busy);
+    const email = cleanEmail(req.body.email), key = `${addressOf(req)} ${email}`;
+    if (!mayTry(addressOf(req)) || !mayGuess(key)) return reply.code(429).send(busy);
     const { rows: [found] } = await pool.query<User & { hash: string | null }>('SELECT id, email, name, role, password_hash AS hash FROM users WHERE lower(email) = $1', [email]);
     // An unknown email takes as long and says the same, so nobody can find out who has an account.
     const right = await checkPassword(req.body.password, found?.hash ?? await nobody);
