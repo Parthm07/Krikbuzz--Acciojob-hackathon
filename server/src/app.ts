@@ -6,6 +6,7 @@ import Fastify from 'fastify';
 import { createAsk, type Ask } from './ai/llm.ts';
 import { authRoutes } from './auth.ts';
 import { chatRoutes } from './chat.ts';
+import { databaseAway } from './db.ts';
 import type { Hub } from './hub.ts';
 import { matchRoutes } from './matches.ts';
 import { predictionRoutes } from './predictions.ts';
@@ -27,6 +28,7 @@ export function buildApp(opts: Options = {}) {
   app.setErrorHandler<Error & { statusCode?: number }>((err, req, reply) => {
     const status = err.statusCode ?? 500;
     if (status >= 500) req.log.error(err);
+    if (databaseAway(err)) return reply.code(503).header('retry-after', '3').send({ error: 'The server is very busy. Please try again in a moment.' });
     return reply.code(status).send({ error: status >= 500 ? 'Something went wrong. Please try again.' : err.message });
   });
   app.register(fastifyCompress, { encodings: ['gzip'] });
@@ -41,7 +43,12 @@ export function buildApp(opts: Options = {}) {
   });
 
   // In production this one service also serves the built web app.
-  if (existsSync(webDist)) app.register(fastifyStatic, { root: webDist });
+  if (existsSync(webDist)) app.register(fastifyStatic, {
+    root: webDist,
+    cacheControl: false,
+    // The name of a file in assets/ changes whenever its content does, so a browser can keep it for good. The rest is checked on every visit, so an update shows at once.
+    setHeaders: (res, path) => { res.header('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache'); },
+  });
 
   return app;
 }
