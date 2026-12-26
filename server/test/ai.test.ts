@@ -103,6 +103,16 @@ test('a no-ball is never told as no run, and boundaries by two batters are not g
   assert.match(check(other.facts)!, /two batters/);
 });
 
+test('a six is not counted among fours in a row, and a single does not keep the strike', () => {
+  const four = one({ runsBat: 4 }), six = one({ runsBat: 6 }), single = one({ runsBat: 1 });
+  const check = (before: Ball[]) => problemWith('Mehra pulls it for four. Three fours in a row!', four.ball, `${describe(four.ball, four.after)} ${tellStory(four.ball, four.after, before).facts}`);
+  assert.equal(check([four.ball, four.ball]), null);
+  assert.match(check([six.ball, six.ball])!, /mixed/);
+  const line = 'Mehra pulls it for a single to keep the strike.', truth = describe(single.ball, single.after);
+  assert.equal(problemWith(line, single.ball, truth), 'strike');
+  assert.equal(problemWith(line, { ...single.ball, ball: 6 }, truth), null);
+});
+
 test('every added fact is right, and no two lines in a row get a small one', () => {
   let balls: Ball[] = [], added = 0, n = 0;
   const recent: string[] = [], kinds = new Set<string>();

@@ -143,7 +143,7 @@ export function problemWith(line: string, ball: Ball, truth: string, words = '')
   const overWord = /\b(\w+) over\b/.exec(low)?.[1] ?? '';
   if (ORDINALS.includes(overWord) && ORDINALS.indexOf(overWord) + 1 !== ball.over) return 'wrong over';
 
-  if ((ball.ball < 6 || ball.extra) && /\b(end|ends|ending|finish|finishes|close|closes) (of )?(the|this|his|an) over\b|\bover (ends|finishes)\b|\b(final|last) (\w+ )?(ball|delivery)\b/.test(low)) return 'the over has not ended';
+  if ((ball.ball < 6 || ball.extra) && /\b(end|ends|ending|finish|finishes|close|closes) (of )?(the|this|his|an) over\b|\bover (ends|finishes|concludes)\b|\b(final|last) (\w+ )?(ball|delivery)\b/.test(low)) return 'the over has not ended';
 
   // Only the players in this ball, each doing their own job.
   const batter = surname(ball.striker), bowler = surname(ball.bowler), fielder = ball.detail.fielder ? surname(ball.detail.fielder) : null;
@@ -177,6 +177,11 @@ export function problemWith(line: string, ball: Ball, truth: string, words = '')
   rest = rest.replace(/\b\w+ runs?(?: (?:have )?(?:come|coming|added|taken))? (?=(?:from|off|in) (?:it|this over|the over)|this over|already|added)|\b(?:by|of) \w+ runs?\b|\b\w+ dots?\b/g, ' ');
   const says = (re: RegExp) => re.test(rest);
   if (ball.extra && (/\b(no|without|zero) (?:\w+ ){0,2}runs?\b(?! (?:off|from) the bat)|\bnothing (?:added|for the batting side)\b|\bdot ball\b/).test(low)) return 'an extra is a run';
+  // "Three fours in a row" is wrong when one of them was a six.
+  const row = /\b(?:back-to-back|consecutive|successive) (fours|sixes|maximums)\b|\b(fours|sixes|maximums) (?:in a row|on the trot|back-to-back)\b/.exec(low);
+  if (row && !new RegExp(`(?:both|all) ${(row[1] ?? row[2]) === 'fours' ? 'fours' : 'sixes'}`).test(facts)) return 'fours and sixes mixed';
+  // After 1 or 3 runs the batters have changed ends, except that a new over changes them back.
+  if (/\b(?:keeps?|keeping|retains?|retaining|holds? on to) (?:the |his )?strike\b(?! (?:rotating|moving|turning|ticking))/.test(low) && (ball.runsBat % 2 === 1) !== (ball.ball === 6 && !ball.extra)) return 'strike';
   // Boundaries by two batters must not be given to one of them.
   if (facts.includes('for the team') && new RegExp(`\\b(?:back-to-back|in a row|consecutive|successive|another|again)\\b[^.!?]*\\bfor (?:him|${batter.toLowerCase()}|the (?:\\w+ )?(?:batter|batsman|man))\\b|\\b(?:he|${batter.toLowerCase()})\\b[^.!?]*\\b(?:back-to-back|in a row|again)\\b`).test(low)) return 'boundaries of two batters';
   if (says(/\bfours?\b/) !== (ball.runsBat === 4) && !(ball.runsBat === 4 && says(/\b(boundary|rope|fence)\b/))) return 'four';
