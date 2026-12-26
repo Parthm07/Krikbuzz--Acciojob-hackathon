@@ -30,7 +30,7 @@ export function factsOf(ball: Ball, after: Match, earlier: Ball[]): Fact[] {
     return found;
   }
   const mark = crossed(batter.runs - ball.runsBat, batter.runs, [50, 100]);
-  say(mark, 'milestone', true, `${name} gets to ${mark} in ${plural(batter.balls, 'ball')}.`, `It took ${name} ${plural(batter.balls, 'ball')} to reach ${mark}.`);
+  say(mark, 'milestone', true, `It took ${name} ${plural(batter.balls, 'ball')} to reach ${mark}.`);
   say(ball.wicket && ball.wicket !== 'run out' && bowling.wickets >= 2, 'wickets', true, `That is wicket number ${bowling.wickets} for ${bowler}.`, `${bowler} now has ${bowling.wickets} wickets for ${bowling.runs}.`);
   say(ball.wicket && standRuns >= 25, 'stand', true, `It ends a stand of ${standRuns}.`);
   say(ball.wicket, 'score', true, `${team} are ${now.runs}/${now.wickets}.`);
