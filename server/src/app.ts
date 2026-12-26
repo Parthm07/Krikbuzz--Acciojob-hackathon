@@ -4,6 +4,7 @@ import fastifyCompress from '@fastify/compress';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { createAsk, type Ask } from './ai/llm.ts';
+import { alertRoutes } from './alerts.ts';
 import { authRoutes } from './auth.ts';
 import { chatRoutes } from './chat.ts';
 import { databaseAway } from './db.ts';
@@ -38,6 +39,7 @@ export function buildApp(opts: Options = {}) {
     api.get('/api/health', async () => ({ status: 'ok' }));
     await api.register(authRoutes);
     await api.register(predictionRoutes, { hubs });
+    await api.register(alertRoutes, { hubs });
     await api.register(chatRoutes, { hubs, ask });
     await api.register(matchRoutes, { hubs, ask, bowlNow: opts.bowlNow ?? (() => false) });
   });

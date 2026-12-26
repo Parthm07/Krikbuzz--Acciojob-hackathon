@@ -1,3 +1,4 @@
+import { sendAlerts } from './alerts.ts';
 import { liveCommentary } from './ai/live.ts';
 import { createAsk, providersFromEnv } from './ai/llm.ts';
 import { buildApp } from './app.ts';
@@ -38,6 +39,7 @@ const engine = startEngine({
   onBall: (ball) => {
     demo.receive(ball);            // fans on this server
     bus.publish('demo', ball);     // fans on the others
+    if (ball.wicket) sendAlerts('demo', ball, onError).catch(onError);   // phones that are not looking
     if (overEnds(ball)) endOver(ball.run).catch(onError);
   },
   onUpcoming: liveCommentary(writer, () => demo.watched(), onError, (written, asked) => {
