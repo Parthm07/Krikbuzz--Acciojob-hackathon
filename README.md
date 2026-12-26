@@ -71,6 +71,14 @@ npm run fans -w server -- http://localhost:3000 50 30   # 50 fans for 30 seconds
 npm run check -w server -- http://localhost:3000         # every address in the problem statement, also on a live link
 ```
 
+Safety, each point checked by a test:
+
+- **Every protected address** asks for sign in, and the server reads the role from the database, never from the phone.
+- **Security headers** (`server/src/app.ts`): only our own code may run on the page, and no other site can show it inside itself.
+- **Messy input:** capital letters, `+` emails, invisible characters, scripts typed as text and SQL typed as a password do no harm.
+- **Queries written by AI** can only read this match, and are stopped after 2 seconds or 32 MB (`ai/query-process.ts`), so nobody can talk the AI into crashing the server.
+- **Many taps at once** make one account and one prediction.
+
 GitHub runs all of this on every push (`.github/workflows/ci.yml`), with its own empty database.
 
 Add a database change as a new numbered file in `server/migrations/`. Never edit one that has already run.

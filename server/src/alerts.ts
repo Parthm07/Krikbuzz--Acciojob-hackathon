@@ -66,7 +66,7 @@ export async function sendAlerts(matchId: string, ball: SavedBall, onError: (err
 export async function alertRoutes(app: FastifyInstance, { hubs }: { hubs: Map<string, Hub> }) {
   const mayChange = limiter(30, 60_000);
   const text = { type: 'string', minLength: 1, maxLength: 200, pattern: '^[\\w-]+=*$' };
-  const endpoint = { type: 'string', maxLength: 1000 };
+  const endpoint = { type: 'string', maxLength: 1000, pattern: '^[!-~]+$' };   // an address has no spaces or invisible characters
 
   app.get('/api/alerts/key', async () => ({ key: (await ourKeys()).publicKey }));
 

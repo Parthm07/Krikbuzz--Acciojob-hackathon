@@ -41,6 +41,30 @@ test('neither the password nor the token is saved', async () => {
   assert.ok(!u.password_hash.includes(password) && !s.hash.includes(token));
 });
 
+test('messy emails work, and nothing typed breaks the server', async () => {
+  const odd = 'P@ss "wörd" 😀 \' --';
+  const made = await call('POST', '/api/auth/signup', { email: '  Messy+Tag@Auth-Test.example\u200b ', password: odd, name: '<b>Mia</b>' });
+  assert.equal(made.statusCode, 201);
+  assert.equal(made.json().user.email, 'messy+tag@auth-test.example');
+  for (const email of ['messy+tag@auth-test.example', 'MESSY+tag@auth-test.example\0']) assert.equal((await call('POST', '/api/auth/login', { email, password: odd })).statusCode, 200);
+  assert.equal((await call('POST', '/api/auth/login', { email: "' OR 1=1 --", password: "' OR '1'='1" })).statusCode, 401);
+  for (const email of ['\0', { $gt: '' }, ['a@b.co', 'c@d.co'], null]) assert.equal((await call('POST', '/api/auth/signup', { email, password: odd, name: 'x' })).statusCode, 400);
+});
+
+test('five taps on Create account make one account', async () => {
+  const codes = (await Promise.all([1, 2, 3, 4, 5].map(() => signup('taps')))).map((r) => r.statusCode).sort();
+  assert.deepEqual(codes, [201, 409, 409, 409, 409]);
+});
+
+test('every answer has the security headers, and no other site may read it', async () => {
+  for (const url of ['/', '/api/health', '/nothing-here']) {
+    const { headers } = await app.inject({ url, headers: { origin: 'https://evil.example' } });
+    assert.match(String(headers['content-security-policy']), /default-src 'self'.*frame-ancestors 'none'/);
+    assert.equal(headers['x-content-type-options'], 'nosniff');
+    assert.equal(headers['access-control-allow-origin'], undefined);
+  }
+});
+
 test('one email is one account, even when two arrive together', async () => {
   const codes = (await Promise.all([signup('twin'), signup('twin'), signup('twin', { email: 'TWIN@auth-test.example' })])).map((r) => r.statusCode).sort();
   assert.deepEqual(codes, [201, 409, 409]);

@@ -38,7 +38,8 @@ export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
 interface Login { email: string; password: string }
 const text = { type: 'string', maxLength: 1000 };
 const body = (...required: string[]) => ({ schema: { body: { type: 'object', required, properties: Object.fromEntries(required.map((k) => [k, text])) } } });
-const cleanEmail = (email: string) => email.trim().toLowerCase();
+/** Copying an email from a chat can bring invisible characters with it. */
+const cleanEmail = (email: string) => email.replace(/\p{C}/gu, '').trim().toLowerCase();
 
 export async function authRoutes(app: FastifyInstance) {
   const mayTry = limiter(100, 60_000);           // per address. Many phones can share one

@@ -14,6 +14,17 @@ import { predictionRoutes } from './predictions.ts';
 
 const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
+/** Tells the browser what this site may do, so that a mistake of ours does less harm. */
+const HEADERS = {
+  // Only our own code runs, even if somebody got a script onto the page. Older iPhones need the WebSocket address written out.
+  'content-security-policy': `default-src 'self'; connect-src 'self' ${process.env.RENDER_EXTERNAL_URL?.replace(/^http/, 'ws') ?? ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+  'x-frame-options': 'DENY',                  // no other site can show ours inside itself and trick a fan into tapping
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+  'permissions-policy': 'microphone=(self), camera=(), geolocation=()',   // the mic is for voice Ask
+  ...(process.env.RENDER && { 'strict-transport-security': 'max-age=31536000' }),   // always https on the live link
+};
+
 interface Options {
   logger?: boolean;
   hubs?: Map<string, Hub>;
@@ -25,6 +36,7 @@ export function buildApp(opts: Options = {}) {
   // The host puts one proxy in front of us. Trusting only that one stops a fan faking an address to get past a limit.
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: (_, hop) => hop < 1 });
   app.decorateRequest('user', null);
+  app.addHook('onRequest', async (_, reply) => { reply.headers(HEADERS); });
   // Every error is { error } in plain words. What really went wrong stays in the log.
   app.setErrorHandler<Error & { statusCode?: number }>((err, req, reply) => {
     const status = err.statusCode ?? 500;
