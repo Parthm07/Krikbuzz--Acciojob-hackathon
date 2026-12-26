@@ -58,6 +58,9 @@ export function describeWrap(w: WrapFacts): string {
   return `${w.result}. ${sides.join(' ')} ${w.turn ? `${w.turn}. ` : ''}The player of the match is ${w.best.name}, with ${w.best.did}.`;
 }
 
+/** Things people say about a match that our data does not hold. */
+export const NOT_KNOWN = /\b(crowd|fans?|stadium|umpire|captain|series|final|trophy|histor\w*|record|season|weather|rain|toss|pitch|century|hundred|hat-?trick|fifty|half-century|unbeaten|debut|sixes|fours|boundar\w*|dropped|last over|final over|last ball)\b/;
+
 /** What is wrong with a wrap, or null. */
 export function wrapProblem(text: string, w: WrapFacts): string | null {
   const facts = describeWrap(w), count = text.split(/\s+/).length, low = text.toLowerCase();
@@ -67,7 +70,7 @@ export function wrapProblem(text: string, w: WrapFacts): string | null {
   const known = facts.match(/\d+/g)!;
   for (const [n] of low.matchAll(/\d+/g)) if (!known.includes(n)) return `number ${n}`;
   for (const [i, word] of ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].entries()) if (new RegExp(`\\b${word}\\b`).test(low) && !(word === 'two' && /\btwo (teams|sides)\b/.test(low)) && !known.includes(String(i + 2))) return `number ${word}`;
-  const unknown = /\b(crowd|fans?|stadium|umpire|captain|series|final|trophy|histor\w*|record|season|weather|rain|toss|pitch|century|hundred|hat-?trick|fifty|half-century|unbeaten|debut|sixes|fours|boundar\w*|dropped|last over|final over|last ball)\b/.exec(low)?.[0];
+  const unknown = NOT_KNOWN.exec(low)?.[0];
   if (unknown && !facts.includes(unknown)) return `not in the data: ${unknown}`;
   for (const p of PLAYERS) if (new RegExp(`\\b${p}\\b`).test(text) && !facts.includes(p)) return `player ${p}`;
   if (!w.innings.every((s) => text.includes(surname(s.team)))) return 'team not named';

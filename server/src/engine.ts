@@ -5,13 +5,15 @@ import { brief, describe, describeConditions, reword, shout, withoutSpeed } from
 import { factsOf, withFact, type Fact } from './ai/facts.ts';
 import { tellStory, type Story } from './ai/story.ts';
 import { describeWrap, wrapOf, type WrapFacts } from './ai/wrap.ts';
+import { plainSummary, summaryOf, type SummaryFacts } from './ai/summary.ts';
 import { pickStyle, type Style } from './ai/styles.ts';
 import { loadMatch, saveBall, type SavedBall } from './balls.ts';
 import { conditionsOf, type Conditions } from './conditions.ts';
 import { pool } from './db.ts';
 import { savedLibrary, type Library, type LibraryBall } from './library.ts';
-import { matchOver, newMatch, play, type Ball, type Match } from './scorer.ts';
+import { inningsOver, matchOver, newMatch, play, type Ball, type Match } from './scorer.ts';
 import { randomOutcome } from './simulator.ts';
+import type { Summary } from './wrap.ts';
 
 /** A ball that is decided but not bowled yet. Its commentary may still be replaced. */
 export interface Planned {
@@ -26,6 +28,7 @@ export interface Planned {
   improved: boolean;            // its saved line was written during an earlier live match
   intro: Conditions & { text: string | null } | null;   // only on the first ball of a match
   wrap: WrapFacts & { text: string | null } | null;     // only on the last
+  summary: { facts: SummaryFacts; text: Summary | null } | null;   // only on the last of an innings. text is null until the AI has written it
 }
 
 interface Options {
@@ -89,6 +92,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
           index: saved ? played + i : null, improved: Boolean(saved?.style),
           intro: played + i === 0 ? { ...conditionsOf(m.run), text: null } : null,
           wrap: matchOver(m) ? { ...wrapOf(m, earlier), text: null } : null,
+          summary: inningsOver(m) ? { facts: summaryOf(m, earlier), text: null } : null,
         });
       }
     };
@@ -106,6 +110,7 @@ export function startEngine({ matchId, onBall, onError, onUpcoming, ballMs = 250
         commentary: withFact(next.commentary, next.facts, said), headline: next.headline, style: next.style,
         intro: next.intro && { ...next.intro, text: next.intro.text ?? describeConditions(next.intro) },
         wrap: next.wrap && { ...next.wrap, text: next.wrap.text ?? describeWrap(next.wrap) },
+        summary: next.summary && (next.summary.text ?? plainSummary(next.summary.facts)),
       };
       if (ball.innings === 1 && ball.over === 1) await client.query('DELETE FROM balls WHERE match_id = $1 AND run < $2', [matchId, ball.run - keepRuns]);
       await saveBall(client, matchId, ball);

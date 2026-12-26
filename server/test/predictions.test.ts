@@ -41,7 +41,7 @@ async function bowl(...balls: (number | 'W' | 'wd')[]) {
     if (matchOver(match)) match = newMatch(match.run + 1);
     const next = play(match, o);
     match = next.match;
-    const ball: SavedBall = { type: 'ball', seq: ++seq, at: new Date().toISOString(), commentary: '', headline: '', style: 'punch', intro: null, wrap: matchOver(match) ? {} as SavedBall['wrap'] : null, ...next.ball };
+    const ball: SavedBall = { type: 'ball', seq: ++seq, at: new Date().toISOString(), commentary: '', headline: '', style: 'punch', intro: null, wrap: matchOver(match) ? {} as SavedBall['wrap'] : null, summary: null, ...next.ball };
     await saveBall(pool, ID, ball);
     hub.newest = ball;
   }

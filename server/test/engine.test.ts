@@ -156,6 +156,7 @@ const fakeAi = () => {
   const ask = Object.assign(async <T>({ user }: Request) => {
     ask.calls++;
     if (/player of the match/.test(user)) return { text: `${user} Enjoy the wrap.` } as T;
+    if (/^Highlights:$/m.test(user)) return { text: `${user.split('\nHighlights')[0]} What an innings that was, from the first ball of it to the end.`, first: '', second: '', third: '' } as T;
     if (!/^1\. \[/.test(user)) return { text: `${user} Enjoy the match.` } as T;   // the opening
     return { balls: user.split('\n').map((line) => {
       const [, style, truth] = /^\d+\. \[(\w+), [^\]]+\] (.*)$/.exec(line)!;
@@ -186,7 +187,11 @@ test('AI writes fresh lines for at least 70% of balls, those that matter most fi
   const ends = a.balls.filter((b, i) => a.balls[i + 1] && a.balls[i + 1]!.run !== b.run);
   assert.ok(ends.length && ends.every((b) => b.wrap?.text.endsWith('Enjoy the wrap.')));
   assert.equal(a.balls.filter((b) => b.wrap).length, ends.length);
-  assert.ok(ai.calls <= 2 * Math.ceil(a.balls.length / 50) + 2 * a.balls.at(-1)!.run, `${ai.calls} requests for ${a.balls.length} balls`);   // two for every 50 balls, and an opening and a wrap for each match
+  // Every innings that ended has a summary with three highlights on its last ball, and nowhere else.
+  const closed = a.balls.filter((b, i) => a.balls[i + 1] && a.balls[i + 1]!.innings !== b.innings || ends.includes(b));
+  assert.deepEqual(a.balls.filter((b) => b.summary).map((b) => b.seq), closed.map((b) => b.seq));
+  assert.ok(closed.every((b) => b.summary!.innings === b.innings && b.summary!.highlights.length === 3 && b.summary!.text.includes(`${b.totalRuns}/${b.totalWickets}`) && b.summary!.text.includes('What an innings')));
+  assert.ok(ai.calls <= 2 * Math.ceil(a.balls.length / 50) + 4 * a.balls.at(-1)!.run, `${ai.calls} requests for ${a.balls.length} balls`);   // two for every 50 balls, and an opening, two summaries and a wrap for each match
   checkSequence(await saved());
 });
 

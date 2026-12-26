@@ -1,6 +1,7 @@
 import type { Planned } from '../engine.ts';
 import { writeCommentary, writeOpening } from './commentary.ts';
 import type { Ask } from './llm.ts';
+import { writeSummary } from './summary.ts';
 import { writeWrap } from './wrap.ts';
 
 const SOON = 4;        // balls about to be bowled. The AI could not answer in time
@@ -21,7 +22,7 @@ export function weight({ ball, story, improved }: Pick<Planned, 'ball' | 'story'
 }
 
 /**
- * Has the AI write commentary during the match, its wrap, and the opening of the next one, a minute or two before each ball is bowled.
+ * Has the AI write commentary during the match, the summary of each innings, the wrap, and the opening of the next one, a minute or two before each ball is bowled.
  * At least 70% of balls get a new line, those that matter most first. The others use their saved line, and so does a ball whose line is not ready, because the match never waits.
  * Call the result after every ball with the balls still to come.
  */
@@ -31,8 +32,8 @@ export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: 
 
   return async (upcoming: Planned[]) => {
     if (busy || Date.now() < resumeAt || !watched()) return;
-    // An opening or a wrap that still needs its words.
-    const story = upcoming.slice(SOON).flatMap((b) => [b.intro, b.wrap]).find((s) => s && !s.text && (stories.get(s) ?? 0) < TRIES);
+    // An opening, a summary or a wrap that still needs its words.
+    const story = upcoming.slice(SOON).flatMap((b) => [b.intro, b.summary, b.wrap]).find((s) => s && !s.text && (stories.get(s) ?? 0) < TRIES);
     const waiting = upcoming.slice(SOON, AHEAD).filter((b) => !settled.has(b)), again = waiting.filter((b) => tries.has(b));   // again: their line was rejected
     const group = waiting.filter((b) => !tries.has(b)).slice(0, GROUP);
     if (!story && group.length < GROUP) return;   // wait until a request is worth making
@@ -42,7 +43,9 @@ export function liveCommentary(ask: Ask, watched: () => boolean, onError: (err: 
     try {
       if (story) {
         stories.set(story, (stories.get(story) ?? 0) + 1);
-        story.text = 'ground' in story ? await writeOpening(ask, story) : await writeWrap(ask, story);
+        if ('ground' in story) story.text = await writeOpening(ask, story);
+        else if ('facts' in story) story.text = await writeSummary(ask, story.facts);
+        else story.text = await writeWrap(ask, story);
         return;   // the lines are written after the next ball
       }
       const lines = await writeCommentary(ask, todo, 2, undefined, 20_000);   // 40 lines take 6 to 12 seconds. Rejected lines are asked for once more right away

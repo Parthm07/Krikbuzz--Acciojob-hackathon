@@ -8,6 +8,7 @@ import { AiUnavailable, createAsk, type Ask } from '../src/ai/llm.ts';
 import { moderate } from '../src/ai/moderation.ts';
 import { runQuery } from '../src/ai/query.ts';
 import { describeWrap, wrapOf, wrapProblem, writeWrap, type WrapFacts } from '../src/ai/wrap.ts';
+import { claimProblem, plainSummary, summaryOf, summaryProblem, writeSummary, type SummaryFacts } from '../src/ai/summary.ts';
 import { factsOf, withFact } from '../src/ai/facts.ts';
 import { MOODS, tellStory } from '../src/ai/story.ts';
 import { pickStyle, STYLES, type Style } from '../src/ai/styles.ts';
@@ -257,7 +258,7 @@ test('the match wrap is counted from the balls, and a wrong story is not used', 
     assert.equal(wrapProblem(text, w), null, text);
     assert.equal(w.winner, a!.runs === b!.runs ? null : a!.runs > b!.runs ? a!.battingTeam : b!.battingTeam);
     // Ask names the same player.
-    const said = await answer(noAi, 'Who is the best player?', async () => ({ match, balls: balls.map((x, i) => ({ type: 'ball', seq: i + 1, at: '', commentary: '', headline: '', style: 'punch' as const, intro: null, wrap: null, ...x })) }));
+    const said = await answer(noAi, 'Who is the best player?', async () => ({ match, balls: balls.map((x, i) => ({ type: 'ball', seq: i + 1, at: '', commentary: '', headline: '', style: 'punch' as const, intro: null, wrap: null, summary: null, ...x })) }));
     assert.ok(said.includes(w.best.name), `${w.best.name} | ${said}`);
   }
   const side = { wickets: 6, overs: '20.0', batter: { name: 'A. Mehra', runs: 54, balls: 33 }, bowler: { name: 'S. Naik', wickets: 3, runs: 21 } };
@@ -273,13 +274,47 @@ test('the match wrap is counted from the balls, and a wrong story is not used', 
   assert.equal(await writeWrap(says({ text: good }), w), good);
 });
 
+test('an innings summary has three true highlights, and wrong words are not used', async () => {
+  for (let n = 1; n <= 60; n++) {
+    let match = newMatch(n);
+    const balls: Ball[] = [];
+    while (!matchOver(match)) {
+      const next = play(match, randomOutcome(match));
+      match = next.match;
+      balls.push(next.ball);
+      const now = match.innings.at(-1)!, all = balls.filter((b) => b.innings === next.ball.innings);
+      if (!(now.legalBalls === 120 || now.wickets === 10 || matchOver(match))) continue;
+      const f = summaryOf(match, balls), told = plainSummary(f);
+      assert.equal(told.highlights.length, 3);
+      assert.equal(claimProblem([told.text, ...told.highlights].join(' '), [f.score, f.ending, ...f.highlights]), null);
+      assert.ok(told.text.includes(`${all.reduce((t, b) => t + b.runsBat + b.extras, 0)}/${all.filter((b) => b.wicket).length}`));
+      const top = Math.max(...now.batters.map((b) => all.filter((x) => x.striker === b.name).reduce((t, x) => t + x.runsBat, 0)));
+      assert.match(f.highlights[0], new RegExp(`top scored with ${top} off`));
+    }
+  }
+  const f: SummaryFacts = { innings: 1, team: 'Mumbai Monsoons', other: 'Chennai Comets', winner: null, score: 'Mumbai Monsoons made 162/6 in 20.0 overs.', ending: 'Chennai Comets need 163 to win.',
+    highlights: ['V. Naik top scored with 58 off 31 balls, with 6 fours and 3 sixes.', 'R. Ganesh was the best bowler, with 3 wickets for 24 runs.', 'Over 12 was the biggest, with 22 runs.'] };
+  const good = 'Mumbai Monsoons put 162/6 on the board, and Naik lit it up with 58 off 31 balls. Ganesh hit back with 3 wickets for 24 runs. Chennai Comets need 163 to win.';
+  assert.equal(summaryProblem(good, f), null);
+  for (const [from, to, why] of [
+    ['162/6', '172/6', /number/], ['Naik lit it up with 58', 'Ganesh lit it up with 58', /not Ganesh/], ['3 wickets for 24', '6 wickets for 24', /not Ganesh|figure/], ['58 off 31', '31 off 58', /numbers/],
+    ['Chennai Comets need 163 to win', 'Mumbai Monsoons win it', /won yet/], ['lit it up', 'woke the crowd', /crowd/], ['Ganesh hit', 'Pawar hit', /player/], ['Ganesh hit back with', 'Ganesh was the only bowler to strike, with', /guess/],
+  ] as const) assert.match(summaryProblem(good.replace(from, to), f) ?? 'passed', why, to);
+  const lost: SummaryFacts = { ...f, innings: 2, winner: 'Chennai Comets', ending: 'Chennai Comets win the match by 12 runs.' };
+  assert.equal(summaryProblem('Mumbai Monsoons made 162/6 but fell short. Naik fought hard with 58 off 31 balls, and Chennai Comets win by 12 runs.', lost), null);
+  assert.match(summaryProblem('Mumbai Monsoons made 162/6 and won it in style. Naik led the way with 58 off 31 balls, a lovely knock from him.', lost)!, /wrong winner/);
+  const lines = { first: 'Naik blazed 58 off 31 with 6 fours and 3 sixes.', second: 'Ganesh took 4 wickets for 24 runs.', third: 'Over 12 went for a huge 22 runs.' };
+  assert.deepEqual((await writeSummary(says({ text: good, ...lines }), f))!.highlights, [lines.first, f.highlights[1], lines.third]);   // the wrong one keeps its plain sentence
+  assert.equal(await writeSummary(says({ text: 'What an innings!', ...lines }), f), null);
+});
+
 // ---- Ask the match
 const saved = (match: Match, outcomes: Outcome[]) => {
   const balls: SavedBall[] = [];
   for (const o of outcomes) {
     const next = play(match, o);
     match = next.match;
-    balls.push({ type: 'ball', seq: balls.length + 1, at: '', commentary: 'A ball.', headline: 'Ball.', style: 'punch', intro: balls.length ? null : { ...conditionsOf(match.run), text: 'Welcome.' }, wrap: null, ...next.ball });
+    balls.push({ type: 'ball', seq: balls.length + 1, at: '', commentary: 'A ball.', headline: 'Ball.', style: 'punch', intro: balls.length ? null : { ...conditionsOf(match.run), text: 'Welcome.' }, wrap: null, summary: null, ...next.ball });
   }
   return { match, balls };
 };

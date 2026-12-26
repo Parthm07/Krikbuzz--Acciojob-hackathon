@@ -96,14 +96,14 @@ export async function predictionRoutes(app: FastifyInstance, { hubs }: { hubs: M
     return reply.code(201).send({ prediction: { ...next, bucket, points: null, runs: null } satisfies Pick, split: await splitOf(id, next) });
   });
 
-  /** My newest predictions, and how all fans picked for the over that is open. */
+  /** My predictions, enough for a whole match, and how all fans picked for the over that is open. */
   app.get<{ Params: Params }>('/api/matches/:id/predictions', { preHandler: requireUser }, async (req, reply) => {
     const { id } = req.params, hub = hubs.get(id);
     if (!hub) return reply.code(404).send(noMatch);
     const { rows } = await pool.query<Pick>(
       `SELECT run, innings, over, bucket, points,
               (SELECT sum(runs_bat + extras)::int FROM balls b WHERE (b.match_id, b.run, b.innings, b.over) = (p.match_id, p.run, p.innings, p.over)) AS runs
-       FROM predictions p WHERE user_id = $1 AND match_id = $2 ORDER BY run DESC, innings DESC, over DESC LIMIT 20`, [req.user!.id, id]);
+       FROM predictions p WHERE user_id = $1 AND match_id = $2 ORDER BY run DESC, innings DESC, over DESC LIMIT 40`, [req.user!.id, id]);
     const next = open(hub);
     // Only someone who has picked may see what the others chose.
     return { predictions: rows, split: rows.some((p) => sameOverId(p, next)) ? await splitOf(id, next) : null };
