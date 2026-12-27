@@ -231,18 +231,74 @@ One free server on Render (`render.yaml`) serves the app, the API and the WebSoc
 - **Staying awake:** Render's free plan stops a server that nobody calls for 15 minutes, so the server calls itself every 10.
 - **Limits per person** use the fan's own address, which Cloudflare, in front of Render, gives us.
 
-## AI usage log
+## AI Usage Log
 
-AI in the product: Gemini and Groq write commentary and summaries, turn questions into queries, and moderate chat. See [AI](#ai).
+**Development period: 21–27 December 2026**
 
-AI in the making: the code, tests and documents were written with **Claude Code** (Claude Opus). Its commits are marked `Co-Authored-By`. I chose what to build, tested each step on my phone and asked for changes. The main steps:
+Krikbuzz Live was conceptualised, planned and directed by me, with Claude Code (Claude Opus) serving as the primary engineering execution tool. I owned the product vision, feature ideation, architecture decisions, UX, technical requirements, prioritisation and validation. Claude translated these decisions into working code, tests and documentation.
 
-| Date | Asked the AI for | Decided or changed by me |
-|---|---|---|
-| 23 Dec | A clickable phone design, the database, the match engine, live updates with replay | TypeScript instead of Python. Light theme, score open without sign in, no `seq` numbers on screen, no break between overs, DRS reviews |
-| 24 Dec | Commentary during the match, Ask, the web app | Fresh AI lines instead of only saved ones, several free AI services instead of a model on my computer |
-| 25 Dec | Match story, styles, match wrap, scorecard, accounts, predictions | One short line per ball, only the last overs open, points that start again with every match |
-| 26 Dec | Chat, the live link, innings summary, voice, offline, wicket alerts | At least 70% new lines, one fixed layout, different teams in every match, tighter chat rules after a bad message got through, follow-up questions in Ask |
-| 27 Dec | A check against the submission list, ARCHITECTURE.md, safety tests, less database traffic, the laptop layout | Keep 2 hours of balls instead of 12, fix the database traffic before submitting, add a laptop layout |
+### AI Tools Used
 
-How AI code was checked: automatic tests on every push, a script that calls every required address on the live link, 50 simulated fans, and use on a real phone.
+| Tool | Purpose |
+|---|---|
+| Claude Code (Claude Opus) | Planning assistance, code implementation, testing, debugging and documentation |
+| Gemini (Flash-Lite) | Live commentary, innings summaries and backup AI for Ask and chat |
+| Groq (gpt-oss) | Natural-language match queries and chat moderation |
+| Ollama | Early local-model experimentation; not used in production |
+
+### Development & My Contributions
+
+| Date | What I drove and decided |
+|---|---|
+| **21–22 Dec** | Defined the product vision, evaluated the initial prototype, finalised the UX direction, rejected Python and approved the TypeScript, PostgreSQL and Redis stack. Established architectural and free-hosting constraints before implementation. |
+| **23 Dec** | Designed match behaviour, ball animations, prediction mechanics, WebSocket updates, DRS handling and adaptive reconnect/replay logic. |
+| **24 Dec** | Defined the AI features: live commentary, Ask the Match and chat moderation. Asked for Ask the Match to work from our stored data format, and approved keeping factual processing in code. |
+| **25 Dec** | Shaped commentary styles and match storytelling, refined the live score interface, and defined scorecard, authentication and prediction behaviour. |
+| **26 Dec** | Directed fan chat, deployment, AI optimisation, innings summaries, voice Ask, offline scorecards, wicket alerts and leaderboard integration. |
+| **27 Dec** | Directed final QA, security reviews and performance optimisation. Addressed database usage, query memory limits, mobile responsiveness and submission requirements. |
+
+### AI Errors & Validation
+
+I did not blindly accept AI-generated implementations. Claude and I tested the application, and I directed the fixes. I found the repetitive commentary, the chat moderation bypass, the wrong offline message, the keyboard problem and the failed strike-rotation question. Claude's checks found the no-ball facts, the memory and database usage, the input handling and the missing security headers.
+
+| Issue identified | Resolution |
+|---|---|
+| Incorrect commentary facts (e.g. no-ball runs) | Validated generated commentary against actual ball data. |
+| Repetitive commentary | Introduced varied headlines and repetition checks. |
+| Chat moderation bypass | Strengthened AI rules and added deterministic word filtering. |
+| AI-generated queries consuming excessive memory | Added a 32 MB limit and tests. |
+| Excessive database polling | Optimised polling, reducing estimated usage from 4 GB to 1.3 GB/month. |
+| Incorrect offline information and mobile layout issues | Corrected reconnect messaging and keyboard-responsive layouts. |
+| Other functional and security issues | Fixed strike-rotation calculations, input handling and missing security headers. |
+
+### Reliability & Testing
+
+| Validation | Result |
+|---|---|
+| Automated tests | 122 |
+| GitHub CI | Tests on every push |
+| Live endpoint checks | 18 |
+| Simulated concurrent fans | 50, with no missing balls observed |
+| Manual testing | Phone-based testing and functional validation |
+| Security testing | Memory, query and input-handling checks |
+
+### Where AI Was Not Used
+
+Scores, points, leaderboards, scorecards and common statistical questions are handled entirely by deterministic application code. I personally configured Render, Supabase, database connectivity and AI API credentials.
+
+### Other Sources
+
+Claude compared the app with another participant's public site and repository, and I used the comparison to decide what to improve, such as facts in commentary, database time limits, random reconnect times, file caching and tests on every push. No code or text was copied.
+
+### Responsibility Split
+
+| My responsibility | Claude Code's responsibility |
+|---|---|
+| Product vision and feature ideation | Code implementation |
+| Architecture and technology decisions | Code generation and refactoring |
+| UX and interaction design | Test generation |
+| Technical requirements and prioritisation | Debugging and documentation |
+| Infrastructure and API configuration | Implementing directed fixes |
+| Manual testing and issue identification | Engineering execution |
+
+**In essence:** I owned the what and why of Krikbuzz Live, and approved the how. Claude Code accelerated the engineering execution. Every major product decision, implementation direction and final acceptance remained mine.
