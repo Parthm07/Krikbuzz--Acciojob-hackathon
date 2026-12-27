@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import type { Innings } from '../../server/src/scorer.ts';
 import { canInvite, inviteShown, useAlerts } from './alerts';
 import { Ask, AskBox, Composer, useAsk } from './Ask';
@@ -23,6 +23,9 @@ type Tab = keyof typeof TABS;
 /** Live and Scorecard are open to everyone. The rest needs an account, and this says why. */
 const WHY: Partial<Record<Tab, string>> = { predict: 'Sign in to predict the next over and join the leaderboard.', chat: 'Sign in to chat with other fans.', ask: 'Sign in to ask about the match.' };
 const feed = new Feed();
+/** On a laptop the live score and commentary stay on the left, and the other tabs open beside them. The same width is in styles.css. */
+const laptop = matchMedia('(min-width:1000px)');
+const useWide = () => useSyncExternalStore((change) => { laptop.addEventListener('change', change); return () => laptop.removeEventListener('change', change); }, () => laptop.matches);
 
 function Banner({ state }: { state: State }) {
   const [, tick] = useState(0);
@@ -92,7 +95,8 @@ const Mini = ({ now, balls, open }: { now: Innings; balls: LiveBall[]; open: () 
 
 export function App() {
   const state = useSyncExternalStore(feed.subscribe, feed.get), { status, match, balls } = state;
-  const away = status === 'offline' || status === 'connecting', [tab, setTab] = useState<Tab>('live'), main = useRef<HTMLElement>(null), [gone, setGone] = useState(false);
+  const away = status === 'offline' || status === 'connecting', wide = useWide(), [picked, setTab] = useState<Tab>('live'), main = useRef<HTMLElement>(null), board = useRef<HTMLElement>(null), [gone, setGone] = useState(false);
+  const tab = wide && picked === 'live' ? 'card' : picked;   // Live is always open on a laptop, so its place goes to the scorecard
   const user = useUser(), [sheet, setSheet] = useState<Tab | 'account' | 'alerts' | null>(null);   // the sign in sheet remembers which tab was wanted
   const alerts = useAlerts(), asking = useAsk(away, user?.id, match?.run);
   const chat = useChat(feed, user, state), predictions = usePredictions(user, state), { result, closeResult } = predictions;
@@ -100,7 +104,7 @@ export function App() {
   useEffect(() => { if (!user) { setTab('live'); setSheet(null); } }, [user?.id]);
   useEffect(() => { main.current?.scrollTo(0, tab === 'chat' ? main.current.scrollHeight : 0); }, [tab]);
   // Once per phone: offer the wicket alerts, when nothing else is on the screen. The browser itself may only ask after a tap.
-  const [invited, setInvited] = useState(false), quiet = status === 'live' && tab === 'live' && !sheet && !result && !state.missed;
+  const [invited, setInvited] = useState(false), quiet = status === 'live' && tab === (wide ? 'card' : 'live') && !sheet && !result && !state.missed;
   useEffect(() => {
     if (!quiet || !canInvite()) return;
     const t = setTimeout(() => { inviteShown(); setInvited(true); }, 3000);
@@ -108,11 +112,14 @@ export function App() {
   }, [quiet]);
   const now = match?.innings.at(-1);
   const open = (to: Tab) => (to === 'live' || to === 'card' || user ? setTab(to) : setSheet(to));
-  const covered = tab === 'live' && gone && Boolean(now);   // scrolled down on Live, the small score takes the place of the top bar
+  const covered = (wide || tab === 'live') && gone && Boolean(now);   // scrolled down on Live, the small score takes the place of the top bar
+  const live = <Live state={state} retry={feed.load} onCardGone={setGone} openCard={() => setTab('card')} />;
+  const peek = covered && <div className="peek"><Mini now={now!} balls={balls} open={() => (wide ? board : main).current?.scrollTo(0, 0)} /></div>;
+  const Page = wide ? 'div' : 'main';
   return (
     <div style={{ display: 'contents' }} className={away ? 'offline' : status === 'syncing' ? 'syncing' : ''}>
       <header>
-        <div className="bar" inert={covered}>
+        <div className="bar" inert={covered && !wide}>
           <div className="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#e23640" /><path d="M9.5 1.5q5 11.5 0 23M16.5 1.5q-5 11.5 0 23" transform="rotate(35 13 13)" fill="none" stroke="#fff" strokeWidth="1.7" strokeDasharray="2.4 1.6" /></svg>Krikbuzz</div>
           <button className={`wifi ${status === 'offline' ? 'off' : ''}`} aria-label={status === 'offline' ? 'Turn wifi on' : 'Turn wifi off'} disabled={!match} onClick={status === 'offline' ? feed.reconnect : feed.disconnect}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.7 12.700a9.300 9.300 0 0 1 12.600 0M8.900 16.300a4.700 4.700 0 0 1 6.200 0" /><circle cx="12" cy="19.6" r="1.3" /><path className="cut" d="M4 3l16 18" /></svg>
@@ -123,25 +130,30 @@ export function App() {
           {user ? <button className="avatar" aria-label={`Account: ${user.name}`} onClick={() => setSheet('account')}>{[...user.name].slice(0, 2).join('').toUpperCase()}</button>
             : <button className="signin" onClick={() => setSheet('live')}>Sign in</button>}
         </div>
-        {tab !== 'live' && now && <Mini now={now} balls={balls} open={() => setTab('live')} />}
+        {!wide && tab !== 'live' && now && <Mini now={now} balls={balls} open={() => setTab('live')} />}
       </header>
       <Banner state={state} />
-      {covered && <div className="peek"><Mini now={now!} balls={balls} open={() => main.current?.scrollTo(0, 0)} /></div>}
-      <main ref={main}>
+      <div className="cols">
+      {wide && <div className="col">{peek}<main ref={board} className="page">{live}</main></div>}
+      <div className="col">
+      {!wide && peek}
+      <Page ref={main as RefObject<HTMLDivElement>} className="page">
         <section key={tab} aria-label={TABS[tab][0]}>
           {tab === 'card' && match && status !== 'error' ? <Scorecard key={match.run} match={match} balls={balls} />
-            : tab === 'live' || tab === 'card' ? <Live state={state} retry={feed.load} onCardGone={setGone} openCard={() => setTab('card')} />
+            : tab === 'live' || tab === 'card' ? (wide ? <p className="soon">The scorecard opens with the match.</p> : live)
             : tab === 'ask' ? <Ask {...asking} />
             : tab === 'predict' ? <Predict p={predictions} state={state} myId={user?.id ?? ''} />
             : <Chat {...chat} myId={user?.id ?? ''} />}
         </section>
-      </main>
-      {tab === 'live' && <Alerts state={state} />}
+      </Page>
       {tab === 'ask' && <AskBox ask={asking.ask} names={(match?.innings ?? []).flatMap((i) => [...[...i.batters, ...i.bowlers].map((p) => p.name.split(' ').at(-1)!), ...i.battingTeam.split(' '), ...i.bowlingTeam.split(' ')])} />}
       {tab === 'chat' && <Composer placeholder="Message" send={chat.send} emojis={EMOJIS} />}
       <nav aria-label="Main">
-        {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} className={t === 'predict' && user && predictions.open ? 'open' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
+        {(Object.keys(TABS) as Tab[]).filter((t) => !wide || t !== 'live').map((t) => <button key={t} className={t === 'predict' && user && predictions.open ? 'open' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => open(t)}><svg viewBox="0 0 24 24" aria-hidden="true">{TABS[t][1]}</svg>{TABS[t][0]}</button>)}
       </nav>
+      </div>
+      </div>
+      {(wide || tab === 'live') && <Alerts state={state} />}
       {invited && !alerts.on && (
         <Sheet title="Never miss a wicket" lead="Get a notification for each wicket, even when the app is closed. They stop an hour after you last opened the app." close={() => setInvited(false)}>
           <p className="err" role="alert" style={{ marginTop: 12 }}>{alerts.problem}</p>

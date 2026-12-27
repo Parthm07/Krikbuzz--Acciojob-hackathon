@@ -39,10 +39,10 @@ export function useChat(feed: Feed, user: User | null, state: State) {
 
 export function Chat({ status, load, messages, drafts, send, myId }: ReturnType<typeof useChat> & { myId: string }) {
   const list = useRef<HTMLUListElement>(null), atEnd = useRef(true), mine = drafts.at(-1)?.key;
-  const toEnd = () => { const page = list.current?.closest('main'); page?.scrollTo(0, page.scrollHeight); };
+  const toEnd = () => { const page = list.current?.closest('.page'); page?.scrollTo(0, page.scrollHeight); };
   // The newest message stays in view, also when the keyboard or the emojis take some of the space. Not while the fan has scrolled up to read.
   useEffect(() => {
-    const page = list.current!.closest('main')!, scrolled = () => { atEnd.current = page.scrollHeight - page.scrollTop - page.clientHeight < 80; };
+    const page = list.current!.closest('.page')!, scrolled = () => { atEnd.current = page.scrollHeight - page.scrollTop - page.clientHeight < 80; };
     const resized = new ResizeObserver(() => { if (atEnd.current) toEnd(); });
     page.addEventListener('scroll', scrolled);
     resized.observe(page);

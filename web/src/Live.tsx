@@ -145,7 +145,7 @@ export function Live({ state, retry, onCardGone, openCard }: { state: State; ret
   const ready = Boolean(match) && status !== 'error';
   useEffect(() => {
     if (!card.current) return;
-    const seen = new IntersectionObserver(([e]) => onCardGone(!e!.isIntersecting), { root: card.current.closest('main') });
+    const seen = new IntersectionObserver(([e]) => onCardGone(!e!.isIntersecting), { root: card.current.closest('.page') });
     seen.observe(card.current);
     return () => { seen.disconnect(); onCardGone(false); };
   }, [ready]);

@@ -12,6 +12,7 @@ ul,ol{list-style:none}
 .phone{width:100%;max-width:400px;height:100dvh;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
 @media(min-width:500px){.phone{height:min(840px,calc(100dvh - 24px));border-radius:32px;box-shadow:0 0 0 1px #d5d8de,0 20px 50px #1b24381f}}
 
+.cols,.col{display:contents}
 header{flex:none;background:#1b3a8f;color:#fff;padding:0 8px;position:relative;z-index:2}
 .bar{height:46px;padding:0 8px;display:flex;align-items:center;justify-content:space-between}
 .logo{display:flex;align-items:center;gap:7px;font-weight:800;font-size:17px;letter-spacing:-.4px}
@@ -49,8 +50,8 @@ header :focus-visible,.card :focus-visible{outline-color:#fff}
 .banner.ok{background:var(--greentint);color:var(--green)}
 .banner button{font-weight:600;font-size:14px;background:var(--red);color:#fff;border-radius:10px;padding:10px 14px}
 
-main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px 24px;scrollbar-width:none}
-main::-webkit-scrollbar{display:none}
+.page{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px 24px;scrollbar-width:none}
+.page::-webkit-scrollbar{display:none}
 h1{font-size:22px;letter-spacing:-.4px;line-height:1.25}
 h2{font-size:16px;margin:28px 0 4px}
 .lead{color:var(--muted);margin-top:4px}
@@ -149,7 +150,7 @@ tbody+thead th{padding-top:14px}
 .ball.new{animation:in .4s}
 .sum.new{animation:in .4s}
 @keyframes in{from{opacity:0}}
-main>section{animation:page .28s ease-out}
+.page>section{animation:page .28s ease-out}
 @keyframes page{from{opacity:0;transform:translateY(10px)}}
 nav [aria-current] svg{animation:nudge .35s}
 @keyframes nudge{40%{transform:translateY(-4px)}}
@@ -404,3 +405,25 @@ dialog[open]{animation:up .22s}
 .past [open]>summary:after{transform:rotate(225deg);margin-top:4px}
 .side{margin-top:12px;background:var(--tint)}
 .rows .grow{min-width:0;overflow-wrap:anywhere}
+/* laptop: the match on the left, the picked tab on the right. App.tsx uses the same width */
+@media(min-width:1000px){
+.phone{max-width:none;height:100dvh;border-radius:0;box-shadow:none;background:#e9ebef}
+header{padding:0 24px}
+.bar{height:58px;padding:0;width:100%;max-width:1240px;margin:0 auto}
+.logo{font-size:20px}.logo svg{width:25px;height:25px}
+.banner{padding-inline:max(24px,calc(50% - 620px))}
+.cols{flex:1;min-height:0;width:100%;max-width:1288px;margin:0 auto;padding:20px 24px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}
+.col{position:relative;min-height:0;display:flex;flex-direction:column;background:var(--bg);border-radius:20px;overflow:hidden}
+.page{padding:20px 24px 24px;scrollbar-width:thin;scrollbar-color:#c9ced8 transparent}
+.card{margin:0;padding:16px 20px}
+.score{font-size:50px}.hero b.tm{font-size:18px}
+.duo{margin-top:16px}
+.peek{padding:8px 12px}
+nav{order:-1;height:54px;border-top:0;border-bottom:1px solid var(--line);padding:0 8px}
+nav button{flex-direction:row;gap:7px;font-size:14px;border-bottom:3px solid transparent;border-top:3px solid transparent}
+nav button:hover{color:var(--text)}
+nav [aria-current],nav [aria-current]:hover{color:var(--accent);border-bottom-color:var(--accent)}
+nav svg{width:20px;height:20px}
+nav .open:after{position:static;border:0}
+.toast,.toast.wicket{left:50%;right:auto;width:440px;margin-left:-220px;top:10px}
+}
