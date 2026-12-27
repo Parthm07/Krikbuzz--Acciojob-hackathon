@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ChatMessage } from '../../server/src/chat.ts';
 import { api, type User } from './auth';
 import type { Feed, State } from './feed';
+import { useNewest } from './keyboard';
 
 /** A message of mine that is on its way or was not sent. It is shown below the message with id `after`. */
 interface Draft { key: number; after: number; text: string; problem?: string; blocked?: boolean }
@@ -38,16 +39,7 @@ export function useChat(feed: Feed, user: User | null, state: State) {
 }
 
 export function Chat({ status, load, messages, drafts, send, myId }: ReturnType<typeof useChat> & { myId: string }) {
-  const list = useRef<HTMLUListElement>(null), atEnd = useRef(true), mine = drafts.at(-1)?.key;
-  const toEnd = () => { const page = list.current?.closest('.page'); page?.scrollTo(0, page.scrollHeight); };
-  // The newest message stays in view, also when the keyboard or the emojis take some of the space. Not while the fan has scrolled up to read.
-  useEffect(() => {
-    const page = list.current!.closest('.page')!, scrolled = () => { atEnd.current = page.scrollHeight - page.scrollTop - page.clientHeight < 80; };
-    const resized = new ResizeObserver(() => { if (atEnd.current) toEnd(); });
-    page.addEventListener('scroll', scrolled);
-    resized.observe(page);
-    return () => { page.removeEventListener('scroll', scrolled); resized.disconnect(); };
-  }, []);
+  const list = useRef<HTMLUListElement>(null), mine = drafts.at(-1)?.key, { atEnd, toEnd } = useNewest(list);
   useLayoutEffect(() => { if (atEnd.current) toEnd(); }, [messages, drafts, status]);
   useLayoutEffect(() => { if (mine) toEnd(); }, [mine]);   // my own message always shows
 
