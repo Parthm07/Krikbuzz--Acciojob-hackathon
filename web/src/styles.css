@@ -22,12 +22,9 @@ header{flex:none;background:#1b3a8f;color:#fff;padding:0 8px;position:relative;z
 .orb .drs{background:#fff;color:#1b3a8f;font-size:21px;font-weight:800;animation:none}
 .orb .drs:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid #ffffff40;border-top-color:#fff;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
-.wifi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;margin-left:auto;margin-right:6px;color:#fff}
-.wifi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
-.wifi circle{fill:currentColor;stroke:none}
-.wifi .cut{display:none}
-.wifi+.wifi{margin-left:0}.bell.on path{fill:currentColor}
-.wifi.off{background:var(--wk)}.wifi.off .cut{display:block}
+.bell{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;margin-left:auto;margin-right:6px;color:#fff}
+.bell svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
+.bell.on path{fill:currentColor}
 .avatar{width:30px;height:30px;border-radius:50%;background:#fff;color:#1b3a8f;font-weight:750;font-size:12px}
 header :focus-visible,.card :focus-visible{outline-color:#fff}
 .mini{width:100%;display:flex;align-items:center;gap:10px;background:#0d1f56;border-radius:14px;padding:6px 12px;margin-bottom:8px;text-align:left;font-size:14px;animation:page .28s ease-out}

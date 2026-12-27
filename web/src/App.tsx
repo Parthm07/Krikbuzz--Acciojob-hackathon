@@ -121,10 +121,7 @@ export function App() {
       <header>
         <div className="bar" inert={covered && !wide}>
           <div className="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="#e23640" /><path d="M9.5 1.5q5 11.5 0 23M16.5 1.5q-5 11.5 0 23" transform="rotate(35 13 13)" fill="none" stroke="#fff" strokeWidth="1.7" strokeDasharray="2.4 1.6" /></svg>Krikbuzz</div>
-          <button className={`wifi ${status === 'offline' ? 'off' : ''}`} aria-label={status === 'offline' ? 'Turn wifi on' : 'Turn wifi off'} disabled={!match} onClick={status === 'offline' ? feed.reconnect : feed.disconnect}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.7 12.700a9.300 9.300 0 0 1 12.600 0M8.900 16.300a4.700 4.700 0 0 1 6.200 0" /><circle cx="12" cy="19.6" r="1.3" /><path className="cut" d="M4 3l16 18" /></svg>
-          </button>
-          <button className={`wifi bell ${alerts.on ? 'on' : ''}`} aria-label={`Wicket alerts: ${alerts.on ? 'on' : 'off'}`} onClick={() => setSheet('alerts')}>
+          <button className={`bell ${alerts.on ? 'on' : ''}`} aria-label={`Wicket alerts: ${alerts.on ? 'on' : 'off'}`} onClick={() => setSheet('alerts')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 21h4" /></svg>
           </button>
           {user ? <button className="avatar" aria-label={`Account: ${user.name}`} onClick={() => setSheet('account')}>{[...user.name].slice(0, 2).join('').toUpperCase()}</button>

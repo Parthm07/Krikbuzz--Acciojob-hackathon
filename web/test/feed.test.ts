@@ -27,15 +27,15 @@ test('without internet the app opens on the match it saved, and says how old it 
 
 test('a phone that was away too long loads the scorecard again, and one with no gap does not', async () => {
   const dot = (seq: number, run: number) => ({ type: 'ball', seq, run, innings: 1, over: 1, ball: 3, battingTeam: 'A', bowlingTeam: 'B', striker: 'x', nonStriker: 'y', bowler: 'z', runsBat: 0, extras: 0, extra: null, wicket: null, playerOut: null, review: null, detail: null, totalRuns: 0, totalWickets: 0, commentary: '', headline: '', intro: null, wrap: null, summary: null });
-  const sockets: { onopen(): void; onmessage(e: object): void }[] = [];
-  class Socket { static OPEN = 1; readyState = 1; onopen() {} onmessage() {} constructor() { sockets.push(this); } send() {} close() {} }
+  const sockets: { onopen(): void; onmessage(e: object): void; onclose(): void }[] = [];
+  class Socket { static OPEN = 1; readyState = 1; onopen() {} onmessage() {} onclose() {} constructor() { sockets.push(this); } send() {} close() {} }
   Object.assign(globalThis, { WebSocket: Socket, location: { protocol: 'http:', host: 'x' }, document: { visibilityState: 'visible' }, window: { setTimeout: () => 0 }, localStorage: { getItem: () => null, setItem: () => {} } });
   const loads = mock.method(globalThis, 'fetch', async () => Response.json({ scorecard: { firstSeq: 10, run: 1, innings: newMatch(1).innings, intro: null, lastWrap: null, recent: [dot(10, 1)] } }));
   const come = async (seq: number, run: number) => {
     const feed = new Feed();
     await feed.load();
     sockets.at(-1)!.onopen();
-    feed.disconnect();
+    sockets.at(-1)!.onclose();   // the connection drops
     feed.reconnect();
     sockets.at(-1)!.onopen();
     const before = loads.mock.callCount();

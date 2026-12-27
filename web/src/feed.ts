@@ -49,7 +49,6 @@ export class Feed {
   #lastQueued = 0;
   #running = false;
   #session = 0;          // goes up on every disconnect, so work from an old connection stops
-  #off = false;          // the fan turned the connection off
   #tries = 0;
   #heard = 0;
   #retry: number | undefined;
@@ -217,14 +216,11 @@ export class Feed {
     this.#save();
     const last = this.state.balls[0], { marks } = this.state;
     this.#set({ status: 'offline', reviewing: false, missed: null, marks: last ? { ...marks, [last.seq]: `Connection lost at ${last.over - 1}.${last.ball}` } : marks });
-    if (!this.#off) this.#retry = window.setTimeout(this.reconnect, retryIn(this.#tries++));
+    this.#retry = window.setTimeout(this.reconnect, retryIn(this.#tries++));
   };
-  #online = () => { if (this.state.status === 'error') void this.load(); else if (!this.#off && this.state.status === 'offline') this.reconnect(); };
+  #online = () => { if (this.state.status === 'error') void this.load(); else if (this.state.status === 'offline') this.reconnect(); };
 
-  /** The wifi button, for showing what happens when a phone loses its connection. */
-  disconnect = () => { this.#off = true; this.#lost(); };
   reconnect = () => {
-    this.#off = false;
     clearTimeout(this.#retry);
     if (this.state.status !== 'offline') return;
     this.#set({ status: 'connecting' });
