@@ -286,10 +286,6 @@ I did not blindly accept AI-generated implementations. Claude and I tested the a
 
 Scores, points, leaderboards, scorecards and common statistical questions are handled entirely by deterministic application code. I personally configured Render, Supabase, database connectivity and AI API credentials.
 
-### Other Sources
-
-Claude compared the app with another participant's public site and repository, and I used the comparison to decide what to improve, such as facts in commentary, database time limits, random reconnect times, file caching and tests on every push. No code or text was copied.
-
 ### Responsibility Split
 
 | My responsibility | Claude Code's responsibility |
