@@ -243,6 +243,6 @@ AI in the making: the code, tests and documents were written with **Claude Code*
 | 24 Dec | Commentary during the match, Ask, the web app | Fresh AI lines instead of only saved ones, several free AI services instead of a model on my computer |
 | 25 Dec | Match story, styles, match wrap, scorecard, accounts, predictions | One short line per ball, only the last overs open, points that start again with every match |
 | 26 Dec | Chat, the live link, innings summary, voice, offline, wicket alerts | At least 70% new lines, one fixed layout, different teams in every match, tighter chat rules after a bad message got through, follow-up questions in Ask |
-| 27 Dec | A check against the submission list, ARCHITECTURE.md, safety tests, less database traffic, the laptop layout | |
+| 27 Dec | A check against the submission list, ARCHITECTURE.md, safety tests, less database traffic, the laptop layout | Keep 2 hours of balls instead of 12, fix the database traffic before submitting, add a laptop layout |
 
 How AI code was checked: automatic tests on every push, a script that calls every required address on the live link, 50 simulated fans, and use on a real phone.
